@@ -1,5 +1,11 @@
 use std::io;
 
+use crossterm::event::{DisableMouseCapture, EnableMouseCapture, MouseEventKind};
+
+use ratatui::layout::Rect;
+
+use crate::scroll_engine::{self, ScrollState};
+
 use crossterm::{
     event::{self, Event, KeyCode, KeyEventKind, KeyModifiers},
     execute,
@@ -24,8 +30,6 @@ enum View {
     Console,
     History,
     Help,
-    Inspector,
-    Hex,
 }
 
 impl View {
@@ -35,8 +39,6 @@ impl View {
             Self::Console => "Console",
             Self::History => "History",
             Self::Help => "API Help",
-            Self::Inspector => "Inspector",
-            Self::Hex => "Hex",
         }
     }
 }
@@ -47,7 +49,9 @@ pub struct UnifiedApp {
     output: String,
     view: View,
     variable: String,
-    scroll: u16,
+    scrolls: [ScrollState; 5],
+    focus: usize,
+    panels: [Rect; 4],
     history_index: Option<usize>,
     draft: Option<String>,
     status: String,
@@ -70,7 +74,9 @@ impl UnifiedApp {
             output: String::new(),
             view: View::Editor,
             variable: "pkt".into(),
-            scroll: 0,
+            scrolls: [ScrollState::default(); 5],
+            focus: 0,
+            panels: [Rect::default(); 4],
             history_index: None,
             draft: None,
             status: "Offline runtime ready".into(),
@@ -101,7 +107,7 @@ impl UnifiedApp {
 
         self.history_index = None;
         self.draft = None;
-        self.scroll = 0;
+        self.scrolls[0].start();
     }
 
     pub fn output(&self) -> &str {
@@ -201,6 +207,43 @@ impl UnifiedApp {
             .unwrap_or_else(|error| error)
     }
 
+    fn output_slot(&self) -> usize {
+        match self.view {
+            View::Editor | View::Console => 0,
+            View::History => 1,
+            View::Help => 2,
+        }
+    }
+
+    fn scroll_slot(&self) -> usize {
+        match self.focus {
+            1 => self.output_slot(),
+            2 => 3,
+            3 => 4,
+            _ => self.output_slot(),
+        }
+    }
+
+    fn scroll_focused(&mut self, rows: i16, columns: i16) {
+        if self.focus == 0 {
+            self.editor.scroll((rows, columns));
+        } else {
+            let slot = self.scroll_slot();
+
+            self.scrolls[slot].shift(rows, columns);
+        }
+    }
+
+    fn focus_name(&self) -> &'static str {
+        match self.focus {
+            0 => "Editor",
+            1 => "Output",
+            2 => "Inspector",
+            3 => "Hex",
+            _ => "Editor",
+        }
+    }
+
     fn selected_output(&self) -> String {
         match self.view {
             View::Editor | View::Console => self.output.clone(),
@@ -208,10 +251,6 @@ impl UnifiedApp {
             View::History => self.history_text(),
 
             View::Help => self.runtime.api_help(),
-
-            View::Inspector => self.inspector(),
-
-            View::Hex => self.hex(),
         }
     }
 }
@@ -222,7 +261,7 @@ impl Drop for TerminalGuard {
     fn drop(&mut self) {
         let _ = disable_raw_mode();
 
-        let _ = execute!(io::stdout(), LeaveAlternateScreen);
+        let _ = execute!(io::stdout(), DisableMouseCapture, LeaveAlternateScreen);
     }
 }
 
@@ -231,7 +270,8 @@ pub fn launch() -> Result<(), String> {
 
     let _guard = TerminalGuard;
 
-    execute!(io::stdout(), EnterAlternateScreen).map_err(|error| error.to_string())?;
+    execute!(io::stdout(), EnterAlternateScreen, EnableMouseCapture)
+        .map_err(|error| error.to_string())?;
 
     let backend = CrosstermBackend::new(io::stdout());
 
@@ -287,7 +327,7 @@ pub fn launch() -> Result<(), String> {
 
                 app.editor.set_block(dracula::panel(
                     " Script Editor ",
-                    if app.view == View::Editor {
+                    if app.focus == 0 {
                         dracula::PURPLE
                     } else {
                         dracula::COMMENT
@@ -296,45 +336,153 @@ pub fn launch() -> Result<(), String> {
 
                 frame.render_widget(&app.editor, left[0]);
 
-                let output = Paragraph::new(app.selected_output())
-                    .style(dracula::base())
-                    .block(dracula::panel(app.view.name(), dracula::PINK))
-                    .wrap(Wrap { trim: false })
-                    .scroll((app.scroll, 0));
+                let editor_area = app
+                    .editor
+                    .block()
+                    .map_or(left[0], |block| block.inner(left[0]));
 
-                frame.render_widget(output, left[1]);
+                crate::syntax::highlight_editor(
+                    frame.buffer_mut(),
+                    editor_area,
+                    app.editor.lines(),
+                );
 
-                let inspector = Paragraph::new(app.inspector())
-                    .style(dracula::base())
-                    .block(dracula::panel(" Packet Inspector: pkt ", dracula::CYAN))
-                    .wrap(Wrap { trim: false });
+                app.panels = [left[0], left[1], right[0], right[1]];
 
-                frame.render_widget(inspector, right[0]);
+                scroll_engine::editor_scrollbar(frame, left[0], app.editor.lines().len());
 
-                let hex = Paragraph::new(app.hex())
-                    .style(dracula::base().fg(dracula::CYAN))
-                    .block(dracula::panel(" Hex Glance ", dracula::GREEN))
-                    .wrap(Wrap { trim: false });
+                let output = app.selected_output();
 
-                frame.render_widget(hex, right[1]);
+                let slot = app.output_slot();
 
-                let footer =
-                    Paragraph::new(format!("{} | F5 Run | F10 Exit | F12 Network", app.status))
-                        .style(dracula::base().fg(dracula::status_color(
-                            app.runtime.network_armed(),
-                            app.status.contains("failed"),
-                        )))
-                        .block(dracula::panel(
-                            " F1 Editor F2 Console F3 History F4 Help ",
-                            dracula::PURPLE,
-                        ))
-                        .wrap(Wrap { trim: false });
+                let output_title = match app.view {
+                    View::Editor | View::Console => " Console ",
+                    View::History => " History ",
+                    View::Help => " API Help ",
+                };
+
+                scroll_engine::render_panel(
+                    frame,
+                    left[1],
+                    output_title,
+                    &output,
+                    &mut app.scrolls[slot],
+                    scroll_engine::PanelStyle {
+                        focused: app.focus == 1,
+                        normal: dracula::PURPLE,
+                        highlight_source: app.view == View::History,
+                    },
+                );
+
+                let inspector = app.inspector();
+
+                scroll_engine::render_panel(
+                    frame,
+                    right[0],
+                    " Packet Inspector: pkt ",
+                    &inspector,
+                    &mut app.scrolls[3],
+                    scroll_engine::PanelStyle {
+                        focused: app.focus == 2,
+                        normal: dracula::CYAN,
+                        highlight_source: false,
+                    },
+                );
+
+                let hex = app.hex();
+
+                scroll_engine::render_panel(
+                    frame,
+                    right[1],
+                    " Hex Glance ",
+                    &hex,
+                    &mut app.scrolls[4],
+                    scroll_engine::PanelStyle {
+                        focused: app.focus == 3,
+                        normal: dracula::GREEN,
+                        highlight_source: false,
+                    },
+                );
+
+                let footer = Paragraph::new(format!(
+                    "{} | Focus: {} | F5 Run | Ctrl+Tab Focus | F10 Exit | F12 Network",
+                    app.status,
+                    app.focus_name()
+                ))
+                .style(dracula::base().fg(dracula::status_color(
+                    app.runtime.network_armed(),
+                    app.status.contains("failed"),
+                )))
+                .block(dracula::panel(
+                    " F1 Editor F2 Console F3 History F4 Help ",
+                    dracula::PURPLE,
+                ))
+                .wrap(Wrap { trim: false });
 
                 frame.render_widget(footer, sections[2]);
             })
             .map_err(|error| error.to_string())?;
 
         let input = event::read().map_err(|error| error.to_string())?;
+
+        if let Event::Mouse(mouse) = &input {
+            let target = app
+                .panels
+                .iter()
+                .position(|area| scroll_engine::contains(*area, mouse.column, mouse.row));
+
+            if let Some(panel) = target {
+                match mouse.kind {
+                    MouseEventKind::Down(_) => {
+                        app.focus = panel;
+                    }
+
+                    MouseEventKind::ScrollUp => {
+                        let previous = app.focus;
+                        app.focus = panel;
+
+                        if mouse.modifiers.contains(KeyModifiers::SHIFT) {
+                            app.scroll_focused(0, -6);
+                        } else {
+                            app.scroll_focused(-3, 0);
+                        }
+
+                        app.focus = previous;
+                    }
+
+                    MouseEventKind::ScrollDown => {
+                        let previous = app.focus;
+                        app.focus = panel;
+
+                        if mouse.modifiers.contains(KeyModifiers::SHIFT) {
+                            app.scroll_focused(0, 6);
+                        } else {
+                            app.scroll_focused(3, 0);
+                        }
+
+                        app.focus = previous;
+                    }
+
+                    MouseEventKind::ScrollLeft => {
+                        let previous = app.focus;
+                        app.focus = panel;
+                        app.scroll_focused(0, -6);
+                        app.focus = previous;
+                    }
+
+                    MouseEventKind::ScrollRight => {
+                        let previous = app.focus;
+                        app.focus = panel;
+                        app.scroll_focused(0, 6);
+                        app.focus = previous;
+                    }
+
+                    _ => {}
+                }
+            }
+
+            continue;
+        }
 
         if let Event::Key(key) = input {
             if key.kind != KeyEventKind::Press {
@@ -344,22 +492,22 @@ pub fn launch() -> Result<(), String> {
             match key.code {
                 KeyCode::F(1) => {
                     app.view = View::Editor;
-                    app.scroll = 0;
+                    app.focus = 0;
                 }
 
                 KeyCode::F(2) => {
                     app.view = View::Console;
-                    app.scroll = 0;
+                    app.focus = 1;
                 }
 
                 KeyCode::F(3) => {
                     app.view = View::History;
-                    app.scroll = 0;
+                    app.focus = 1;
                 }
 
                 KeyCode::F(4) => {
                     app.view = View::Help;
-                    app.scroll = 0;
+                    app.focus = 1;
                 }
 
                 KeyCode::F(5) => {
@@ -367,13 +515,15 @@ pub fn launch() -> Result<(), String> {
                 }
 
                 KeyCode::F(6) => {
-                    app.view = View::Inspector;
-                    app.scroll = 0;
+                    app.focus = 2;
                 }
 
                 KeyCode::F(7) => {
-                    app.view = View::Hex;
-                    app.scroll = 0;
+                    app.focus = 3;
+                }
+
+                KeyCode::Tab if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                    app.focus = (app.focus + 1) % 4;
                 }
 
                 KeyCode::F(8) | KeyCode::Tab => {
@@ -399,11 +549,29 @@ pub fn launch() -> Result<(), String> {
                 }
 
                 KeyCode::PageUp => {
-                    app.scroll = app.scroll.saturating_sub(8);
+                    let step = app.panels[app.focus]
+                        .height
+                        .saturating_sub(3)
+                        .clamp(1, 32767) as i16;
+
+                    app.scroll_focused(-step, 0);
                 }
 
                 KeyCode::PageDown => {
-                    app.scroll = app.scroll.saturating_add(8);
+                    let step = app.panels[app.focus]
+                        .height
+                        .saturating_sub(3)
+                        .clamp(1, 32767) as i16;
+
+                    app.scroll_focused(step, 0);
+                }
+
+                KeyCode::Left if key.modifiers.contains(KeyModifiers::ALT) => {
+                    app.scroll_focused(0, -8);
+                }
+
+                KeyCode::Right if key.modifiers.contains(KeyModifiers::ALT) => {
+                    app.scroll_focused(0, 8);
                 }
 
                 KeyCode::Up if key.modifiers.contains(KeyModifiers::ALT) => {
@@ -420,7 +588,39 @@ pub fn launch() -> Result<(), String> {
                     app.status = "Use F10 to exit".into();
                 }
 
+                KeyCode::Up if app.focus != 0 => {
+                    app.scroll_focused(-1, 0);
+                }
+
+                KeyCode::Down if app.focus != 0 => {
+                    app.scroll_focused(1, 0);
+                }
+
+                KeyCode::Left if app.focus != 0 => {
+                    app.scroll_focused(0, -1);
+                }
+
+                KeyCode::Right if app.focus != 0 => {
+                    app.scroll_focused(0, 1);
+                }
+
+                KeyCode::Home if app.focus != 0 => {
+                    let slot = app.scroll_slot();
+
+                    app.scrolls[slot].start();
+                }
+
+                KeyCode::End if app.focus != 0 => {
+                    let slot = app.scroll_slot();
+
+                    app.scrolls[slot].end();
+                }
+
                 _ => {
+                    if app.focus != 0 {
+                        continue;
+                    }
+
                     if app.source().len() < MAX_SOURCE {
                         app.editor.input(key);
                     } else {

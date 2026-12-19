@@ -50,3 +50,12 @@ Dracula is the default theme.
 
 Professional TUI refinement remains scheduled
 before the public release audit.
+
+## Dracula refinement
+
+0.7.0-alpha.6.1 adds initial live lexical syntax
+highlighting without changing network behavior.
+
+Full syntax parsing, richer packet tree rendering,
+adaptive hex columns and professional TUI
+refinement remain future work.

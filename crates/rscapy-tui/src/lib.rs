@@ -63,3 +63,7 @@ pub mod packet_workbench;
 pub mod unified_runtime;
 
 pub mod dracula;
+
+pub mod syntax;
+
+pub mod scroll_engine;
