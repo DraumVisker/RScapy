@@ -57,3 +57,5 @@ impl TransmissionBackend for LiveTransmitter {
             .map_err(|error| error.to_string())
     }
 }
+
+pub mod validated;

@@ -6,6 +6,7 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
+rscapy-io = { path = "../rscapy-io" }
 rscapy-fields = { path = "../rscapy-fields" }
 rscapy-packet = { path = "../rscapy-packet" }
 

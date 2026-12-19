@@ -10,10 +10,10 @@ use ratatui::{
     Terminal,
     backend::CrosstermBackend,
     layout::{Constraint, Direction, Layout},
-    style::{Color, Style},
-    widgets::{Block, Borders, Paragraph, Wrap},
+    widgets::{Block, Paragraph, Wrap},
 };
 
+use crate::dracula;
 use tui_textarea::TextArea;
 
 use rscapy_script::interactive_runtime::{InteractiveRuntime, MAX_SOURCE};
@@ -61,7 +61,8 @@ impl Default for UnifiedApp {
 
 impl UnifiedApp {
     pub fn new() -> Self {
-        let editor = TextArea::default();
+        let mut editor = TextArea::default();
+        dracula::editor_style(&mut editor);
 
         Self {
             runtime: InteractiveRuntime::new(),
@@ -82,6 +83,7 @@ impl UnifiedApp {
 
     pub fn replace_source(&mut self, source: &str) {
         self.editor = TextArea::new(source.split(char::from(10)).map(str::to_string).collect());
+        dracula::editor_style(&mut self.editor);
     }
 
     pub fn execute(&mut self) {
@@ -242,6 +244,8 @@ pub fn launch() -> Result<(), String> {
             .draw(|frame| {
                 let area = frame.area();
 
+                frame.render_widget(Block::default().style(dracula::base()), area);
+
                 let sections = Layout::default()
                     .direction(Direction::Vertical)
                     .constraints([
@@ -252,12 +256,17 @@ pub fn launch() -> Result<(), String> {
                     .split(area);
 
                 let header = Paragraph::new(format!(
-                    "RScapy | {} | Offline | {}",
+                    "RSCAPY | Dracula | {} | {} | {}",
                     app.view.name(),
+                    if app.runtime.network_armed() {
+                        "LIVE ARMED"
+                    } else {
+                        "OFFLINE"
+                    },
                     env!("CARGO_PKG_VERSION")
                 ))
-                .style(Style::default().fg(Color::Cyan))
-                .block(Block::default().borders(Borders::ALL));
+                .style(dracula::title_style())
+                .block(dracula::panel(" RScapy ", dracula::PURPLE));
 
                 frame.render_widget(header, sections[0]);
 
@@ -276,48 +285,49 @@ pub fn launch() -> Result<(), String> {
                     .constraints([Constraint::Percentage(60), Constraint::Percentage(40)])
                     .split(body[1]);
 
-                app.editor.set_block(
-                    Block::default()
-                        .title(" Script Editor ")
-                        .borders(Borders::ALL),
-                );
+                app.editor.set_block(dracula::panel(
+                    " Script Editor ",
+                    if app.view == View::Editor {
+                        dracula::PURPLE
+                    } else {
+                        dracula::COMMENT
+                    },
+                ));
 
                 frame.render_widget(&app.editor, left[0]);
 
                 let output = Paragraph::new(app.selected_output())
-                    .block(
-                        Block::default()
-                            .title(app.view.name())
-                            .borders(Borders::ALL),
-                    )
+                    .style(dracula::base())
+                    .block(dracula::panel(app.view.name(), dracula::PINK))
                     .wrap(Wrap { trim: false })
                     .scroll((app.scroll, 0));
 
                 frame.render_widget(output, left[1]);
 
                 let inspector = Paragraph::new(app.inspector())
-                    .block(
-                        Block::default()
-                            .title(" Packet Inspector: pkt ")
-                            .borders(Borders::ALL),
-                    )
+                    .style(dracula::base())
+                    .block(dracula::panel(" Packet Inspector: pkt ", dracula::CYAN))
                     .wrap(Wrap { trim: false });
 
                 frame.render_widget(inspector, right[0]);
 
                 let hex = Paragraph::new(app.hex())
-                    .block(Block::default().title(" Hex Viewer ").borders(Borders::ALL))
+                    .style(dracula::base().fg(dracula::CYAN))
+                    .block(dracula::panel(" Hex Glance ", dracula::GREEN))
                     .wrap(Wrap { trim: false });
 
                 frame.render_widget(hex, right[1]);
 
                 let footer =
-                    Paragraph::new(format!("{} | F5 Run | F8 Complete | F10 Exit", app.status))
-                        .block(
-                            Block::default()
-                                .title(" F1 Editor F2 Console F3 History F4 Help ")
-                                .borders(Borders::ALL),
-                        )
+                    Paragraph::new(format!("{} | F5 Run | F10 Exit | F12 Network", app.status))
+                        .style(dracula::base().fg(dracula::status_color(
+                            app.runtime.network_armed(),
+                            app.status.contains("failed"),
+                        )))
+                        .block(dracula::panel(
+                            " F1 Editor F2 Console F3 History F4 Help ",
+                            dracula::PURPLE,
+                        ))
                         .wrap(Wrap { trim: false });
 
                 frame.render_widget(footer, sections[2]);
@@ -375,6 +385,18 @@ pub fn launch() -> Result<(), String> {
                 }
 
                 KeyCode::F(10) => break,
+
+                KeyCode::F(12) => {
+                    if app.runtime.network_armed() {
+                        app.runtime.revoke_network();
+
+                        app.status = "Live transmission disabled".into();
+                    } else {
+                        app.runtime.arm_network();
+
+                        app.status = "LIVE: one sendp call armed for next run".into();
+                    }
+                }
 
                 KeyCode::PageUp => {
                     app.scroll = app.scroll.saturating_sub(8);

@@ -302,3 +302,21 @@ subcommands remain available for automation.
 
 The default TUI uses native packet scripting,
 packet composition, PacketList and API discovery.
+
+## Network API
+
+    print(get_if_list());
+    print(send_preview(pkt));
+    print(send_memory(pkt));
+
+The sendp API requires an Ethernet packet,
+a concrete interface and explicit one-shot
+TUI permission.
+
+F12 arms or revokes permission.
+F5 executes the current submission.
+
+The send API for raw Layer 3 transmission
+remains planned.
+
+The default TUI theme is Dracula.

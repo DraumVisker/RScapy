@@ -1,29 +1,25 @@
-RScapy Unified TUI Runtime
-Version: 0.7.0-alpha.5
-Date: 2026-12-19T13:10:03.538336
-Baseline commit: 0bff29250a722613ba7b5ea0803859bfbce2aaa1
-Baseline tests: 633
-Discovered tests: 658
+RScapy Network I/O and Dracula
+Version: 0.7.0-alpha.6
+Date: 2026-12-19T13:21:23.584562
+Baseline commit: a9ca1e9808fa95b85ce3fa1eb2c07949d488217a
+Baseline tests: 658
+Discovered tests: 689
 Registered protocols: 17
-Registered APIs: 85
-Default TUI entrypoint: configured
-Shared scripting runtime tests: PASS
-Multiline editor tests: PASS
-Persistent scope tests: PASS
-Console output capture tests: PASS
-History recall tests: PASS
-Packet inspector tests: PASS
-Hex viewer tests: PASS
+Total: 87 | Implemented: 33 | Partial: 17 | Planned: 37
 Formatting: PASS
 Cargo check: PASS
 Strict Clippy: PASS
 Workspace tests: PASS
 Documentation tests: PASS
 Release build: PASS
-CLI compatibility: PASS
-Manual terminal acceptance: Pending
-Persistent history: Pending
-Zed integration: Pending
-Network I/O: Pending
+Offline transport tests: PASS
+One-shot permission tests: PASS
+Native packet manipulation: PASS
+Dracula palette tests: PASS
+Manual TUI acceptance: Pending
+Live Ethernet delivery: Not tested
+Raw Layer 3 transmission: Pending
+PacketList live transmission: Pending
+Full syntax highlighting: Pending
 GitHub CI: Not verified
-Log: .local/logs/unified-tui-20261219-130839-660040.log
+Log: .local/logs/network-io-dracula-20261219-131937-777204.log

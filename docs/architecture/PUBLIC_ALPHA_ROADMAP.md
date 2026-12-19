@@ -34,3 +34,19 @@ CLI commands remain for automation.
 Generic protocol composition and remaining
 interactive acceptance requirements must be
 completed before claiming full compatibility.
+
+## Network I/O milestone clarification
+
+Version 0.7.0-alpha.6 introduces initial L2
+transmission and offline transport APIs.
+
+Native L3 send, routing and neighbor resolution
+require additional implementation.
+
+These remain required before full Network I/O
+compatibility is claimed.
+
+Dracula is the default theme.
+
+Professional TUI refinement remains scheduled
+before the public release audit.

@@ -2,6 +2,7 @@ use std::sync::{Arc, Mutex};
 
 use rhai::{Dynamic, Engine, INT, Scope};
 
+use crate::network_api::{self, LivePermission};
 use crate::{api_inventory, native_packet::NativePacket, packet_api};
 
 pub const MAX_OUTPUT: usize = 262_144;
@@ -63,6 +64,7 @@ pub struct InteractiveRuntime {
     scope: Scope<'static>,
     output: Arc<Mutex<OutputBuffer>>,
     history: Vec<Submission>,
+    permission: LivePermission,
 }
 
 impl Default for InteractiveRuntime {
@@ -82,6 +84,10 @@ impl InteractiveRuntime {
         engine.set_max_call_levels(32);
 
         packet_api::register(&mut engine);
+
+        let permission = LivePermission::default();
+
+        network_api::register_live(&mut engine, permission.clone());
 
         let output = Arc::new(Mutex::new(OutputBuffer::default()));
 
@@ -128,11 +134,25 @@ impl InteractiveRuntime {
             scope: Scope::new(),
             output,
             history: Vec::new(),
+            permission,
         }
+    }
+
+    pub fn arm_network(&self) {
+        self.permission.arm();
+    }
+
+    pub fn revoke_network(&self) {
+        self.permission.revoke();
+    }
+
+    pub fn network_armed(&self) -> bool {
+        self.permission.is_armed()
     }
 
     pub fn submit(&mut self, source: &str) -> Submission {
         if source.len() > MAX_SOURCE {
+            self.permission.revoke();
             return Submission {
                 source: String::new(),
                 output: "Source size limit exceeded".into(),
@@ -143,6 +163,7 @@ impl InteractiveRuntime {
         let result = self
             .engine
             .eval_with_scope::<Dynamic>(&mut self.scope, source);
+        self.permission.revoke();
 
         let (success, message) = match result {
             Ok(value) => (

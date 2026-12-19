@@ -162,7 +162,12 @@ fn runtime_completion() {
 fn runtime_planned_api_excluded() {
     let runtime = InteractiveRuntime::new();
 
-    assert!(runtime.complete("send").is_empty());
+    assert!(
+        !runtime
+            .complete("send")
+            .iter()
+            .any(|name| name == "send" || name == "sendpfast")
+    );
 }
 
 #[test]

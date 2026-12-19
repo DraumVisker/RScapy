@@ -100,7 +100,13 @@ fn completion_returns_array() {
 fn planned_api_excluded_from_completion() {
     let output = engine().eval::<Array>(r#"complete("send")"#).unwrap();
 
-    assert!(output.is_empty());
+    let names: Vec<_> = output.iter().map(|value| value.to_string()).collect();
+
+    assert!(
+        !names
+            .iter()
+            .any(|name| name == "send" || name == "sendpfast")
+    );
 }
 
 #[test]
