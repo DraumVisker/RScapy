@@ -117,3 +117,22 @@ CI and clean installation.
 Do not claim complete Scapy compatibility
 until the corresponding APIs are implemented
 and validated.
+
+## Common API Registry
+
+Milestone 0.7.0-alpha.3 introduces a native
+API metadata registry and scripting inventory.
+
+Callable discovery and completion exclude
+planned-only entries.
+
+Each API records its implementation status
+and expected side-effect category.
+
+The inventory is intentionally separate from
+claims of complete Scapy compatibility.
+
+Future milestones must connect actual function
+registration, typed signatures, authorization
+policies and frontend completion to the shared
+metadata model.

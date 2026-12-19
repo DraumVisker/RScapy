@@ -16,3 +16,7 @@ pub mod sandbox;
 pub mod packet_api;
 
 pub mod native_packet;
+
+pub mod api_inventory;
+
+pub mod common_api;

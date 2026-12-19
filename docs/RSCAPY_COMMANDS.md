@@ -244,3 +244,25 @@ Example:
 
 The native scripting environment is currently
 separate from the Ratatui workbench.
+
+## Native API discovery
+
+    print(ls());
+    print(lsc());
+    print(help("send"));
+    print(api_counts());
+    print(api_inventory());
+    print(api_status("send"));
+
+## Packet utilities
+
+    print(hexstr(pkt));
+    print(hexdump(pkt));
+    let bytes = raw(pkt);
+    let other = copy(pkt);
+    print(hexdiff(pkt, other));
+    print(haslayer(pkt, "ipv4"));
+    print(layers(pkt));
+
+Network API entries marked planned are not
+available for execution.

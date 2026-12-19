@@ -18,3 +18,5 @@ pub mod checksum;
 pub mod budget;
 
 pub mod testdata;
+
+pub mod api_registry;
