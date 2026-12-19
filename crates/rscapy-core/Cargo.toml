@@ -1,0 +1,11 @@
+[package]
+authors.workspace = true
+publish.workspace = true
+name = "rscapy-core"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true

@@ -1,0 +1,12 @@
+[package]
+authors.workspace = true
+publish.workspace = true
+name = "rscapy-pcap"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+pcap = "2.5"
+
+[lints]
+workspace = true

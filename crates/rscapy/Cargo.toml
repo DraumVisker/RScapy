@@ -1,0 +1,20 @@
+[package]
+authors.workspace = true
+publish.workspace = true
+name = "rscapy"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+rscapy-script = { path = "../rscapy-script" }
+rscapy-session = { path = "../rscapy-session" }
+rscapy-pcap = { path = "../rscapy-pcap" }
+rscapy-io = { path = "../rscapy-io" }
+rscapy-registry = { path = "../rscapy-registry" }
+rscapy-engine = { path = "../rscapy-engine" }
+rscapy-packet = { path = "../rscapy-packet" }
+rscapy-fields = { path = "../rscapy-fields" }
+rscapy-core = { path = "../rscapy-core" }
+
+[lints]
+workspace = true

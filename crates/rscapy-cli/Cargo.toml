@@ -1,0 +1,22 @@
+[package]
+authors.workspace = true
+publish.workspace = true
+name = "rscapy-cli"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+serde_json = "1"
+rscapy-pcap = { path = "../rscapy-pcap" }
+
+rscapy-packet = { path = "../rscapy-packet" }
+
+rscapy-tui = { path = "../rscapy-tui" }
+rscapy-shell = { path = "../rscapy-shell" }
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "rscapy"
+path = "src/main.rs"

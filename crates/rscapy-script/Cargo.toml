@@ -1,0 +1,15 @@
+[package]
+authors.workspace = true
+publish.workspace = true
+name = "rscapy-script"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+rscapy-packet = { path = "../rscapy-packet" }
+
+rscapy-core = { path = "../rscapy-core" }
+rhai = { version = "1.23", features = ["no_module"] }
+
+[lints]
+workspace = true

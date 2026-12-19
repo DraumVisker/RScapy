@@ -1,0 +1,14 @@
+[
+  {
+    "label": "RScapy: Workbench",
+    "command": "cargo rscapy tui"
+  },
+  {
+    "label": "RScapy: Interactive Shell",
+    "command": "cargo rscapy shell"
+  },
+  {
+    "label": "RScapy: TUI Tests",
+    "command": "cargo test -p rscapy-tui"
+  }
+]

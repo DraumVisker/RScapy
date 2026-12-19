@@ -1,0 +1,14 @@
+[package]
+authors.workspace = true
+publish.workspace = true
+name = "rscapy-packet"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+rscapy-registry = { path = "../rscapy-registry" }
+rscapy-fields = { path = "../rscapy-fields" }
+rscapy-core = { path = "../rscapy-core" }
+
+[lints]
+workspace = true

@@ -1,0 +1,16 @@
+/target/
+/.local/
+/.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.log
+*.swp
+*.swo
+__pycache__/
+.DS_Store
+*.pcap
+*.pcapng
+!/fixtures/pcap/analysis-arp.pcap
