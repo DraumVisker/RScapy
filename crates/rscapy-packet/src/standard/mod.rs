@@ -705,3 +705,5 @@ pub mod application;
 pub mod dns_protocol;
 pub mod options;
 pub mod unified;
+
+pub mod dhcp_protocol;

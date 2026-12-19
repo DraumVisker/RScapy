@@ -1,0 +1,40 @@
+name: RScapy CI
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: System dependencies
+        run: sudo apt-get update && sudo apt-get install -y libpcap-dev pkg-config
+
+      - name: Rust toolchain
+        run: rustup toolchain install stable --profile minimal --component rustfmt --component clippy
+
+      - name: Formatting
+        run: cargo +stable fmt --all -- --check
+
+      - name: Cargo check
+        run: cargo +stable check --locked --workspace --all-targets
+
+      - name: Strict Clippy
+        run: cargo +stable clippy --locked --workspace --all-targets -- -D warnings
+
+      - name: Workspace tests
+        run: cargo +stable test --locked --workspace --all-targets
+
+      - name: Documentation tests
+        run: cargo +stable test --locked --workspace --doc
+
+      - name: Release build
+        run: cargo +stable build --locked --workspace --release
+
+      - name: Protocol registry
+        run: ./target/release/rscapy protocol-list

@@ -1,6 +1,6 @@
 # RScapy — Interactive Shell Specification
 
-Status: proposed architecture; history and glance are user requirements. No implementation yet.
+Status: partially implemented; acceptance criteria remain open. History and glance are user requirements.
 Editor: Zed (supersedes Neovim for RScapy).
 
 ## Required experience

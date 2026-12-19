@@ -1,20 +1,15 @@
-RScapy Unified Protocol Engine Validation
-Version: 0.5.0-alpha.1
-Date: 2026-12-19T07:22:13.506014
-Discovered tests: 298
-Unified registered protocols: 10
-DNS registry adapter: PASS
-DNS template roundtrip: PASS
-UDP DNS candidate detection: PASS
-DNS layer promotion: PASS
-DNS absolute field offsets: PASS
-TCP options parser: PASS
-IPv4 options parser: PASS
-Unified boundary inspection: PASS
-Previous builder regression: PASS
-Previous CLI regression: PASS
-JSON regression: PASS
-PCAP browser regression: PASS
+RScapy Application Protocol Expansion Validation
+Version: 0.5.0-alpha.2
+Date: 2026-12-19T08:30:05.775902
+Discovered tests: 314
+Unified registered protocols: 13
+BOOTP decoder: PASS
+DHCPv4 decoder: PASS
+DHCPv6 decoder: PASS
+UDP application binding tests: PASS
+DNS regression: PASS
+Malformed application rejection: PASS
+Application layer offsets: PASS
 Format: PASS
 Cargo check: PASS
 Strict Clippy: PASS
@@ -22,12 +17,10 @@ Workspace tests: PASS
 Doc tests: PASS
 Release build: PASS
 Release executable verification: PASS
-Source SHA256: e6fa1c17df5c6532e3f0606cfed26f6846cb0548150ffcd574c8ff014affc3c6
-Unified inspector: Opt-in
-Generic application bindings: Pending
-DHCP and DHCPv6: Pending
-IPv6 extension chains: Pending
+Source SHA256: d11a6ddb95842fe80582d89c2b0d8b01a413c83bff21cb68975ee1a5eede2c3c
+GitHub CI: Pending remote run
+DHCP construction: Pending
+IPv6 extension headers: Pending
 Dedicated Ratatui browser: Pending
-Full protocol compatibility: Not verified
 Live network tests: Not performed
-Log: /home/packetsmith/Documents/Codes/RustCodes/RScapy/.local/logs/unified-20261219-072109-622252.log
+Log: .local/logs/applications-20261219-082852-708591.log

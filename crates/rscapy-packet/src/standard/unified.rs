@@ -21,6 +21,18 @@ pub fn registry() -> Result<ProtocolRegistry, String> {
         .register(DnsProtocol::new().map_err(|error| error.to_string())?)
         .map_err(|error| error.to_string())?;
 
+    for kind in [
+        super::dhcp_protocol::Kind::Bootp,
+        super::dhcp_protocol::Kind::Dhcp,
+        super::dhcp_protocol::Kind::Dhcpv6,
+    ] {
+        registry
+            .register(
+                super::dhcp_protocol::DhcpProtocol::new(kind).map_err(|error| error.to_string())?,
+            )
+            .map_err(|error| error.to_string())?;
+    }
+
     Ok(registry)
 }
 
@@ -59,14 +71,15 @@ pub fn decode(protocol: &str, bytes: &[u8]) -> Result<Packet, String> {
         return Ok(packet);
     };
 
-    if !application::dns_candidate(datagram) {
+    let Some(application_id) = application::select(datagram) else {
         return Ok(packet);
-    }
+    };
 
-    let dns_id = ProtocolId::new("dns").map_err(|error| error.to_string())?;
+    let application_protocol_id =
+        ProtocolId::new(application_id).map_err(|error| error.to_string())?;
 
     let decoded = registry
-        .get(&dns_id)
+        .get(&application_protocol_id)
         .map_err(|error| error.to_string())?
         .decode(&datagram[8..], DecodeMode::Permissive, &limits)
         .map_err(|error| error.to_string())?;
@@ -76,7 +89,7 @@ pub fn decode(protocol: &str, bytes: &[u8]) -> Result<Packet, String> {
     }
 
     packet.layers.push(Layer {
-        protocol: dns_id,
+        protocol: application_protocol_id,
         fields: decoded.fields,
         offset: offset + 8,
         length: decoded.consumed,
