@@ -14,3 +14,8 @@ __pycache__/
 *.pcap
 *.pcapng
 !/fixtures/pcap/analysis-arp.pcap
+
+# Local backup files
+*.bak
+*.orig
+*.rej
