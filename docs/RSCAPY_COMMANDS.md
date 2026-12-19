@@ -266,3 +266,26 @@ separate from the Ratatui workbench.
 
 Network API entries marked planned are not
 available for execution.
+
+## Native layer composition
+
+    let stack = IP(
+        "192.0.2.1",
+        "192.0.2.2"
+    ) / UDP(49152,9000) / Raw("Hello");
+
+    let pkt = stack.build();
+
+    print(pkt.show());
+
+## PacketList
+
+    let packets = PacketList();
+
+    packets.push(pkt);
+
+    print(packets.length);
+
+    print(packets.summary());
+
+    let copy = packets[0];

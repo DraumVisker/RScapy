@@ -20,3 +20,7 @@ pub mod native_packet;
 pub mod api_inventory;
 
 pub mod common_api;
+
+pub mod composition_api;
+
+pub mod packet_list;

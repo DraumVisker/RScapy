@@ -103,7 +103,7 @@ development.
 
 ### Development status
 
-Current development version: 0.7.0-alpha.3
+Current development version: 0.7.0-alpha.4
 
 RScapy remains under active alpha development.
 
@@ -117,7 +117,7 @@ RScapy is a native Rust framework for packet
 crafting, manipulation, dissection, serialization,
 capture and network protocol analysis.
 
-Version 0.7.0-alpha.3 introduces a shared protocol
+Version 0.7.0-alpha.4 introduces a shared protocol
 catalog, configurable UDP bindings, registered
 IPv6 extension headers, DHCP construction and
 structured packet mutation foundations.
@@ -256,3 +256,24 @@ packet byte utilities.
 See docs/architecture/COMMON_API_REGISTRY.md.
 
 Planned API entries are not executable functions.
+
+## Layer Composition and PacketList
+
+RScapy supports initial Scapy-style native
+layer composition for programmable packet
+crafting and manipulation.
+
+    let stack = IP(
+        "192.0.2.1",
+        "192.0.2.2"
+    ) / UDP(49152,9000) / Raw("Hello");
+
+    let pkt = stack.build();
+
+    print(pkt.show());
+
+PacketList provides bounded independent packet
+collections.
+
+See docs/architecture/LAYER_COMPOSITION.md
+for current capabilities and limitations.

@@ -1,47 +1,23 @@
-RScapy Common API Registry
-Version: 0.7.0-alpha.3
-Date: 2026-12-19T12:32:42.552325
-Baseline commit: 4af7c7a893b834b3c292050757255f436e2fb8cb
-Baseline tests: 564
-Discovered tests: 596
+RScapy Layer Composition and PacketList
+Version: 0.7.0-alpha.4
+Date: 2026-12-19T12:57:18.047700
+Baseline commit: a7510e935c134f1b19b472937f7a994c99e04b92
+Baseline tests: 596
+Discovered tests: 633
 Registered protocols: 17
-API inventory: Total: 80 | Implemented: 26 | Partial: 6 | Planned: 48
-Enum lifetime corrections: 3
-Inventory lifetime corrections: 4
-Metadata registry: PASS
-API discovery: PASS
-API help: PASS
-API status reporting: PASS
-API completion tests: PASS
-Planned API exclusion: PASS
-Hex serialization: PASS
-Raw packet extraction tests: PASS
-Independent packet copy: PASS
-Packet comparison: PASS
-Layer detection: PASS
-Native packet runtime: PASS
-Packet manipulation regression: PASS
-IPv6 layer manipulation: PASS
-Workbench regression: PASS
-Existing tests preserved: PASS
+Total: 85 | Implemented: 30 | Partial: 14 | Planned: 41
+Clippy corrections: 2
 Formatting: PASS
 Cargo check: PASS
 Strict Clippy: PASS
+Composition tests: PASS
 Workspace tests: PASS
 Documentation tests: PASS
 Release build: PASS
 Release smoke tests: PASS
-Source SHA256: 2ec78511ea2d3ea36f5af0c1f5c38b72f2c8cfee4b28f935ef4b06c1873cd750
-Typed API signatures: Pending
-Unified callable registration: Pending
-Full Scapy inventory: Pending
-Layer composition: Pending
-PacketList: Pending
-Native network I/O: Pending
-Request/Response: Pending
-Capture scripting API: Pending
-Unified Ratatui scripting: Pending
-Security hardening: Pending
-GitHub CI: Not verified
+Packet manipulation: PASS
+PacketList independence: PASS
+Generic composition: Pending
 Live network tests: Not performed
-Log: .local/logs/common-api-lifetime-fixed-20261219-123131-559357.log
+GitHub CI: Not verified
+Log: .local/logs/layer-composition-recovery-20261219-125601-621574.log

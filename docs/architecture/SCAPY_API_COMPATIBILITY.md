@@ -136,3 +136,16 @@ Future milestones must connect actual function
 registration, typed signatures, authorization
 policies and frontend completion to the shared
 metadata model.
+
+## Layer composition milestone
+
+The 0.7.0-alpha.4 milestone adds initial native
+Ether, IP, IPv6, TCP, UDP and Raw constructors,
+layer composition and bounded PacketList support.
+
+These constructors have partial compatibility
+status because complete field configuration and
+generic protocol stacking remain pending.
+
+The build operation serializes a supported stack
+into the existing NativePacket representation.
