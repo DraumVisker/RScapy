@@ -16,6 +16,42 @@ type Entry = (
 
 const APIS: &[Entry] = &[
     (
+        "answers",
+        RequestResponse,
+        Partial,
+        Offline,
+        "answers(response, request)",
+        "Boolean",
+        "Match supported UDP flows using reversed endpoints.",
+    ),
+    (
+        "sr_memory",
+        RequestResponse,
+        Partial,
+        Offline,
+        "sr_memory(request, candidates)",
+        "ResponseSet",
+        "Match supplied packet candidates without network I/O.",
+    ),
+    (
+        "sr1_memory",
+        RequestResponse,
+        Partial,
+        Offline,
+        "sr1_memory(request, candidates)",
+        "Packet | Unit",
+        "Return the first supplied matching UDP response.",
+    ),
+    (
+        "ResponseSet.responses",
+        RequestResponse,
+        Implemented,
+        Offline,
+        "result.responses()",
+        "PacketList",
+        "Return independent snapshots of matching responses.",
+    ),
+    (
         "send_preview",
         NetworkIo,
         Implemented,

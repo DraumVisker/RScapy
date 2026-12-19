@@ -1,46 +1,28 @@
-RScapy Dracula Syntax Highlighting
-Version: 0.7.0-alpha.6.1
-Date: 2026-12-19T19:17:56.866846
-Baseline tests: 689
-Discovered tests: 709
-New syntax tests: 20
-Total: 87 | Implemented: 33 | Partial: 17 | Planned: 37
+RScapy Request/Response Foundation
+Version: 0.7.0-alpha.7
+Date: 2026-12-19T19:48:23.595255
+Baseline commit: e1a241ac54e58b6edc3967934304d380dd95b196
+Baseline tests: 717
+Discovered tests: 735
+Registered protocols: 17
+Total: 91 | Implemented: 34 | Partial: 20 | Planned: 37
 Formatting: PASS
 Cargo check: PASS
 Strict Clippy: PASS
-Syntax tokenizer tests: PASS
-Editor buffer rendering tests: PASS
+UDP response matching tests: PASS
+Native ResponseSet tests: PASS
 Workspace tests: PASS
 Documentation tests: PASS
 Release build: PASS
+Dracula source preservation: PASS
+Syntax highlighting preservation: PASS
+Scroll engine preservation: PASS
 Packet manipulation regression: PASS
-Offline network API regression: PASS
-Manual TUI acceptance: Pending
-Full Rhai grammar highlighting: Pending
+Offline transmission regression: PASS
+Live L3 transmission: Pending
+Live request/response: Pending
+Network timeouts: Pending
 Live network tests: Not performed
-GitHub CI: Not verified
-Log: .local/logs/dracula-syntax-20261219-191639-214911.log
-
-Independent Scroll Engine
-Date: 2026-12-19T19:25:33.743057
-Version: 0.7.0-alpha.6.1
-Previous tests: 709
-Discovered tests: 717
-New scroll tests: 8
-Manual clamp corrections: 2
-PanelStyle refactoring: PASS
-Formatting: PASS
-Cargo check: PASS
-Strict Clippy: PASS
-Scroll tests: PASS
-Syntax regression tests: PASS
-TUI tests: PASS
-Workspace tests: PASS
-Documentation tests: PASS
-Release build: PASS
-Packet manipulation regression: PASS
-Offline network API regression: PASS
-Manual mouse acceptance: Pending
-Scrollbar dragging: Pending
 GitHub publication: Pending
-Log: .local/logs/dracula-scroll-fixed-20261219-192448-991501.log
+GitHub CI: Not verified
+Log: .local/logs/response-engine-20261219-194705-048572.log

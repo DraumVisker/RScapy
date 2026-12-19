@@ -320,3 +320,15 @@ The send API for raw Layer 3 transmission
 remains planned.
 
 The default TUI theme is Dracula.
+
+## Offline response matching
+
+    answers(response, request)
+
+    let result = sr_memory(request, candidates);
+    print(result.summary());
+
+    let response = sr1_memory(request, candidates);
+
+These operations examine supplied native packets
+and do not transmit or capture network traffic.

@@ -103,7 +103,7 @@ development.
 
 ### Development status
 
-Current development version: 0.7.0-alpha.6.1
+Current development version: 0.7.0-alpha.7
 
 RScapy remains under active alpha development.
 
@@ -117,7 +117,7 @@ RScapy is a native Rust framework for packet
 crafting, manipulation, dissection, serialization,
 capture and network protocol analysis.
 
-Version 0.7.0-alpha.6.1 introduces a shared protocol
+Version 0.7.0-alpha.7 introduces a shared protocol
 catalog, configurable UDP bindings, registered
 IPv6 extension headers, DHCP construction and
 structured packet mutation foundations.
@@ -328,3 +328,14 @@ No startup argument is required.
 The Dracula TUI supports independent panel
 scrolling, mouse wheel navigation, keyboard
 focus and overflow scrollbars.
+
+## Request and Response Foundation
+
+RScapy supports offline UDP flow correlation
+and bounded response collections through the
+unified Dracula TUI.
+
+See docs/architecture/REQUEST_RESPONSE.md.
+
+Live Layer 3 and request/response networking
+remain under development.

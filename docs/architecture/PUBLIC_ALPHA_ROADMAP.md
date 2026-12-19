@@ -59,3 +59,12 @@ highlighting without changing network behavior.
 Full syntax parsing, richer packet tree rendering,
 adaptive hex columns and professional TUI
 refinement remain future work.
+
+## Alpha.7 foundation status
+
+Initial UDP response matching and ResponseSet
+are implemented for offline packet collections.
+
+Live Layer 3 transmission, live response capture,
+routing and protocol-specific correlation remain
+required before the milestone is complete.
