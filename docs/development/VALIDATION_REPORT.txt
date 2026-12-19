@@ -1,30 +1,44 @@
-RScapy Protocol-aware Layer Engine
-Version: 0.6.0-alpha.4
-Date: 2026-12-19T10:24:36.414114
-Baseline tests: 412
-Discovered tests: 432
+RScapy TCP Session and Reassembly Engine
+Version: 0.6.0-alpha.5
+Date: 2026-12-19T11:20:16.343848
+Baseline tests: 432
+Discovered tests: 471
 Registered protocols: 17
 Existing test names preserved: PASS
-IPv6 Hop-by-Hop insertion: PASS
-IPv6 Destination insertion: PASS
-Next Header dependency update: PASS
-IPv6 Payload Length update: PASS
-Extension removal roundtrip: PASS
-PacketDocument undo and redo: PASS
-Checksum verification: PASS
-Invalid input rejection: PASS
+TCP direction reassembly: PASS
+Bidirectional session keys: PASS
+Sequence wraparound: PASS
+Out-of-order segments: PASS
+Retransmission handling: PASS
+Conflicting overlap rejection: PASS
+FIN boundary handling: PASS
+RST observation: PASS
+Session expiration: PASS
+Session capacity limits: PASS
+IPv4 TCP extraction: PASS
+IPv6 TCP extraction: PASS
+Length-prefixed framing: PASS
+Reassembled DNS framing: PASS
+Explicit DNS decoder handoff: PASS
+Packet manipulation regression: PASS
+IPv6 layer editing regression: PASS
 Format: PASS
 Cargo check: PASS
 Strict Clippy: PASS
 Workspace tests: PASS
 Documentation tests: PASS
+Dedicated TCP session tests: PASS
+Dedicated TCP adapter tests: PASS
 Release build: PASS
 Release smoke tests: PASS
-Source SHA256: 48610f62adb3726ed2d008d9d7de8a6bd79b02929737785c9f2f696380fa23cb
-Universal layer dependency engine: Pending
-TCP session management: Pending
-Dedicated Ratatui editor: Pending
+Source SHA256: 3df0ee761f725b85f80aee6a9936de2cf552263698980cafebb49e8a93e404f3
+Full TCP state machine: Pending
+Automatic capture session integration: Pending
+Automatic application framing selection: Pending
+IP fragment reassembly: Pending
+Generic dependency engine: Pending
+Dedicated Ratatui workbench: Pending
 Coverage-guided fuzzing: Pending
 GitHub CI: Not verified
 Live network tests: Not performed
-Log: .local/logs/layer-engine-20261219-102330-024347.log
+Log: .local/logs/tcp-session-fixed-20261219-111911-767332.log

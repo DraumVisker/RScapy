@@ -95,3 +95,22 @@ Application decoders must not assume that one TCP
 segment contains a complete application message.
 
 Use explicit framing and bounded stream buffering.
+
+## TCP application protocol development
+
+TCP application decoders must not assume packet
+boundaries are application message boundaries.
+
+Use the TCP session primitives to reconstruct
+contiguous direction-specific data.
+
+Implement a protocol-specific framing contract.
+
+Pass only complete application messages to the
+registered protocol decoder.
+
+LengthPrefixedFramer provides a bounded two-byte
+length-prefixed framing implementation suitable
+for initial DNS-over-TCP development.
+
+See architecture/TCP_SESSION_ENGINE.md.

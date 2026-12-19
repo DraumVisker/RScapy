@@ -119,3 +119,18 @@ PacketDocument integrates these edits with bounded
 undo and redo history.
 
 See LAYER_ENGINE.md for limitations.
+
+## Session-aware packet engineering
+
+TCP session primitives provide bounded offline
+reassembly of direction-specific byte sequences.
+
+Reassembled application messages are distinct from
+original captured packets.
+
+Editing a packet does not automatically rewrite an
+entire TCP connection or adjust sequence numbers
+in other packets.
+
+Connection-wide transformation remains a separate
+engineering requirement.
