@@ -716,3 +716,7 @@ pub mod extension_protocol;
 pub mod manipulation;
 
 pub mod extension_checks;
+
+pub mod normalize;
+
+pub mod tcp_binding;

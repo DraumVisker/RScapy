@@ -1,0 +1,13 @@
+
+// Protocol acceptance tests:
+//
+// 1. Known-good message decoding.
+// 2. Truncated header rejection.
+// 3. Invalid field rejection.
+// 4. Resource limit rejection.
+// 5. Encode/decode round trip.
+// 6. Explicit field value preservation.
+// 7. Unknown option preservation.
+// 8. Layer binding integration.
+//
+// Register only after implementing real tests.

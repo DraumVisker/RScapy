@@ -82,3 +82,15 @@ without recalculating derived protocol fields.
 
 Automatic checksum dependency management across
 all protocol layers remains a separate milestone.
+
+## Checksum and length regeneration
+
+Version 0.6.0-alpha.2 introduces packet-normalize
+and packet-set.
+
+Raw byte edits do not automatically normalize packets.
+
+Supported structured edits pass through serialization,
+IP normalization and field verification.
+
+General lossless manipulation remains under development.

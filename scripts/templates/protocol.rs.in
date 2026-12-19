@@ -1,0 +1,74 @@
+
+use rscapy_core::{
+    error::{Error, Result},
+    limits::ResourceLimits,
+    metadata::ProtocolMetadata,
+    types::{DecodeMode, ProtocolId},
+};
+
+use rscapy_fields::value::Fields;
+
+use rscapy_registry::protocol::{
+    DecodedLayer,
+    Protocol,
+};
+
+pub struct TYPE_NAME {
+    metadata: ProtocolMetadata,
+}
+
+impl TYPE_NAME {
+
+    pub fn new() -> Result<Self> {
+
+        Ok(Self {
+            metadata: ProtocolMetadata {
+
+                id: ProtocolId::new("PROTOCOL_NAME")?,
+
+                name: "PROTOCOL_NAME".into(),
+
+                description: "Protocol draft".into(),
+
+                fields: Vec::new(),
+
+                references: Vec::new(),
+            },
+        })
+    }
+}
+
+impl Protocol for TYPE_NAME {
+
+    fn metadata(&self) -> &ProtocolMetadata {
+        &self.metadata
+    }
+
+    fn decode(
+        &self,
+        _data: &[u8],
+        _mode: DecodeMode,
+        _limits: &ResourceLimits,
+    ) -> Result<DecodedLayer> {
+
+        Err(
+            Error::UnsupportedOperation {
+                operation: "Implement decoder".into(),
+            }
+        )
+    }
+
+    fn encode(
+        &self,
+        _fields: &Fields,
+        _payload: &[u8],
+        _limits: &ResourceLimits,
+    ) -> Result<Vec<u8>> {
+
+        Err(
+            Error::UnsupportedOperation {
+                operation: "Implement encoder".into(),
+            }
+        )
+    }
+}

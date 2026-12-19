@@ -104,3 +104,26 @@ This is an offline raw-byte operation.
 
 It does not automatically recalculate packet
 checksums, protocol lengths or dependent fields.
+
+## Packet normalization
+
+    rscapy packet-normalize HEX
+
+Recalculate supported IP lengths and checksums.
+
+## Structured packet editing
+
+    rscapy packet-set HEX LAYER FIELD VALUE
+
+Layer indexes are zero-based.
+
+Values can be decimal or hexadecimal with 0x prefix.
+
+## Protocol scaffolding
+
+    python3 scripts/new_protocol.py PROTOCOL_NAME
+
+Creates a draft under .local/protocol-drafts.
+
+Generated drafts require actual protocol implementation
+and tests before registration.

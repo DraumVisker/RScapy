@@ -71,3 +71,14 @@ dependency updates, complete lossless round trips,
 and full UI integration still require development.
 
 This SDK is an alpha extension contract.
+
+## Protocol scaffolding
+
+    python3 scripts/new_protocol.py PROTOCOL_NAME
+
+Templates are maintained separately under scripts/templates.
+
+Generated modules are incomplete development drafts.
+
+Implement the wire format, metadata, decoding, encoding,
+validation and actual tests before registering the protocol.

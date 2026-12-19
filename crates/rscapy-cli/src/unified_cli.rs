@@ -114,3 +114,50 @@ pub fn edit_packet(args: &[String]) -> Result<(), String> {
 
     Ok(())
 }
+
+pub fn normalize_ip(args: &[String]) -> Result<(), String> {
+    use rscapy_packet::standard::{
+        construction,
+        normalize::{self, UdpChecksum},
+        workbench,
+    };
+
+    if args.len() != 1 {
+        return Err("Usage: packet-normalize HEX".into());
+    }
+
+    let data = workbench::parse_hex(&args[0])?;
+
+    let output = normalize::normalize(&data, UdpChecksum::Calculate)?;
+
+    println!("{}", construction::hex(&output));
+
+    Ok(())
+}
+
+pub fn set_packet_field(args: &[String]) -> Result<(), String> {
+    use rscapy_packet::standard::{construction, manipulation, workbench};
+
+    if args.len() != 4 {
+        return Err("Usage: packet-set HEX LAYER FIELD VALUE".into());
+    }
+
+    let data = workbench::parse_hex(&args[0])?;
+
+    let layer = args[1]
+        .parse::<usize>()
+        .map_err(|error| error.to_string())?;
+
+    let value = if let Some(hex) = args[3].strip_prefix("0x") {
+        u128::from_str_radix(hex, 16)
+    } else {
+        args[3].parse::<u128>()
+    }
+    .map_err(|error| error.to_string())?;
+
+    let result = manipulation::edit_unsigned_ip(&data, layer, &args[2], value)?;
+
+    println!("{}", construction::hex(&result));
+
+    Ok(())
+}
