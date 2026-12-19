@@ -1,39 +1,43 @@
-RScapy Generic Protocol Dependency Engine
-Version: 0.6.0-alpha.6
-Date: 2026-12-19T11:30:35.720829
-Baseline tests: 471
-Discovered tests: 504
+RScapy Interactive Packet Workbench
+Version: 0.7.0-alpha.1
+Date: 2026-12-19T11:45:46.184260
+Baseline commit: 1f956399782ba495b8d58b560007d136ecb38574
+Baseline tests: 504
+Discovered tests: 534
 Registered protocols: 17
+Recovery archive verification: PASS
+Compiler error E0061 correction: PASS
 Existing test names preserved: PASS
-Generic dependency resolution: PASS
-Deterministic dependency ordering: PASS
-Cycle rejection: PASS
-Missing dependency rejection: PASS
-Explicit value preservation: PASS
-Automatic value resolution: PASS
-Field overflow rejection: PASS
-Transactional resolution: PASS
-Bounded wire field application: PASS
-Wire field overlap rejection: PASS
-IPv4 UDP dependency adapter: PASS
-Explicit malformed field preservation: PASS
-PacketDocument dependency undo: PASS
+Shared workbench model: PASS
+Packet loading tests: PASS
+Structured editing tests: PASS
+Raw editing tests: PASS
+Dependency resolution tests: PASS
+Undo redo reset tests: PASS
+Command completion tests: PASS
+Bounded history tests: PASS
+Comparison tests: PASS
+Field inspection tests: PASS
+Hexdump smoke test: PASS
 Packet manipulation regression: PASS
-IPv6 manipulation regression: PASS
+IPv6 layer editing regression: PASS
 Format: PASS
 Cargo check: PASS
 Strict Clippy: PASS
 Workspace tests: PASS
 Documentation tests: PASS
-Dedicated dependency tests: PASS
+Dedicated Workbench tests: PASS
 Release build: PASS
 Release smoke tests: PASS
-Source SHA256: 9573644ba12495617b7f61e4750935ac56d37de5caa01a8939b55fd975d5c861
-Universal protocol integration: Pending
-Variable-width dependency layout: Pending
-Unified Shell and Ratatui workbench: Pending
+Source SHA256: 5106016406c915241e2d7d697e4990699c81416825ee2d02c4264f056d469885
+Ratatui interactive frontend: Compiled
+Real terminal acceptance: Pending
+Unified persistent shell history: Pending
+Multi-line Rhai editor integration: Pending
+Integrated PCAP browser: Pending
+Direct Zed integration: Pending
 Coverage-guided fuzzing: Pending
 Public release security audit: Pending
 GitHub CI: Not verified
 Live network tests: Not performed
-Log: .local/logs/dependency-engine-20261219-112921-417399.log
+Log: .local/logs/workbench-fixed-20261219-114436-297401.log

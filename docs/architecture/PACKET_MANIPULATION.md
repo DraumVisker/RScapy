@@ -146,3 +146,16 @@ checksum resolution without rewriting unrelated
 packet bytes.
 
 See DEPENDENCY_ENGINE.md for the current scope.
+
+## Interactive packet manipulation
+
+The dedicated Ratatui workbench exposes existing
+packet editing and inspection operations through
+a shared Workbench command model.
+
+Supported operations include cloning through
+PacketDocument, raw editing, supported structured
+field edits, dependency resolution, normalization,
+comparison, undo and redo.
+
+See INTERACTIVE_WORKBENCH.md.

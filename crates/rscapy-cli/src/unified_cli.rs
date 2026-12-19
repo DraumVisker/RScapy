@@ -329,3 +329,36 @@ pub fn resolve_packet_dependencies(args: &[String]) -> Result<(), String> {
 
     Ok(())
 }
+
+pub fn interactive_workbench(args: &[String]) -> Result<(), String> {
+    use rscapy_packet::standard::workbench;
+
+    match args {
+        [] => rscapy_tui::packet_workbench::launch(None),
+
+        [protocol, hex] => rscapy_tui::packet_workbench::launch(Some((
+            protocol.as_str(),
+            workbench::parse_hex(hex)?,
+        ))),
+
+        _ => Err("Usage: workbench [PROTOCOL HEX]".into()),
+    }
+}
+
+pub fn workbench_command(args: &[String]) -> Result<(), String> {
+    use rscapy_packet::standard::interactive::Workbench;
+
+    if args.len() < 3 {
+        return Err("Usage: workbench-command PROTOCOL HEX COMMAND".into());
+    }
+
+    let mut workbench = Workbench::default();
+
+    workbench.execute(&format!("load {} {}", args[0], args[1]))?;
+
+    let result = workbench.execute(&args[2..].join(" "))?;
+
+    println!("{result}");
+
+    Ok(())
+}

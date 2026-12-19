@@ -103,7 +103,7 @@ development.
 
 ### Development status
 
-Current development version: 0.6.0-alpha.6
+Current development version: 0.7.0-alpha.1
 
 RScapy remains under active alpha development.
 
@@ -117,7 +117,7 @@ RScapy is a native Rust framework for packet
 crafting, manipulation, dissection, serialization,
 capture and network protocol analysis.
 
-Version 0.6.0-alpha.6 introduces a shared protocol
+Version 0.7.0-alpha.1 introduces a shared protocol
 catalog, configurable UDP bindings, registered
 IPv6 extension headers, DHCP construction and
 structured packet mutation foundations.
@@ -217,3 +217,20 @@ and UDP lengths and checksums.
 
 See [Dependency Engine](docs/architecture/DEPENDENCY_ENGINE.md)
 for implemented capabilities and limitations.
+
+## Interactive Packet Workbench
+
+RScapy includes a Ratatui workbench for offline
+packet crafting, manipulation and inspection.
+
+The workbench provides protocol inspection,
+hexadecimal Glance, supported structured field
+editing, raw editing, dependency resolution,
+normalization, packet comparison, undo and redo.
+
+Launch:
+
+    cargo run -p rscapy-cli --bin rscapy -- workbench
+
+See [Interactive Workbench](docs/architecture/INTERACTIVE_WORKBENCH.md)
+for supported commands and current limitations.

@@ -190,3 +190,36 @@ Values accept decimal and 0x-prefixed hexadecimal.
 
 The current command supports unfragmented IPv4 UDP
 packets without IPv4 options.
+
+## Interactive packet workbench
+
+    rscapy workbench
+
+    rscapy workbench PROTOCOL HEX
+
+## Noninteractive workbench command
+
+    rscapy workbench-command PROTOCOL HEX COMMAND
+
+Supported commands:
+
+    load PROTOCOL HEX
+    show
+    hex
+    field LAYER NAME
+    set LAYER NAME VALUE
+    edit OFFSET LENGTH HEX
+    insert OFFSET HEX
+    remove OFFSET LENGTH
+    normalize
+    resolve
+    extension-add hop
+    extension-add destination
+    extension-remove INDEX
+    compare
+    undo
+    redo
+    reset
+    protocols
+    history
+    help

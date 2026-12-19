@@ -4,6 +4,30 @@ fn main() -> std::process::ExitCode {
     {
         let arguments: Vec<String> = std::env::args().skip(1).collect();
 
+        let result = match arguments.first().map(String::as_str) {
+            Some("workbench") => Some(unified_cli::interactive_workbench(&arguments[1..])),
+
+            Some("workbench-command") => Some(unified_cli::workbench_command(&arguments[1..])),
+
+            _ => None,
+        };
+
+        if let Some(result) = result {
+            match result {
+                Ok(()) => std::process::exit(0),
+
+                Err(error) => {
+                    eprintln!("{error}");
+
+                    std::process::exit(1);
+                }
+            }
+        }
+    }
+
+    {
+        let arguments: Vec<String> = std::env::args().skip(1).collect();
+
         if arguments
             .first()
             .is_some_and(|argument| argument == "packet-resolve")

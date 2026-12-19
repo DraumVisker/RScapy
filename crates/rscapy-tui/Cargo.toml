@@ -6,6 +6,7 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
+rscapy-packet = { path = "../rscapy-packet" }
 rscapy-script = { path = "../rscapy-script" }
 rscapy-shell = { path = "../rscapy-shell" }
 tempfile = "3"
