@@ -127,3 +127,35 @@ Creates a draft under .local/protocol-drafts.
 
 Generated drafts require actual protocol implementation
 and tests before registration.
+
+## Packet comparison
+
+    rscapy packet-compare BEFORE_HEX AFTER_HEX
+
+Reports positional byte differences with bounded output.
+
+## Raw layer removal
+
+    rscapy packet-remove-layer PROTOCOL HEX INDEX
+
+Removes the selected decoded layer byte range.
+
+## Raw layer insertion
+
+    rscapy packet-insert-layer PROTOCOL HEX INDEX INSERT_HEX
+
+Inserts raw bytes before the selected decoded layer.
+
+These layer operations do not automatically repair
+protocol dependencies or checksums.
+
+## Rhai packet manipulation
+
+    packet_clone(packet)
+    packet_compare(before, after)
+    packet_edit_hex(packet, offset, length, replacement)
+    packet_set_hex(packet, layer, field, value)
+    packet_normalize_hex(packet)
+    packet_inspect_unified(protocol, hex)
+
+All these operations are offline.

@@ -82,3 +82,16 @@ Generated modules are incomplete development drafts.
 
 Implement the wire format, metadata, decoding, encoding,
 validation and actual tests before registering the protocol.
+
+## Packet lifecycle integration
+
+Protocol implementations should preserve accurate
+consumed lengths and field metadata.
+
+The shared packet lifecycle uses decoded layer offsets
+for raw insertion and removal operations.
+
+Application decoders must not assume that one TCP
+segment contains a complete application message.
+
+Use explicit framing and bounded stream buffering.

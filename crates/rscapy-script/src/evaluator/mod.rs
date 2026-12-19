@@ -62,6 +62,8 @@ impl ScriptEngine {
     }
 
     pub fn eval(&mut self, code: &str) -> Result<Dynamic, String> {
+        crate::packet_api::register(&mut self.engine);
+
         self.engine.register_fn(
             "inspect_packet",
             |protocol: &str, data: rhai::Blob| -> String {

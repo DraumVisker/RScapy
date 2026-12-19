@@ -161,3 +161,67 @@ pub fn set_packet_field(args: &[String]) -> Result<(), String> {
 
     Ok(())
 }
+
+pub fn compare_packets(args: &[String]) -> Result<(), String> {
+    use rscapy_packet::standard::{lifecycle, workbench};
+
+    if args.len() != 2 {
+        return Err("Usage: packet-compare BEFORE_HEX AFTER_HEX".into());
+    }
+
+    let before = workbench::parse_hex(&args[0])?;
+
+    let after = workbench::parse_hex(&args[1])?;
+
+    let result = lifecycle::compare(&before, &after, 256);
+
+    print!("{}", lifecycle::render_difference(&result));
+
+    Ok(())
+}
+
+pub fn remove_layer(args: &[String]) -> Result<(), String> {
+    use rscapy_packet::standard::{construction, lifecycle::PacketDocument, workbench};
+
+    if args.len() != 3 {
+        return Err("Usage: packet-remove-layer PROTOCOL HEX INDEX".into());
+    }
+
+    let bytes = workbench::parse_hex(&args[1])?;
+
+    let index = args[2]
+        .parse::<usize>()
+        .map_err(|error| error.to_string())?;
+
+    let mut packet = PacketDocument::new(bytes, 65535)?;
+
+    packet.remove_layer_raw(&args[0], index)?;
+
+    println!("{}", construction::hex(packet.bytes()));
+
+    Ok(())
+}
+
+pub fn insert_before_layer(args: &[String]) -> Result<(), String> {
+    use rscapy_packet::standard::{construction, lifecycle::PacketDocument, workbench};
+
+    if args.len() != 4 {
+        return Err("Usage: packet-insert-layer PROTOCOL HEX INDEX INSERT_HEX".into());
+    }
+
+    let bytes = workbench::parse_hex(&args[1])?;
+
+    let index = args[2]
+        .parse::<usize>()
+        .map_err(|error| error.to_string())?;
+
+    let addition = workbench::parse_hex(&args[3])?;
+
+    let mut packet = PacketDocument::new(bytes, 65535)?;
+
+    packet.insert_before_layer_raw(&args[0], index, &addition)?;
+
+    println!("{}", construction::hex(packet.bytes()));
+
+    Ok(())
+}

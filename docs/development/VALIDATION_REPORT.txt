@@ -1,17 +1,23 @@
-RScapy Core Engine Completion
-Version: 0.6.0-alpha.2
-Date: 2026-12-19T09:38:54.536043
-Baseline tests: 355
-Discovered tests: 376
+RScapy Packet Lifecycle and Interactive Engine
+Version: 0.6.0-alpha.3
+Date: 2026-12-19T09:44:32.188705
+Baseline tests: 376
+Discovered tests: 412
 Existing test names preserved: PASS
 Registered protocols: 17
-IPv4 UDP normalization: PASS
-IPv6 UDP normalization: PASS
-Structured mutation: PASS
-Raw manipulation regression: PASS
-TCP binding foundation: Added; dedicated tests pending
-Protocol generator syntax: PASS
-Protocol generator smoke test: PASS
+Independent packet cloning: PASS
+Original byte preservation: PASS
+Bounded undo and redo: PASS
+Raw layer-range removal: PASS
+Raw layer-range insertion: PASS
+Packet comparison: PASS
+Transactional packet editing: PASS
+Offset-based stream reassembly: PASS
+Identical overlap handling: PASS
+Conflicting overlap rejection: PASS
+Explicit TCP binding tests: PASS
+Rhai packet API tests: PASS
+Deterministic parser hardening: PASS
 Format: PASS
 Cargo check: PASS
 Strict Clippy: PASS
@@ -19,13 +25,13 @@ Workspace tests: PASS
 Documentation tests: PASS
 Release build: PASS
 Release smoke tests: PASS
-Source SHA256: fedecb445f05ad25e9c2e0205ab5e6eb5aca9cf13c2d928647e09164075d7c5e
-Universal checksum regeneration: Pending
-TCP stream reassembly: Pending
-Lossless packet serialization: Pending
-General layer insertion and removal: Pending
-Complete Shell and TUI integration: Pending
+Source SHA256: 324dbad1d753e056cc907e270ab585fe72bbb5be9945964048da842686e09055
+Full TCP session management: Pending
+Automatic layer dependency repair: Pending
+Complete lossless structured serialization: Pending
+Dedicated Ratatui packet editor: Pending
+Coverage-guided fuzzing: Pending
 Full Scapy compatibility: Pending
 Live network tests: Not performed
 GitHub CI: Not verified
-Log: .local/logs/core-recovery-20261219-093757-429276.log
+Log: .local/logs/lifecycle-20261219-094333-049165.log

@@ -94,3 +94,15 @@ Supported structured edits pass through serialization,
 IP normalization and field verification.
 
 General lossless manipulation remains under development.
+
+## Packet lifecycle
+
+Version 0.6.0-alpha.3 adds a bounded PacketDocument
+abstraction with original-byte preservation, cloning,
+undo, redo, comparison and transactional edits.
+
+Layer-range operations modify raw bytes at decoder
+identified offsets.
+
+Protocol-aware dependency repair for arbitrary
+layer insertion and removal remains pending.

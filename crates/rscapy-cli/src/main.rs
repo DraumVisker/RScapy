@@ -5,6 +5,32 @@ fn main() -> std::process::ExitCode {
         let arguments: Vec<String> = std::env::args().skip(1).collect();
 
         let result = match arguments.first().map(String::as_str) {
+            Some("packet-compare") => Some(unified_cli::compare_packets(&arguments[1..])),
+
+            Some("packet-remove-layer") => Some(unified_cli::remove_layer(&arguments[1..])),
+
+            Some("packet-insert-layer") => Some(unified_cli::insert_before_layer(&arguments[1..])),
+
+            _ => None,
+        };
+
+        if let Some(result) = result {
+            match result {
+                Ok(()) => std::process::exit(0),
+
+                Err(error) => {
+                    eprintln!("{error}");
+
+                    std::process::exit(1);
+                }
+            }
+        }
+    }
+
+    {
+        let arguments: Vec<String> = std::env::args().skip(1).collect();
+
+        let result = match arguments.first().map(String::as_str) {
             Some("packet-normalize") => Some(unified_cli::normalize_ip(&arguments[1..])),
 
             Some("packet-set") => Some(unified_cli::set_packet_field(&arguments[1..])),

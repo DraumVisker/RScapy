@@ -709,7 +709,7 @@ dependencies = [
 
 [[package]]
 name = "rscapy"
-version = "0.6.0-alpha.2"
+version = "0.6.0-alpha.3"
 dependencies = [
  "rscapy-core",
  "rscapy-engine",
@@ -724,7 +724,7 @@ dependencies = [
 
 [[package]]
 name = "rscapy-cli"
-version = "0.6.0-alpha.2"
+version = "0.6.0-alpha.3"
 dependencies = [
  "rscapy-packet",
  "rscapy-pcap",
@@ -735,15 +735,15 @@ dependencies = [
 
 [[package]]
 name = "rscapy-contrib"
-version = "0.6.0-alpha.2"
+version = "0.6.0-alpha.3"
 
 [[package]]
 name = "rscapy-core"
-version = "0.6.0-alpha.2"
+version = "0.6.0-alpha.3"
 
 [[package]]
 name = "rscapy-engine"
-version = "0.6.0-alpha.2"
+version = "0.6.0-alpha.3"
 dependencies = [
  "rscapy-core",
  "rscapy-registry",
@@ -751,18 +751,18 @@ dependencies = [
 
 [[package]]
 name = "rscapy-fields"
-version = "0.6.0-alpha.2"
+version = "0.6.0-alpha.3"
 
 [[package]]
 name = "rscapy-io"
-version = "0.6.0-alpha.2"
+version = "0.6.0-alpha.3"
 dependencies = [
  "pcap",
 ]
 
 [[package]]
 name = "rscapy-packet"
-version = "0.6.0-alpha.2"
+version = "0.6.0-alpha.3"
 dependencies = [
  "rscapy-core",
  "rscapy-fields",
@@ -771,18 +771,18 @@ dependencies = [
 
 [[package]]
 name = "rscapy-pcap"
-version = "0.6.0-alpha.2"
+version = "0.6.0-alpha.3"
 dependencies = [
  "pcap",
 ]
 
 [[package]]
 name = "rscapy-protocols"
-version = "0.6.0-alpha.2"
+version = "0.6.0-alpha.3"
 
 [[package]]
 name = "rscapy-registry"
-version = "0.6.0-alpha.2"
+version = "0.6.0-alpha.3"
 dependencies = [
  "rscapy-core",
  "rscapy-fields",
@@ -790,7 +790,7 @@ dependencies = [
 
 [[package]]
 name = "rscapy-script"
-version = "0.6.0-alpha.2"
+version = "0.6.0-alpha.3"
 dependencies = [
  "rhai",
  "rscapy-core",
@@ -799,11 +799,11 @@ dependencies = [
 
 [[package]]
 name = "rscapy-session"
-version = "0.6.0-alpha.2"
+version = "0.6.0-alpha.3"
 
 [[package]]
 name = "rscapy-shell"
-version = "0.6.0-alpha.2"
+version = "0.6.0-alpha.3"
 dependencies = [
  "rscapy-core",
  "rscapy-engine",
@@ -819,7 +819,7 @@ dependencies = [
 
 [[package]]
 name = "rscapy-tui"
-version = "0.6.0-alpha.2"
+version = "0.6.0-alpha.3"
 dependencies = [
  "crossterm",
  "ratatui",
@@ -1356,7 +1356,7 @@ checksum = "589f6da84c646204747d1270a2a5661ea66ed1cced2631d546fdfb155959f9ec"
 
 [[package]]
 name = "xtask"
-version = "0.6.0-alpha.2"
+version = "0.6.0-alpha.3"
 
 [[package]]
 name = "zerocopy"

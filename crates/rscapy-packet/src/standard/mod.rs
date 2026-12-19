@@ -720,3 +720,7 @@ pub mod extension_checks;
 pub mod normalize;
 
 pub mod tcp_binding;
+
+pub mod lifecycle;
+
+pub mod stream;
