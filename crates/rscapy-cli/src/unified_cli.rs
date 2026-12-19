@@ -225,3 +225,51 @@ pub fn insert_before_layer(args: &[String]) -> Result<(), String> {
 
     Ok(())
 }
+
+pub fn ipv6_extension_add(args: &[String]) -> Result<(), String> {
+    use rscapy_packet::standard::{
+        construction,
+        layer_engine::{self, ExtensionType},
+        workbench,
+    };
+
+    if args.len() != 2 {
+        return Err("Usage: ipv6-ext-add HEX hop|destination".into());
+    }
+
+    let data = workbench::parse_hex(&args[0])?;
+
+    let kind = match args[1].as_str() {
+        "hop" => ExtensionType::HopByHop,
+
+        "destination" => ExtensionType::Destination,
+
+        _ => return Err("Unknown extension type".into()),
+    };
+
+    let result = layer_engine::insert_empty_extension(&data, kind)?;
+
+    println!("{}", construction::hex(&result));
+
+    Ok(())
+}
+
+pub fn ipv6_extension_remove(args: &[String]) -> Result<(), String> {
+    use rscapy_packet::standard::{construction, layer_engine, workbench};
+
+    if args.len() != 2 {
+        return Err("Usage: ipv6-ext-remove HEX INDEX".into());
+    }
+
+    let data = workbench::parse_hex(&args[0])?;
+
+    let index = args[1]
+        .parse::<usize>()
+        .map_err(|error| error.to_string())?;
+
+    let result = layer_engine::remove_extension(&data, index)?;
+
+    println!("{}", construction::hex(&result));
+
+    Ok(())
+}

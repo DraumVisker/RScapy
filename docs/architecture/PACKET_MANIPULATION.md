@@ -106,3 +106,16 @@ identified offsets.
 
 Protocol-aware dependency repair for arbitrary
 layer insertion and removal remains pending.
+
+## Protocol-aware layer operations
+
+The layer engine supports insertion and removal of
+empty IPv6 Hop-by-Hop and Destination Options headers.
+
+Supported operations repair Next Header links,
+IPv6 payload lengths and transport checksums.
+
+PacketDocument integrates these edits with bounded
+undo and redo history.
+
+See LAYER_ENGINE.md for limitations.

@@ -5,6 +5,30 @@ fn main() -> std::process::ExitCode {
         let arguments: Vec<String> = std::env::args().skip(1).collect();
 
         let result = match arguments.first().map(String::as_str) {
+            Some("ipv6-ext-add") => Some(unified_cli::ipv6_extension_add(&arguments[1..])),
+
+            Some("ipv6-ext-remove") => Some(unified_cli::ipv6_extension_remove(&arguments[1..])),
+
+            _ => None,
+        };
+
+        if let Some(result) = result {
+            match result {
+                Ok(()) => std::process::exit(0),
+
+                Err(error) => {
+                    eprintln!("{error}");
+
+                    std::process::exit(1);
+                }
+            }
+        }
+    }
+
+    {
+        let arguments: Vec<String> = std::env::args().skip(1).collect();
+
+        let result = match arguments.first().map(String::as_str) {
             Some("packet-compare") => Some(unified_cli::compare_packets(&arguments[1..])),
 
             Some("packet-remove-layer") => Some(unified_cli::remove_layer(&arguments[1..])),

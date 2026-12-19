@@ -270,3 +270,20 @@ pub fn render_difference(difference: &PacketDifference) -> String {
 
     output
 }
+
+impl PacketDocument {
+    pub fn insert_ipv6_extension(
+        &mut self,
+        kind: super::layer_engine::ExtensionType,
+    ) -> Result<(), String> {
+        let result = super::layer_engine::insert_empty_extension(self.bytes(), kind)?;
+
+        self.commit(result)
+    }
+
+    pub fn remove_ipv6_extension(&mut self, index: usize) -> Result<(), String> {
+        let result = super::layer_engine::remove_extension(self.bytes(), index)?;
+
+        self.commit(result)
+    }
+}

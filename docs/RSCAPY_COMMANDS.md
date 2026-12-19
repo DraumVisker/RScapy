@@ -159,3 +159,18 @@ protocol dependencies or checksums.
     packet_inspect_unified(protocol, hex)
 
 All these operations are offline.
+
+## Protocol-aware IPv6 extension insertion
+
+    rscapy ipv6-ext-add HEX hop
+
+    rscapy ipv6-ext-add HEX destination
+
+## Protocol-aware IPv6 extension removal
+
+    rscapy ipv6-ext-remove HEX INDEX
+
+Unlike raw layer-range editing, these commands update
+supported protocol dependencies automatically.
+
+Indexes refer to extension headers, not all layers.
