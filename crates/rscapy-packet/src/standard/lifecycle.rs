@@ -287,3 +287,17 @@ impl PacketDocument {
         self.commit(result)
     }
 }
+
+impl PacketDocument {
+    pub fn resolve_ipv4_udp_dependencies(
+        &mut self,
+        explicit: super::dependency_ip::ExplicitIpv4Udp,
+        policy: super::dependency::ResolutionPolicy,
+    ) -> Result<super::dependency::ResolutionReport, String> {
+        let output = super::dependency_ip::resolve_ipv4_udp(self.bytes(), explicit, policy)?;
+
+        self.commit(output.bytes)?;
+
+        Ok(output.report)
+    }
+}

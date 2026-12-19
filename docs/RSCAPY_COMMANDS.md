@@ -174,3 +174,19 @@ Unlike raw layer-range editing, these commands update
 supported protocol dependencies automatically.
 
 Indexes refer to extension headers, not all layers.
+
+## Resolve packet dependencies
+
+    rscapy packet-resolve HEX
+
+Optional explicit fields:
+
+    ip-length=N
+    ip-checksum=N
+    udp-length=N
+    udp-checksum=N
+
+Values accept decimal and 0x-prefixed hexadecimal.
+
+The current command supports unfragmented IPv4 UDP
+packets without IPv4 options.

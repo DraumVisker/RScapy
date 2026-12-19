@@ -134,3 +134,15 @@ in other packets.
 
 Connection-wide transformation remains a separate
 engineering requirement.
+
+## Generic dependency resolution
+
+RScapy provides deterministic dependency ordering,
+automatic and explicit field policies, transactional
+resolution and bounded wire-field application.
+
+The initial IPv4 UDP adapter supports length and
+checksum resolution without rewriting unrelated
+packet bytes.
+
+See DEPENDENCY_ENGINE.md for the current scope.

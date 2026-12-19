@@ -732,3 +732,9 @@ pub mod tcp_session;
 pub mod tcp_segment;
 
 pub mod framing;
+
+pub mod dependency;
+
+pub mod dependency_wire;
+
+pub mod dependency_ip;

@@ -1,44 +1,39 @@
-RScapy TCP Session and Reassembly Engine
-Version: 0.6.0-alpha.5
-Date: 2026-12-19T11:20:16.343848
-Baseline tests: 432
-Discovered tests: 471
+RScapy Generic Protocol Dependency Engine
+Version: 0.6.0-alpha.6
+Date: 2026-12-19T11:30:35.720829
+Baseline tests: 471
+Discovered tests: 504
 Registered protocols: 17
 Existing test names preserved: PASS
-TCP direction reassembly: PASS
-Bidirectional session keys: PASS
-Sequence wraparound: PASS
-Out-of-order segments: PASS
-Retransmission handling: PASS
-Conflicting overlap rejection: PASS
-FIN boundary handling: PASS
-RST observation: PASS
-Session expiration: PASS
-Session capacity limits: PASS
-IPv4 TCP extraction: PASS
-IPv6 TCP extraction: PASS
-Length-prefixed framing: PASS
-Reassembled DNS framing: PASS
-Explicit DNS decoder handoff: PASS
+Generic dependency resolution: PASS
+Deterministic dependency ordering: PASS
+Cycle rejection: PASS
+Missing dependency rejection: PASS
+Explicit value preservation: PASS
+Automatic value resolution: PASS
+Field overflow rejection: PASS
+Transactional resolution: PASS
+Bounded wire field application: PASS
+Wire field overlap rejection: PASS
+IPv4 UDP dependency adapter: PASS
+Explicit malformed field preservation: PASS
+PacketDocument dependency undo: PASS
 Packet manipulation regression: PASS
-IPv6 layer editing regression: PASS
+IPv6 manipulation regression: PASS
 Format: PASS
 Cargo check: PASS
 Strict Clippy: PASS
 Workspace tests: PASS
 Documentation tests: PASS
-Dedicated TCP session tests: PASS
-Dedicated TCP adapter tests: PASS
+Dedicated dependency tests: PASS
 Release build: PASS
 Release smoke tests: PASS
-Source SHA256: 3df0ee761f725b85f80aee6a9936de2cf552263698980cafebb49e8a93e404f3
-Full TCP state machine: Pending
-Automatic capture session integration: Pending
-Automatic application framing selection: Pending
-IP fragment reassembly: Pending
-Generic dependency engine: Pending
-Dedicated Ratatui workbench: Pending
+Source SHA256: 9573644ba12495617b7f61e4750935ac56d37de5caa01a8939b55fd975d5c861
+Universal protocol integration: Pending
+Variable-width dependency layout: Pending
+Unified Shell and Ratatui workbench: Pending
 Coverage-guided fuzzing: Pending
+Public release security audit: Pending
 GitHub CI: Not verified
 Live network tests: Not performed
-Log: .local/logs/tcp-session-fixed-20261219-111911-767332.log
+Log: .local/logs/dependency-engine-20261219-112921-417399.log

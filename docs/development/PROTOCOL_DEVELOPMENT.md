@@ -114,3 +114,21 @@ length-prefixed framing implementation suitable
 for initial DNS-over-TCP development.
 
 See architecture/TCP_SESSION_ENGINE.md.
+
+## Protocol dependency registration
+
+Protocol-specific dependency rules can use the
+shared DependencyGraph.
+
+Declare input dependencies, output field identifiers,
+bit widths and computation functions.
+
+Use explicit field origins to distinguish user
+overrides from automatically derived values.
+
+Test dependency cycles, missing inputs, overflow,
+transactional failures and wire preservation.
+
+The initial integrated adapter is IPv4 UDP.
+
+Additional protocol integration is still required.

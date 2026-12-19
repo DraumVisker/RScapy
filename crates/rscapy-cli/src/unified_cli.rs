@@ -273,3 +273,59 @@ pub fn ipv6_extension_remove(args: &[String]) -> Result<(), String> {
 
     Ok(())
 }
+
+pub fn resolve_packet_dependencies(args: &[String]) -> Result<(), String> {
+    use rscapy_packet::standard::{
+        construction,
+        dependency::ResolutionPolicy,
+        dependency_ip::{ExplicitIpv4Udp, resolve_ipv4_udp},
+        workbench,
+    };
+
+    if args.is_empty() || args.len() > 5 {
+        return Err(
+            "Usage: packet-resolve HEX [ip-length=N] [ip-checksum=N] [udp-length=N] [udp-checksum=N]".into()
+        );
+    }
+
+    let bytes = workbench::parse_hex(&args[0])?;
+
+    let mut explicit = ExplicitIpv4Udp::default();
+
+    for argument in &args[1..] {
+        let (name, text) = argument.split_once("=").ok_or("Expected FIELD=VALUE")?;
+
+        let value = if let Some(hex) = text.strip_prefix("0x") {
+            u16::from_str_radix(hex, 16)
+        } else {
+            text.parse::<u16>()
+        }
+        .map_err(|error| error.to_string())?;
+
+        let field = match name {
+            "ip-length" => &mut explicit.ip_length,
+
+            "ip-checksum" => &mut explicit.ip_checksum,
+
+            "udp-length" => &mut explicit.udp_length,
+
+            "udp-checksum" => &mut explicit.udp_checksum,
+
+            _ => {
+                return Err(format!("Unknown dependency field: {name}"));
+            }
+        };
+
+        if field.is_some() {
+            return Err("Duplicate explicit field".into());
+        }
+
+        *field = Some(value);
+    }
+
+    let output = resolve_ipv4_udp(&bytes, explicit, ResolutionPolicy::PreserveExplicit)?;
+
+    println!("{}", construction::hex(&output.bytes));
+
+    Ok(())
+}

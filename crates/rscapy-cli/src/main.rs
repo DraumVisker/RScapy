@@ -4,6 +4,25 @@ fn main() -> std::process::ExitCode {
     {
         let arguments: Vec<String> = std::env::args().skip(1).collect();
 
+        if arguments
+            .first()
+            .is_some_and(|argument| argument == "packet-resolve")
+        {
+            match unified_cli::resolve_packet_dependencies(&arguments[1..]) {
+                Ok(()) => std::process::exit(0),
+
+                Err(error) => {
+                    eprintln!("{error}");
+
+                    std::process::exit(1);
+                }
+            }
+        }
+    }
+
+    {
+        let arguments: Vec<String> = std::env::args().skip(1).collect();
+
         let result = match arguments.first().map(String::as_str) {
             Some("ipv6-ext-add") => Some(unified_cli::ipv6_extension_add(&arguments[1..])),
 
