@@ -223,3 +223,24 @@ Supported commands:
     protocols
     history
     help
+
+## Native packet scripting
+
+    rscapy script-eval SCRIPT
+
+Example:
+
+    let pkt = ipv4_udp(
+        "192.0.2.1",
+        "192.0.2.2",
+        49152,
+        9000,
+        blob(4, 1)
+    );
+
+    print(pkt);
+    println(pkt);
+    print(pkt.show());
+
+The native scripting environment is currently
+separate from the Ratatui workbench.

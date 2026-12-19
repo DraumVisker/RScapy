@@ -362,3 +362,21 @@ pub fn workbench_command(args: &[String]) -> Result<(), String> {
 
     Ok(())
 }
+
+pub fn native_script(args: &[String]) -> Result<(), String> {
+    let [source] = args else {
+        return Err("Usage: script-eval SCRIPT".into());
+    };
+
+    if source.len() > 262144 {
+        return Err("Script size limit exceeded".into());
+    }
+
+    let mut runtime = rscapy_script::evaluator::ScriptEngine::new();
+
+    let result = runtime.eval(source).map_err(|error| error.to_string())?;
+
+    println!("{result}");
+
+    Ok(())
+}

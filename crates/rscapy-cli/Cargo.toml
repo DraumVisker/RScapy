@@ -6,6 +6,7 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
+rscapy-script = { path = "../rscapy-script" }
 serde_json = "1"
 rscapy-pcap = { path = "../rscapy-pcap" }
 

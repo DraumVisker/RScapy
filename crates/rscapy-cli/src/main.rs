@@ -2,6 +2,22 @@
 
 fn main() -> std::process::ExitCode {
     {
+        let args: Vec<String> = std::env::args().skip(1).collect();
+
+        if args.first().is_some_and(|arg| arg == "script-eval") {
+            match unified_cli::native_script(&args[1..]) {
+                Ok(()) => std::process::exit(0),
+
+                Err(error) => {
+                    eprintln!("{error}");
+
+                    std::process::exit(1);
+                }
+            }
+        }
+    }
+
+    {
         let arguments: Vec<String> = std::env::args().skip(1).collect();
 
         let result = match arguments.first().map(String::as_str) {

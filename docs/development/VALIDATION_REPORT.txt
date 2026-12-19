@@ -1,43 +1,43 @@
-RScapy Interactive Packet Workbench
-Version: 0.7.0-alpha.1
-Date: 2026-12-19T11:45:46.184260
-Baseline commit: 1f956399782ba495b8d58b560007d136ecb38574
-Baseline tests: 504
-Discovered tests: 534
+RScapy Native Packet Object and Rhai Runtime
+Version: 0.7.0-alpha.2
+Date: 2026-12-19T12:13:46.987347
+Baseline commit: c1e7d1a5562bdc2ebf251962f2dbf5991f66d23f
+Baseline tests: 534
+Discovered tests: 564
 Registered protocols: 17
-Recovery archive verification: PASS
-Compiler error E0061 correction: PASS
-Existing test names preserved: PASS
-Shared workbench model: PASS
-Packet loading tests: PASS
-Structured editing tests: PASS
-Raw editing tests: PASS
-Dependency resolution tests: PASS
-Undo redo reset tests: PASS
-Command completion tests: PASS
-Bounded history tests: PASS
-Comparison tests: PASS
-Field inspection tests: PASS
-Hexdump smoke test: PASS
-Packet manipulation regression: PASS
-IPv6 layer editing regression: PASS
-Format: PASS
+CLI dependency correction: PASS
+Six Dynamic must-use corrections: PASS
+Boolean assertion correction: PASS
+Native packet object: PASS
+Packet construction: PASS
+Packet manipulation: PASS
+Packet cloning: PASS
+Packet undo: PASS
+Print and println smoke: PASS
+Packet inspection: PASS
+Packet hexdump: PASS
+Existing workbench: PASS
+Dependency engine: PASS
+IPv6 manipulation: PASS
+Existing tests preserved: PASS
 Cargo check: PASS
+Formatting: PASS
 Strict Clippy: PASS
+Native packet tests: PASS
 Workspace tests: PASS
 Documentation tests: PASS
-Dedicated Workbench tests: PASS
 Release build: PASS
 Release smoke tests: PASS
-Source SHA256: 5106016406c915241e2d7d697e4990699c81416825ee2d02c4264f056d469885
-Ratatui interactive frontend: Compiled
-Real terminal acceptance: Pending
-Unified persistent shell history: Pending
-Multi-line Rhai editor integration: Pending
-Integrated PCAP browser: Pending
-Direct Zed integration: Pending
-Coverage-guided fuzzing: Pending
-Public release security audit: Pending
+Source SHA256: 0d0c1fa2b60918b0ace56de7a3b57ccae88aec64b1f444556aeefbdfbd7e39c9
+Scapy API roadmap: Documented
+Common API registry: Pending
+Layer composition: Pending
+PacketList: Pending
+Native L2/L3 scripting I/O: Pending
+Request/Response: Pending
+Capture scripting API: Pending
+Unified Ratatui scripting: Pending
+Security hardening: Pending
 GitHub CI: Not verified
 Live network tests: Not performed
-Log: .local/logs/workbench-fixed-20261219-114436-297401.log
+Log: .local/logs/native-runtime-clippy-fixed-20261219-121227-085196.log

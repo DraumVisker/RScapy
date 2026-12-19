@@ -30,6 +30,8 @@ fn set_field(original: Blob, layer: INT, field: &str, value: INT) -> Result<Blob
 }
 
 pub fn register(engine: &mut Engine) {
+    crate::native_packet::register(engine);
+
     engine.register_fn("packet_clone", |packet: Blob| -> Blob { packet.clone() });
 
     engine.register_fn("packet_compare", |before: Blob, after: Blob| -> String {
