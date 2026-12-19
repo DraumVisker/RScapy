@@ -103,7 +103,7 @@ development.
 
 ### Development status
 
-Current development version: 0.7.0-alpha.4
+Current development version: 0.7.0-alpha.5
 
 RScapy remains under active alpha development.
 
@@ -117,7 +117,7 @@ RScapy is a native Rust framework for packet
 crafting, manipulation, dissection, serialization,
 capture and network protocol analysis.
 
-Version 0.7.0-alpha.4 introduces a shared protocol
+Version 0.7.0-alpha.5 introduces a shared protocol
 catalog, configurable UDP bindings, registered
 IPv6 extension headers, DHCP construction and
 structured packet mutation foundations.
@@ -277,3 +277,18 @@ collections.
 
 See docs/architecture/LAYER_COMPOSITION.md
 for current capabilities and limitations.
+
+## Unified TUI
+
+Start the interactive native packet crafting
+and manipulation environment without arguments:
+
+    rscapy
+
+Use the multiline editor to construct,
+inspect and manipulate packets.
+
+F5 executes the script inside the TUI.
+
+See docs/architecture/UNIFIED_TUI_RUNTIME.md
+for features and current limitations.

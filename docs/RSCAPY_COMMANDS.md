@@ -289,3 +289,16 @@ available for execution.
     print(packets.summary());
 
     let copy = packets[0];
+
+## Default interactive environment
+
+    rscapy
+
+F5 executes the current script.
+F10 exits.
+
+The existing script-eval, workbench and other
+subcommands remain available for automation.
+
+The default TUI uses native packet scripting,
+packet composition, PacketList and API discovery.

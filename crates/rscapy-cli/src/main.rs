@@ -1,6 +1,16 @@
 #![forbid(unsafe_code)]
 
 fn main() -> std::process::ExitCode {
+    if std::env::args_os().len() == 1 {
+        match rscapy_tui::unified_runtime::launch() {
+            Ok(()) => std::process::exit(0),
+            Err(error) => {
+                eprintln!("RScapy TUI: {error}");
+                std::process::exit(1);
+            }
+        }
+    }
+
     {
         let args: Vec<String> = std::env::args().skip(1).collect();
 

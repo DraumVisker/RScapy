@@ -1,23 +1,29 @@
-RScapy Layer Composition and PacketList
-Version: 0.7.0-alpha.4
-Date: 2026-12-19T12:57:18.047700
-Baseline commit: a7510e935c134f1b19b472937f7a994c99e04b92
-Baseline tests: 596
-Discovered tests: 633
+RScapy Unified TUI Runtime
+Version: 0.7.0-alpha.5
+Date: 2026-12-19T13:10:03.538336
+Baseline commit: 0bff29250a722613ba7b5ea0803859bfbce2aaa1
+Baseline tests: 633
+Discovered tests: 658
 Registered protocols: 17
-Total: 85 | Implemented: 30 | Partial: 14 | Planned: 41
-Clippy corrections: 2
+Registered APIs: 85
+Default TUI entrypoint: configured
+Shared scripting runtime tests: PASS
+Multiline editor tests: PASS
+Persistent scope tests: PASS
+Console output capture tests: PASS
+History recall tests: PASS
+Packet inspector tests: PASS
+Hex viewer tests: PASS
 Formatting: PASS
 Cargo check: PASS
 Strict Clippy: PASS
-Composition tests: PASS
 Workspace tests: PASS
 Documentation tests: PASS
 Release build: PASS
-Release smoke tests: PASS
-Packet manipulation: PASS
-PacketList independence: PASS
-Generic composition: Pending
-Live network tests: Not performed
+CLI compatibility: PASS
+Manual terminal acceptance: Pending
+Persistent history: Pending
+Zed integration: Pending
+Network I/O: Pending
 GitHub CI: Not verified
-Log: .local/logs/layer-composition-recovery-20261219-125601-621574.log
+Log: .local/logs/unified-tui-20261219-130839-660040.log

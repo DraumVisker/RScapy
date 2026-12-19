@@ -1,62 +1,36 @@
 
 # RScapy Public Alpha Roadmap
 
-## Architecture requirements
+0.7.0-alpha.1 - Interactive Workbench
+0.7.0-alpha.2 - Native Packet Runtime
+0.7.0-alpha.3 - Common API Registry
+0.7.0-alpha.4 - Layer Composition and PacketList
+0.7.0-alpha.5 - Unified TUI Runtime
+0.7.0-alpha.6 - Network I/O: send and sendp
+0.7.0-alpha.7 - Request and Response
+0.7.0-alpha.8 - Capture and PCAP
+0.7.0-alpha.9 - Fuzzing and Security Hardening
 
-Native Rust packet crafting, packet manipulation,
-protocol dissection and programmable interfaces.
+Public Release Audit:
+Security, licenses, Git history, CI,
+installation and documentation.
 
-Scapy API compatibility must be tracked explicitly.
+Public Alpha:
+Requires explicit publication approval.
 
-The interactive environment must support native
-packet objects, variables, functions and scripting.
-
-## Development stages
-
-0.7.0-alpha.1
-Interactive Packet Workbench.
-
-0.7.0-alpha.2
-Native Packet Object and Rhai Runtime.
-
-0.7.0-alpha.3
-Common API Registry.
-
-0.7.0-alpha.4
-Layer Composition and PacketList.
-
-0.7.0-alpha.5
-L2/L3 Network I/O.
-
-0.7.0-alpha.6
-Request/Response and Sessions.
-
-0.7.0-alpha.7
-Capture and PCAP API.
-
-0.7.0-alpha.8
-Unified Interactive Runtime.
-
-0.7.0-alpha.9
-Fuzzing and Security Hardening.
-
-Public Release Audit
-Secrets, licenses, Git history, CI,
-documentation and installation.
-
-Public Alpha
-Release after acceptance criteria pass.
-
-0.8.0
+0.8.0:
 Standard and Contrib protocol expansion.
 
-## Acceptance
+## Primary interface
 
-Version numbers are milestones, not proof of
-complete functionality.
+RScapy launches the interactive TUI without
+requiring startup subcommands.
 
-API coverage, integration tests, resource limits
-and actual runtime behavior must be validated.
+All new scripting APIs must be accessible
+from the unified interactive runtime.
 
-No claim of complete Scapy compatibility should
-be made without a complete verified API inventory.
+CLI commands remain for automation.
+
+Generic protocol composition and remaining
+interactive acceptance requirements must be
+completed before claiming full compatibility.
