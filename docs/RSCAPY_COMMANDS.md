@@ -69,3 +69,38 @@ routing fields and fragmentation information.
 See architecture/PACKET_MANIPULATION.md for
 available manipulation capabilities, wire policies
 and planned features.
+
+## Raw packet manipulation
+
+    rscapy packet-edit HEX OFFSET LENGTH REPLACEMENT_HEX
+
+Offsets are zero-based byte offsets.
+
+Replace:
+
+    rscapy packet-edit 00010203 1 2 aabb
+
+Expected result:
+
+    00aabb03
+
+Insert:
+
+    rscapy packet-edit 00010203 2 0 ff
+
+Expected result:
+
+    0001ff0203
+
+Delete:
+
+    rscapy packet-edit 00010203 1 2 -
+
+Expected result:
+
+    0003
+
+This is an offline raw-byte operation.
+
+It does not automatically recalculate packet
+checksums, protocol lengths or dependent fields.

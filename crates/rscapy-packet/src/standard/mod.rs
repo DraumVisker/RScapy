@@ -709,3 +709,10 @@ pub mod unified;
 pub mod dhcp_protocol;
 
 pub mod ipv6_extensions;
+
+pub mod catalog;
+pub mod dhcp_codec;
+pub mod extension_protocol;
+pub mod manipulation;
+
+pub mod extension_checks;

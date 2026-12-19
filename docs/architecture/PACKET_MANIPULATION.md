@@ -64,3 +64,21 @@ Resource limits remain active during manipulation.
 
 Malformed fixtures are intended for protocol research,
 parser testing and authorized laboratory work.
+
+## Catalog-based manipulation foundation
+
+Version 0.6.0-alpha.1 introduces:
+
+- Shared Catalog-based decoding and encoding.
+- Structured field replacement.
+- Bounded payload replacement.
+- Raw byte insertion, replacement and deletion.
+- IPv6 extension header encoding.
+- BOOTP and DHCP message encoding.
+- Configurable UDP application bindings.
+
+The raw packet-edit command modifies a byte buffer
+without recalculating derived protocol fields.
+
+Automatic checksum dependency management across
+all protocol layers remains a separate milestone.

@@ -1,11 +1,22 @@
-RScapy Advanced Network Engine Validation
-Version: 0.5.0-alpha.3
-Date: 2026-12-19T09:12:05.880946
-Discovered tests: 334
-Registered protocols: 13
-IPv6 extension types parsed: 4
-IPv6 extension parser recovery: PASS
-CLI integration: PASS
+RScapy Protocol Development Foundation
+Version: 0.6.0-alpha.1
+Date: 2026-12-19T09:25:14.477197
+Baseline tests: 334
+Discovered tests: 355
+Existing test names preserved: PASS
+Registered protocols: 17
+Protocol catalog: PASS
+Configurable UDP bindings: PASS
+Unified IPv6 extension decoding: PASS
+IPv6 extension encoding: PASS
+BOOTP construction: PASS
+DHCPv4 construction: PASS
+DHCPv6 construction: PASS
+Structured mutation: PASS
+Raw packet manipulation: PASS
+IPv6 extension checksum smoke test: PASS
+DNS regression: PASS
+DHCP regression: PASS
 Format: PASS
 Cargo check: PASS
 Strict Clippy: PASS
@@ -13,15 +24,11 @@ Workspace tests: PASS
 Documentation tests: PASS
 Release build: PASS
 Release smoke tests: PASS
-Malformed extension rejection: PASS
-DNS regression: PASS
-DHCP regression: PASS
-DHCPv6 regression: PASS
-Packet manipulation documentation: Updated
-Source SHA256: 0161bec164c85073013bcc56f2dbd6f61e0ca1bd95b6c0ad86911ae7a7e8dc52
-Unified IPv6 integration: Pending
-Unified manipulation API: Pending
-DHCP construction: Pending
-GitHub CI: Not verified
+Source SHA256: b65b5c3b6a6e494ed107f16d84d1f8a5322f2fa7871e5e336ae6cdfcf90d7e2b
+Universal checksum regeneration: Pending
+Complete session reassembly: Pending
+Complete Shell and TUI integration: Pending
+Full Scapy compatibility: Pending
 Live network tests: Not performed
-Log: .local/logs/ipv6-recovery-20261219-091110-568608.log
+GitHub CI: Not verified
+Log: .local/logs/foundation-20261219-092419-088762.log

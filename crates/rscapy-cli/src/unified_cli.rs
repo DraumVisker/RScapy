@@ -84,3 +84,33 @@ pub fn inspect_ipv6_ext(args: &[String]) -> Result<(), String> {
 
     Ok(())
 }
+
+pub fn edit_packet(args: &[String]) -> Result<(), String> {
+    use rscapy_packet::standard::{construction, manipulation, workbench};
+
+    if args.len() != 4 {
+        return Err("Usage: packet-edit HEX OFFSET LENGTH REPLACEMENT_HEX".into());
+    }
+
+    let original = workbench::parse_hex(&args[0])?;
+
+    let offset = args[1]
+        .parse::<usize>()
+        .map_err(|error| error.to_string())?;
+
+    let length = args[2]
+        .parse::<usize>()
+        .map_err(|error| error.to_string())?;
+
+    let replacement = if args[3] == "-" {
+        Vec::new()
+    } else {
+        workbench::parse_hex(&args[3])?
+    };
+
+    let result = manipulation::replace_bytes(&original, offset, length, &replacement, 65535)?;
+
+    println!("{}", construction::hex(&result));
+
+    Ok(())
+}

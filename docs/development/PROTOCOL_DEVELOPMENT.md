@@ -1,0 +1,73 @@
+# RScapy Protocol Development Kit
+
+## Design objective
+
+Adding a new protocol should primarily require a
+protocol implementation, registration, bindings,
+fixtures and tests.
+
+CLI and TUI must not contain protocol-specific
+packet parsing logic.
+
+## Protocol contract
+
+Every standard or contributed protocol should
+implement the shared Protocol trait.
+
+Required responsibilities:
+
+- Define protocol identity and field metadata.
+- Decode bounded byte input.
+- Encode fields and payload.
+- Preserve unknown wire information where possible.
+- Report malformed input without panicking.
+- Enforce resource limits.
+- Support explicit user-selected field values.
+
+Optional responsibilities include field spans,
+context-aware encoding and semantic explanations.
+
+## Catalog
+
+Catalog::standard provides the standard registry,
+resource limits and shared packet pipeline.
+
+Catalog::register accepts new Protocol implementations.
+
+Catalog::bind_udp adds instance-specific application
+protocol bindings without changing the parser.
+
+LayerBindings handles existing field-based binding.
+
+## Adding a protocol
+
+1. Read the protocol specification.
+2. Define its wire format and metadata.
+3. Implement Protocol::decode.
+4. Implement Protocol::encode.
+5. Register the protocol.
+6. Add the appropriate layer binding.
+7. Add known-good packet fixtures.
+8. Add malformed and truncated fixtures.
+9. Add encode/decode regression tests.
+10. Run all workspace quality gates.
+
+## Acceptance requirements
+
+- No unsafe Rust in protocol parsers.
+- No unchecked input-dependent memory access.
+- No unbounded recursion.
+- No automatic live network transmission.
+- Valid and malformed inputs are distinguished.
+- Unknown fields are preserved where supported.
+- All existing regression tests continue to pass.
+
+## Remaining engine limitations
+
+General dynamic TCP application classification,
+complete transport checksum regeneration,
+protocol-aware session reassembly, automatic layer
+dependency updates, complete lossless round trips,
+and full UI integration still require development.
+
+This SDK is an alpha extension contract.

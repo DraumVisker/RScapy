@@ -103,10 +103,38 @@ development.
 
 ### Development status
 
-Current development version: 0.5.0-alpha.3
+Current development version: 0.6.0-alpha.1
 
 RScapy remains under active alpha development.
 
 Protocol coverage, API stability, interoperability
 and complete packet manipulation remain under
 development and validation.
+
+## Protocol Development Foundation
+
+RScapy is a native Rust framework for packet
+crafting, manipulation, dissection, serialization,
+capture and network protocol analysis.
+
+Version 0.6.0-alpha.1 introduces a shared protocol
+catalog, configurable UDP bindings, registered
+IPv6 extension headers, DHCP construction and
+structured packet mutation foundations.
+
+Raw packet manipulation is available through
+the packet-edit command.
+
+### Developer resources
+
+- [Protocol Development Kit](docs/development/PROTOCOL_DEVELOPMENT.md)
+- [Protocol Foundation](docs/architecture/PROTOCOL_FOUNDATION.md)
+- [Packet Manipulation](docs/architecture/PACKET_MANIPULATION.md)
+- [Interactive Shell](docs/architecture/RSCAPY_SHELL_SPEC.md)
+
+The engine remains under active alpha development.
+
+Protocol completeness, universal checksum
+regeneration, full session reassembly and complete
+interactive workbench integration are not yet
+claimed.

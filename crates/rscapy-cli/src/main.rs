@@ -2,6 +2,24 @@
 
 fn main() -> std::process::ExitCode {
     {
+        let edit_args: Vec<String> = std::env::args().skip(1).collect();
+
+        if edit_args.first().map(String::as_str) == Some("packet-edit") {
+            match unified_cli::edit_packet(&edit_args[1..]) {
+                Ok(()) => {
+                    std::process::exit(0);
+                }
+
+                Err(error) => {
+                    eprintln!("{error}");
+
+                    std::process::exit(1);
+                }
+            }
+        }
+    }
+
+    {
         let ext_args: Vec<String> = std::env::args().skip(1).collect();
 
         if ext_args.first().map(String::as_str) == Some("inspect-ipv6-ext") {

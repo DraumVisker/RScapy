@@ -4,7 +4,7 @@ members = ["crates/*", "xtask"]
 default-members = ["crates/rscapy", "crates/rscapy-cli"]
 
 [workspace.package]
-version = "0.5.0-alpha.3"
+version = "0.6.0-alpha.1"
 edition = "2024"
 authors = ["RScapy Contributors"]
 publish = false

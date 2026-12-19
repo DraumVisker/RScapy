@@ -266,19 +266,14 @@ impl Protocol for DhcpProtocol {
         limits.check_packet_size(data.len())?;
 
         Ok(DecodedLayer {
-            fields: parse(self.kind, data)?,
+            fields: super::dhcp_codec::with_wire(parse(self.kind, data)?, data),
             consumed: data.len(),
             next: None,
         })
     }
 
-    fn encode(
-        &self,
-        _fields: &Fields,
-        _payload: &[u8],
-        _limits: &ResourceLimits,
-    ) -> Result<Vec<u8>> {
-        Err(invalid("DHCP construction is not implemented"))
+    fn encode(&self, fields: &Fields, payload: &[u8], limits: &ResourceLimits) -> Result<Vec<u8>> {
+        super::dhcp_codec::encode(self.kind, fields, payload, limits)
     }
 
     fn field_span(&self, name: &str, _fields: &Fields) -> Option<FieldSpan> {

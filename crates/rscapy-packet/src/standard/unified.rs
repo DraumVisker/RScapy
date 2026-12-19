@@ -33,10 +33,24 @@ pub fn registry() -> Result<ProtocolRegistry, String> {
             .map_err(|error| error.to_string())?;
     }
 
+    for kind in [
+        super::ipv6_extensions::ExtensionKind::HopByHop,
+        super::ipv6_extensions::ExtensionKind::Routing,
+        super::ipv6_extensions::ExtensionKind::Fragment,
+        super::ipv6_extensions::ExtensionKind::Destination,
+    ] {
+        registry
+            .register(
+                super::extension_protocol::ExtensionProtocol::new(kind)
+                    .map_err(|error| error.to_string())?,
+            )
+            .map_err(|error| error.to_string())?;
+    }
+
     Ok(registry)
 }
 
-pub fn decode(protocol: &str, bytes: &[u8]) -> Result<Packet, String> {
+pub fn decode_legacy(protocol: &str, bytes: &[u8]) -> Result<Packet, String> {
     let registry = registry()?;
 
     let limits = ResourceLimits::default();
@@ -117,6 +131,7 @@ pub fn inspect(protocol: &str, bytes: &[u8]) -> Result<(Packet, AnalysisReport),
         .map_err(|error| error.to_string())?;
 
     checks::analyze(&bytes[..length], &mut report);
+    super::extension_checks::analyze(bytes, &packet, &mut report);
 
     if let Some(bounds) = bounds {
         if bounds.trailing_bytes > 0 {
@@ -179,4 +194,8 @@ pub fn inspect(protocol: &str, bytes: &[u8]) -> Result<(Packet, AnalysisReport),
     }
 
     Ok((packet, report))
+}
+
+pub fn decode(protocol: &str, bytes: &[u8]) -> Result<Packet, String> {
+    super::catalog::Catalog::standard()?.decode(protocol, bytes)
 }
