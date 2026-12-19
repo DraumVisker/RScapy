@@ -61,6 +61,18 @@ impl Catalog {
             .map_err(|error| error.to_string())
     }
 
+    pub fn protocol_metadata(
+        &self,
+        name: &str,
+    ) -> Result<rscapy_core::metadata::ProtocolMetadata, String> {
+        let id = ProtocolId::new(name).map_err(|failure| failure.to_string())?;
+
+        self.registry
+            .get(&id)
+            .map(|protocol| protocol.metadata().clone())
+            .map_err(|failure| failure.to_string())
+    }
+
     pub fn bind_udp(&mut self, binding: UdpBinding) -> Result<(), String> {
         if binding.source.is_none() && binding.destination.is_none() {
             return Err("At least one UDP port must be specified".into());

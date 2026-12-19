@@ -33,6 +33,12 @@ jobs:
       - name: Documentation tests
         run: cargo +stable test --locked --workspace --doc
 
+      - name: Offline SDK feature matrix
+        run: cargo +stable test --locked -p rscapy --no-default-features
+
+      - name: Public facade documentation
+        run: cargo +stable doc --locked -p rscapy --no-deps --all-features
+
       - name: Release build
         run: cargo +stable build --locked --workspace --release
 

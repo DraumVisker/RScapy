@@ -74,3 +74,21 @@ indicators are enabled.
 Full syntax highlighting, colored wire spans,
 theme selection, mouse interaction and
 responsive redesign remain pending.
+
+## Linux IPv4 backend
+
+send(packet) uses a native raw IPv4 socket with explicit source binding.
+
+F12 authorizes one send or sendp call for the next submission.
+
+The operating system requires appropriate raw-socket privileges.
+
+No privilege elevation is performed by RScapy.
+
+Linux can rewrite IPv4 length, checksum and zero identification.
+
+The backend rejects fragments and unspecified or non-unicast endpoints.
+
+Success means kernel acceptance, not delivery.
+
+IPv6 and live SR remain pending.

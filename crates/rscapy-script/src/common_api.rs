@@ -21,6 +21,29 @@ fn packet_layers(packet: &NativePacket) -> Result<Vec<String>, String> {
 }
 
 pub fn register(engine: &mut Engine) {
+    engine.register_fn("protocol_info", |name: &str| -> ScriptResult<String> {
+        let catalog = rscapy_packet::standard::catalog::Catalog::standard().map_err(error)?;
+
+        let metadata = catalog.protocol_metadata(name).map_err(error)?;
+
+        let mut lines = vec![
+            format!("{} | {}", metadata.id, metadata.name),
+            metadata.description,
+        ];
+
+        lines.extend(metadata.fields.iter().map(|field| {
+            let bits = field
+                .bit_width
+                .map_or_else(|| "variable".into(), |bits| bits.to_string());
+
+            format!(
+                "{} | {:?} | bits: {} | required: {} | {}",
+                field.name, field.kind, bits, field.required, field.description,
+            )
+        }));
+
+        Ok(lines.join(&char::from(10).to_string()))
+    });
     engine.register_fn("ls", || -> ScriptResult<String> {
         let registry = unified::registry().map_err(error)?;
 

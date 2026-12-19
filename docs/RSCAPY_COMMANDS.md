@@ -332,3 +332,15 @@ The default TUI theme is Dracula.
 
 These operations examine supplied native packets
 and do not transmit or capture network traffic.
+
+## Alpha.7.1 TUI commands
+
+    protocol_info("ipv4")
+
+    let inspect_target = "reply";
+
+    send(packet)
+
+send requires explicit F12 authorization and suitable OS privileges.
+
+Do not arm the network for offline tests.

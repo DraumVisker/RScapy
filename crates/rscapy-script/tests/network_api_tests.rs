@@ -128,11 +128,51 @@ fn raw_ip_cannot_use_ethernet_sender() {
 }
 
 #[test]
-fn layer_three_send_remains_planned() {
+fn layer_three_send_is_partial() {
     let mut runtime = InteractiveRuntime::new();
 
     let result = runtime.submit(r#"api_status("send")"#);
 
     assert!(result.success);
-    assert_eq!(result.output.trim(), "planned");
+    assert_eq!(result.output.trim(), "partial");
+}
+
+#[test]
+fn ipv4_send_unarmed_is_rejected() {
+    let mut runtime = InteractiveRuntime::new();
+
+    assert!(runtime.submit(BUILD).success);
+
+    let result = runtime.submit("send(pkt)");
+
+    assert!(!result.success);
+
+    assert!(result.output.contains("Live transmission disabled"));
+}
+
+#[test]
+fn unsupported_send_consumes_shared_permission() {
+    let mut runtime = InteractiveRuntime::new();
+
+    assert!(
+        runtime
+            .submit(r#"let v6 = (IPv6("2001:db8::1", "2001:db8::2") / UDP(1,2)).build();"#)
+            .success
+    );
+
+    runtime.arm_network();
+
+    let result = runtime.submit("send(v6)");
+
+    assert!(!result.success);
+
+    assert!(result.output.contains("requires raw IPv4"));
+
+    runtime.arm_network();
+
+    let result = runtime.submit(r#"try { send(v6); } catch (err) { print(err); } sendp(v6, "lo")"#);
+
+    assert!(!result.success);
+
+    assert!(result.output.contains("Live transmission disabled"));
 }

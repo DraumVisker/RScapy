@@ -63,3 +63,13 @@ Job state management is not an asynchronous scheduler.
 
 The live transmitter is a library API and is not
 automatically connected to the interactive shell.
+
+## Shared metadata and external extensions
+
+Catalog::protocol_metadata returns typed registry metadata.
+
+protocol_info(name) exposes standard metadata inside the TUI.
+
+The SDK integration test registers an external test protocol and round-trips an edited field through the same Catalog.
+
+Runtime loading of external Rust plugins is not implemented.

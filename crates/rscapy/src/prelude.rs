@@ -17,8 +17,11 @@ pub use rscapy_registry::binding::{BindingKey, LayerBindings};
 pub use rscapy_registry::discovery::ProtocolRegistry;
 pub use rscapy_registry::protocol::Protocol;
 
+#[cfg(feature = "network-io")]
 pub use rscapy_io::backend::CaptureBackend;
+#[cfg(feature = "network-io")]
 pub use rscapy_io::memory::MemoryBackend;
+#[cfg(feature = "network-io")]
 pub use rscapy_io::transmit::TransmissionBackend;
 
 pub use rscapy_packet::analysis::{
@@ -26,3 +29,11 @@ pub use rscapy_packet::analysis::{
 };
 
 pub use rscapy_registry::inspection::FieldSpan;
+
+pub use rscapy_core::metadata::{FieldKind, FieldMetadata, ProtocolMetadata};
+
+pub use rscapy_packet::standard::catalog::{Catalog, UdpBinding};
+
+pub use rscapy_packet::standard::composition::{BuiltPacket, LayerSpec, LayerStack};
+
+pub use rscapy_registry::protocol::DecodedLayer;

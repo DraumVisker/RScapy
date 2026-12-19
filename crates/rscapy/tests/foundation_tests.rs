@@ -1,5 +1,6 @@
 use rscapy::prelude::*;
 
+#[cfg(feature = "network-io")]
 #[test]
 fn raw_pipeline_memory_transport() {
     let registry = ProtocolRegistry::new();

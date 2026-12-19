@@ -63,3 +63,11 @@ Existing sendp permission behavior is unchanged.
 
 Dracula, syntax highlighting and independent
 panel scrolling are preserved.
+
+## Robustness checks
+
+Deterministic malformed-input tests cover short buffers and header values.
+
+The response_throughput example measures offline UDP correlation.
+
+This is not a complete fuzz campaign or a production throughput guarantee.

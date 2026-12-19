@@ -213,6 +213,28 @@ impl InteractiveRuntime {
             .unwrap_or_default()
     }
 
+    pub fn inspection_target(&self) -> String {
+        if let Some(target) = self
+            .scope
+            .get_value::<rhai::ImmutableString>("inspect_target")
+        {
+            let name = target.as_str();
+
+            let mut bytes = name.bytes();
+
+            if name.len() <= 64
+                && bytes
+                    .next()
+                    .is_some_and(|byte| byte.is_ascii_alphabetic() || byte == 95)
+                && bytes.all(|byte| byte.is_ascii_alphanumeric() || byte == 95)
+            {
+                return name.to_owned();
+            }
+        }
+
+        "pkt".into()
+    }
+
     pub fn inspect(&self, variable: &str) -> Result<String, String> {
         let packet = self
             .scope

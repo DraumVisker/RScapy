@@ -78,3 +78,55 @@ fn editor_error_output() {
 
     assert!(app.output().contains("ERROR"));
 }
+
+#[test]
+fn editor_selects_response_for_inspection() {
+    let mut app = UnifiedApp::new();
+
+    app.replace_source(
+        r#"
+        let pkt = (
+            IP("192.0.2.1","192.0.2.2")
+            / UDP(1,2)
+            / Raw("one")
+        ).build();
+
+        let reply = (
+            IP("192.0.2.2","192.0.2.1")
+            / UDP(2,1)
+            / Raw("reply")
+        ).build();
+
+        let inspect_target = "reply";
+    "#,
+    );
+
+    app.execute();
+
+    assert_eq!(app.inspection_target(), "reply");
+
+    assert!(app.inspector().contains("33 bytes"));
+
+    let reply_hex = app.hex();
+
+    app.replace_source(r#"inspect_target = "pkt";"#);
+
+    app.execute();
+
+    assert_eq!(app.inspection_target(), "pkt");
+
+    assert!(app.inspector().contains("31 bytes"));
+
+    assert_ne!(app.hex(), reply_hex);
+}
+
+#[test]
+fn invalid_inspection_target_falls_back() {
+    let mut app = UnifiedApp::new();
+
+    app.replace_source(r#"let inspect_target = "../invalid";"#);
+
+    app.execute();
+
+    assert_eq!(app.inspection_target(), "pkt");
+}

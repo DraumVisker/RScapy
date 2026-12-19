@@ -111,6 +111,31 @@ pub fn register(engine: &mut Engine) {
 }
 
 pub fn register_live(engine: &mut Engine, permission: LivePermission) {
+    let ipv4_permission = permission.clone();
+
+    engine.register_fn(
+        "send",
+        move |packet: &mut NativePacket| -> ScriptResult<String> {
+            if !ipv4_permission.consume() {
+                return Err(error("Live transmission disabled. Use F12 in TUI."));
+            }
+
+            if packet.protocol() != "ipv4" {
+                return Err(error("send currently requires raw IPv4"));
+            }
+
+            let plan = rscapy_io::transmit::ipv4::send_ipv4(packet.bytes())
+                .map_err(|failure| error(failure.to_string()))?;
+
+            Ok(TransmissionReport {
+                mode: "LIVE - accepted by IPv4 kernel backend".into(),
+                protocol: "ipv4".into(),
+                packets: 1,
+                bytes: plan.bytes,
+            }
+            .render())
+        },
+    );
     engine.register_fn(
         "sendp",
         move |packet: &mut NativePacket, name: &str| -> ScriptResult<String> {

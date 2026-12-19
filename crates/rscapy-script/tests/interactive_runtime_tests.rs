@@ -161,12 +161,13 @@ fn runtime_completion() {
 #[test]
 fn runtime_planned_api_excluded() {
     let runtime = InteractiveRuntime::new();
+    assert!(runtime.complete("send").iter().any(|name| name == "send"));
 
     assert!(
         !runtime
             .complete("send")
             .iter()
-            .any(|name| name == "send" || name == "sendpfast")
+            .any(|name| name == "sendpfast")
     );
 }
 
@@ -174,7 +175,7 @@ fn runtime_planned_api_excluded() {
 fn runtime_api_help() {
     let runtime = InteractiveRuntime::new();
 
-    assert!(runtime.api_help().contains("send | planned"));
+    assert!(runtime.api_help().contains("send | partial"));
 }
 
 #[test]

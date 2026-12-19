@@ -5,11 +5,18 @@ name = "rscapy"
 version.workspace = true
 edition.workspace = true
 
+[features]
+default = ["network-io", "pcap", "sessions", "scripting"]
+network-io = ["dep:rscapy-io"]
+pcap = ["dep:rscapy-pcap"]
+sessions = ["dep:rscapy-session"]
+scripting = ["dep:rscapy-script", "network-io"]
+
 [dependencies]
-rscapy-script = { path = "../rscapy-script" }
-rscapy-session = { path = "../rscapy-session" }
-rscapy-pcap = { path = "../rscapy-pcap" }
-rscapy-io = { path = "../rscapy-io" }
+rscapy-script = { path = "../rscapy-script", optional = true }
+rscapy-session = { path = "../rscapy-session", optional = true }
+rscapy-pcap = { path = "../rscapy-pcap", optional = true }
+rscapy-io = { path = "../rscapy-io", optional = true }
 rscapy-registry = { path = "../rscapy-registry" }
 rscapy-engine = { path = "../rscapy-engine" }
 rscapy-packet = { path = "../rscapy-packet" }

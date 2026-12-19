@@ -48,7 +48,6 @@ pub struct UnifiedApp {
     editor: TextArea<'static>,
     output: String,
     view: View,
-    variable: String,
     scrolls: [ScrollState; 5],
     focus: usize,
     panels: [Rect; 4],
@@ -73,7 +72,6 @@ impl UnifiedApp {
             editor,
             output: String::new(),
             view: View::Editor,
-            variable: "pkt".into(),
             scrolls: [ScrollState::default(); 5],
             focus: 0,
             panels: [Rect::default(); 4],
@@ -94,8 +92,13 @@ impl UnifiedApp {
 
     pub fn execute(&mut self) {
         let source = self.source();
+        let previous = self.inspection_target();
 
         let result = self.runtime.submit(&source);
+        if previous != self.inspection_target() {
+            self.scrolls[3].start();
+            self.scrolls[4].start();
+        }
 
         self.output = result.output;
 
@@ -195,15 +198,19 @@ impl UnifiedApp {
             .join(&char::from(10).to_string())
     }
 
-    fn inspector(&self) -> String {
+    pub fn inspection_target(&self) -> String {
+        self.runtime.inspection_target()
+    }
+
+    pub fn inspector(&self) -> String {
         self.runtime
-            .inspect(&self.variable)
+            .inspect(&self.inspection_target())
             .unwrap_or_else(|error| error)
     }
 
-    fn hex(&self) -> String {
+    pub fn hex(&self) -> String {
         self.runtime
-            .hex(&self.variable)
+            .hex(&self.inspection_target())
             .unwrap_or_else(|error| error)
     }
 
@@ -296,14 +303,15 @@ pub fn launch() -> Result<(), String> {
                     .split(area);
 
                 let header = Paragraph::new(format!(
-                    "RSCAPY | Dracula | {} | {} | {}",
+                    "RSCAPY | Dracula | {} | {} | {} | Inspect: {}",
                     app.view.name(),
                     if app.runtime.network_armed() {
                         "LIVE ARMED"
                     } else {
                         "OFFLINE"
                     },
-                    env!("CARGO_PKG_VERSION")
+                    env!("CARGO_PKG_VERSION"),
+                    app.inspection_target()
                 ))
                 .style(dracula::title_style())
                 .block(dracula::panel(" RScapy ", dracula::PURPLE));
@@ -379,7 +387,7 @@ pub fn launch() -> Result<(), String> {
                 scroll_engine::render_panel(
                     frame,
                     right[0],
-                    " Packet Inspector: pkt ",
+                    " Packet Inspector ",
                     &inspector,
                     &mut app.scrolls[3],
                     scroll_engine::PanelStyle {
@@ -544,7 +552,7 @@ pub fn launch() -> Result<(), String> {
                     } else {
                         app.runtime.arm_network();
 
-                        app.status = "LIVE: one sendp call armed for next run".into();
+                        app.status = "LIVE: one send/sendp call armed for next run".into();
                     }
                 }
 

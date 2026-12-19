@@ -5,10 +5,10 @@ dissection, inspection and network protocol analysis.
 
 ## Current development status
 
-- Version: 0.5.0-alpha.1
+- Version: 0.7.0-alpha.7.1
 - Development stage: Alpha
-- Validated automated tests: 298
-- Unified registered protocols: 10
+- Validated automated tests: 749
+- Unified registered protocols: 17
 
 ## Features
 
@@ -103,7 +103,7 @@ development.
 
 ### Development status
 
-Current development version: 0.7.0-alpha.7
+Current development version: 0.7.0-alpha.7.1
 
 RScapy remains under active alpha development.
 
@@ -339,3 +339,15 @@ See docs/architecture/REQUEST_RESPONSE.md.
 
 Live Layer 3 and request/response networking
 remain under development.
+
+## Architecture direction
+
+RScapy is a native Rust packet manipulation framework with a Dracula TUI.
+
+All end-user packet workflows are intended to be available from the TUI.
+
+The rscapy facade also supports offline Rust applications with default-features disabled.
+
+Current foundation includes Linux IPv4 send, inspector selection and registry metadata.
+
+Live SR, capture integration, generic composition and public publishing remain pending.

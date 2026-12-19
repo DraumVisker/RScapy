@@ -16,6 +16,15 @@ type Entry = (
 
 const APIS: &[Entry] = &[
     (
+        "protocol_info",
+        Discovery,
+        Implemented,
+        Offline,
+        "protocol_info(name)",
+        "String",
+        "Show protocol metadata and field definitions from the registry.",
+    ),
+    (
         "answers",
         RequestResponse,
         Partial,
@@ -486,11 +495,11 @@ const APIS: &[Entry] = &[
     (
         "send",
         NetworkIo,
-        Planned,
+        Partial,
         NetworkTransmit,
-        "send(...)",
-        "()",
-        "Planned layer-three transmission.",
+        "send(packet)",
+        "String",
+        "Linux raw IPv4, one packet, explicit TUI permission.",
     ),
     (
         "sendp",

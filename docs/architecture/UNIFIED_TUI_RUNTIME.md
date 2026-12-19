@@ -89,3 +89,17 @@ Network transmission is not introduced here.
 Future live network operations must be explicit
 and use the shared runtime without requiring
 additional startup subcommands.
+
+## Inspector selection
+
+Set inspect_target to a packet variable name from the editor.
+
+For example:
+
+    let inspect_target = "reply";
+
+Both Packet Inspector and Hex Glance follow that variable.
+
+Invalid identifier syntax falls back to pkt.
+
+The target is displayed in the header.

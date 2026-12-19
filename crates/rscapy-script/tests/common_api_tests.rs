@@ -50,14 +50,14 @@ fn list_callable_apis() {
     let output = engine().eval::<String>("lsc()").unwrap();
 
     assert!(output.contains("hexstr(packet)"));
-    assert!(!output.contains("send(...)"));
+    assert!(output.contains("send(packet)"));
 }
 
 #[test]
 fn api_help() {
     let output = engine().eval::<String>(r#"help("send")"#).unwrap();
 
-    assert!(output.contains("Status: planned"));
+    assert!(output.contains("Status: partial"));
     assert!(output.contains("Effect: network-transmit"));
 }
 
@@ -101,12 +101,9 @@ fn planned_api_excluded_from_completion() {
     let output = engine().eval::<Array>(r#"complete("send")"#).unwrap();
 
     let names: Vec<_> = output.iter().map(|value| value.to_string()).collect();
+    assert!(names.iter().any(|name| name == "send"));
 
-    assert!(
-        !names
-            .iter()
-            .any(|name| name == "send" || name == "sendpfast")
-    );
+    assert!(!names.iter().any(|name| name == "sendpfast"));
 }
 
 #[test]
@@ -202,6 +199,21 @@ fn api_counts_report() {
 fn full_api_inventory_report() {
     let output = engine().eval::<String>("api_inventory()").unwrap();
 
-    assert!(output.contains("send | planned"));
+    assert!(output.contains("send | partial"));
     assert!(output.contains("raw | implemented"));
+}
+
+#[test]
+fn protocol_info_uses_registry_metadata() {
+    let output = engine().eval::<String>(r#"protocol_info("ipv4")"#).unwrap();
+
+    assert!(output.contains("ttl"));
+
+    assert!(output.contains("bits: 8"));
+
+    assert!(
+        engine()
+            .eval::<String>(r#"protocol_info("unknown_protocol")"#)
+            .is_err()
+    );
 }
