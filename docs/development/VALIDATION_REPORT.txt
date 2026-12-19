@@ -1,26 +1,27 @@
-RScapy Application Protocol Expansion Validation
-Version: 0.5.0-alpha.2
-Date: 2026-12-19T08:30:05.775902
-Discovered tests: 314
-Unified registered protocols: 13
-BOOTP decoder: PASS
-DHCPv4 decoder: PASS
-DHCPv6 decoder: PASS
-UDP application binding tests: PASS
-DNS regression: PASS
-Malformed application rejection: PASS
-Application layer offsets: PASS
+RScapy Advanced Network Engine Validation
+Version: 0.5.0-alpha.3
+Date: 2026-12-19T09:12:05.880946
+Discovered tests: 334
+Registered protocols: 13
+IPv6 extension types parsed: 4
+IPv6 extension parser recovery: PASS
+CLI integration: PASS
 Format: PASS
 Cargo check: PASS
 Strict Clippy: PASS
 Workspace tests: PASS
-Doc tests: PASS
+Documentation tests: PASS
 Release build: PASS
-Release executable verification: PASS
-Source SHA256: d11a6ddb95842fe80582d89c2b0d8b01a413c83bff21cb68975ee1a5eede2c3c
-GitHub CI: Pending remote run
+Release smoke tests: PASS
+Malformed extension rejection: PASS
+DNS regression: PASS
+DHCP regression: PASS
+DHCPv6 regression: PASS
+Packet manipulation documentation: Updated
+Source SHA256: 0161bec164c85073013bcc56f2dbd6f61e0ca1bd95b6c0ad86911ae7a7e8dc52
+Unified IPv6 integration: Pending
+Unified manipulation API: Pending
 DHCP construction: Pending
-IPv6 extension headers: Pending
-Dedicated Ratatui browser: Pending
+GitHub CI: Not verified
 Live network tests: Not performed
-Log: .local/logs/applications-20261219-082852-708591.log
+Log: .local/logs/ipv6-recovery-20261219-091110-568608.log

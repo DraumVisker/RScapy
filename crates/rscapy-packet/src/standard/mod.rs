@@ -707,3 +707,5 @@ pub mod options;
 pub mod unified;
 
 pub mod dhcp_protocol;
+
+pub mod ipv6_extensions;

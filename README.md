@@ -48,3 +48,65 @@ complete protocol coverage and live network validation
 remain pending.
 
 Use only on systems and networks you are authorized to test.
+
+## Packet Crafting and Manipulation
+
+RScapy is a native Rust packet crafting, manipulation,
+dissection, serialization and network protocol analysis
+framework.
+
+Packet manipulation is a first-class project objective,
+alongside packet capture and analysis.
+
+### Capabilities
+
+| Feature | Development status |
+| --- | --- |
+| Packet crafting | Initial implementation |
+| Packet manipulation | Initial implementation |
+| Raw packet editing | Foundation available |
+| Packet dissection | Initial implementation |
+| Packet serialization | Supported protocol paths |
+| Protocol layer stacking | Partial |
+| Automatic checksums | Supported builders |
+| Manual wire policies | Foundation available |
+| Packet comparison | Initial implementation |
+| PCAP processing | Initial implementation |
+| Interactive shell | Prototype |
+| Terminal workbench | Prototype |
+| IPv6 extension inspection | Standalone decoder |
+| Unified mutation API | Planned |
+| Complete Scapy feature parity | Long-term objective |
+
+### Packet engineering workflow
+
+1. Construct or import a packet.
+2. Decode and inspect its protocol layers.
+3. Select fields or raw byte ranges.
+4. Apply explicit modifications.
+5. Serialize using the appropriate wire policy.
+6. Validate and compare the resulting packet.
+7. Save or explicitly transmit when authorized.
+
+RScapy is developed offline-first.
+
+Some operations in this workflow remain under
+development.
+
+### Architecture
+
+- [Packet Manipulation](docs/architecture/PACKET_MANIPULATION.md)
+- [IPv6 Extensions](docs/architecture/IPV6_EXTENSIONS.md)
+- [Unified Protocol Engine](docs/architecture/UNIFIED_PROTOCOL_ENGINE.md)
+- [Application Protocols](docs/architecture/APPLICATION_PROTOCOLS.md)
+- [Interactive Shell](docs/architecture/RSCAPY_SHELL_SPEC.md)
+
+### Development status
+
+Current development version: 0.5.0-alpha.3
+
+RScapy remains under active alpha development.
+
+Protocol coverage, API stability, interoperability
+and complete packet manipulation remain under
+development and validation.

@@ -67,3 +67,20 @@ pub fn execute(args: &[String]) -> Result<(), String> {
         _ => Err("Unknown unified command".into()),
     }
 }
+
+pub fn inspect_ipv6_ext(args: &[String]) -> Result<(), String> {
+    if args.len() != 1 {
+        return Err("Usage: inspect-ipv6-ext HEX".into());
+    }
+
+    let data = rscapy_packet::standard::workbench::parse_hex(&args[0])?;
+
+    let chain = rscapy_packet::standard::ipv6_extensions::parse(&data)?;
+
+    print!(
+        "{}",
+        rscapy_packet::standard::ipv6_extensions::render(&chain)
+    );
+
+    Ok(())
+}

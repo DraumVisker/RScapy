@@ -53,3 +53,19 @@ Raw bytes are preserved without automatic normalization.
 Raw editing and command sharing are implemented.
 Protocol-specific policy enforcement is not implemented.
 No live network transmission is provided by this upgrade.
+
+
+## IPv6 Extension Inspection
+
+    rscapy inspect-ipv6-ext HEX
+
+Inspect an IPv6 packet beginning at its base header.
+
+Reports extension offsets, lengths, options,
+routing fields and fragmentation information.
+
+## Packet Manipulation
+
+See architecture/PACKET_MANIPULATION.md for
+available manipulation capabilities, wire policies
+and planned features.
