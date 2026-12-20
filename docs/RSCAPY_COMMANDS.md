@@ -366,3 +366,70 @@ Live capture:
     sniff(iface,filter,count,timeout_ms)
 
 Live capture is bounded to 32 records and 2000 ms.
+
+## Byte manipulation
+
+    let bytes = slice_bytes(pkt,28,5);
+
+    let edited = replace_bytes(pkt,28,5,bytes);
+
+These functions return independent packet values.
+
+Length and checksum normalization is not automatic.
+
+## Typed fields and layer snapshots
+
+    getlayer(pkt,0)
+
+    getlayer(pkt,"udp")
+
+    getlayer(pkt,"udp",0)
+
+    getfieldval(pkt,0,"ttl")
+
+    setfieldval(pkt,0,"ttl",32)
+
+    layer_bytes(pkt,1)
+
+    add_extension(pkt,"hop")
+
+    add_extension(pkt,"destination")
+
+    remove_extension(pkt,0)
+
+Structured mutations preserve the existing
+packet undo and redo history.
+
+## Generic packet draft
+
+    let draft = PacketDraft();
+
+    add_layer(draft,"ipv4",#{
+        src: ipv4_bytes("192.0.2.1"),
+        dst: ipv4_bytes("192.0.2.2")
+    });
+
+    add_layer(draft,"udp",#{
+        sport: 49152,
+        dport: 9000
+    });
+
+    set_payload(draft,"Hello");
+
+    let pkt = build(draft);
+
+    let inspect_target = "pkt";
+
+Supported additional operations:
+
+    packet_draft(pkt)
+    insert_layer(draft,index,protocol,fields)
+    remove_layer(draft,index)
+    replace_layer(draft,index,protocol,fields)
+    setfieldval(draft,index,field,value)
+    remove_payload(draft)
+    build_wire(draft,"automatic")
+    build_wire(draft,"manual")
+    apply_draft(pkt,draft)
+
+All draft operations are offline.

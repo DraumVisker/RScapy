@@ -32,3 +32,9 @@ pub mod network_api;
 pub mod response_api;
 
 pub mod capture_api;
+
+pub mod byte_api;
+
+pub mod field_api;
+
+pub mod generic_api;

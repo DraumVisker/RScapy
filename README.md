@@ -5,9 +5,9 @@ dissection, inspection and network protocol analysis.
 
 ## Current development status
 
-- Version: 0.7.0-alpha.8
+- Version: 0.7.0-alpha.9
 - Development stage: Alpha
-- Validated automated tests: 769
+- Validated automated tests: 826
 - Unified registered protocols: 17
 
 ## Features
@@ -103,7 +103,7 @@ development.
 
 ### Development status
 
-Current development version: 0.7.0-alpha.8
+Current development version: 0.7.0-alpha.9
 
 RScapy remains under active alpha development.
 
@@ -366,3 +366,36 @@ The unified TUI provides a dedicated navigation
 bar, darker panel surfaces, semantic inspector
 styling, colored hexadecimal columns, visible
 network state and independent scrolling.
+
+## Generic byte manipulation foundation
+
+Protocol-independent bounded byte operations are available
+through the Rust SDK and Dracula scripting runtime.
+
+Typed layer manipulation and generic dependency resolution
+remain under development.
+
+## Field and Layer Engine
+
+The shared Rust SDK and Dracula runtime support
+typed field reads, layer snapshots, bounded
+layer extraction and supported structured edits.
+
+The existing IPv6 extension engine is accessible
+inside the TUI with document history.
+
+Generic layer composition remains under development.
+
+## Generic Packet Manipulation Framework
+
+RScapy Alpha.9 provides a shared packet draft
+abstraction for the Rust SDK and Dracula TUI.
+
+Registered protocol layers can be composed and
+edited before wire encoding.
+
+The architecture reuses Catalog, ProtocolRegistry,
+PacketPipeline and the existing packet document.
+
+See docs/architecture/GENERIC_PACKET_ENGINE.md
+for supported operations and current limitations.

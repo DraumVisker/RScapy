@@ -44,3 +44,17 @@ pub use rscapy_pcap::{
     live::{CaptureEnd, LiveCaptureResult},
     reader::CaptureRecord,
 };
+
+pub use rscapy_packet::byte_engine::{ByteEdit, ByteEditError, MAX_PACKET_BYTES, packet_slice};
+
+pub use rscapy_packet::field_engine::{
+    LayerSnapshot, edit_field, find_layer, inspect_layer, layer_bytes, read_field,
+};
+
+pub use rscapy_packet::standard::layer_engine::{
+    ExtensionType, insert_empty_extension, remove_extension,
+};
+
+pub use rscapy_packet::generic_engine::{
+    DraftResult, MAX_DRAFT_BYTES, MAX_DRAFT_LAYERS, PacketDraft,
+};

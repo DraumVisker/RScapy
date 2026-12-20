@@ -140,11 +140,37 @@ impl NativePacket {
         self.document.replace(offset, length, data)
     }
 
+    pub fn apply_structured_bytes(&mut self, bytes: Vec<u8>) -> Result<(), String> {
+        if bytes.is_empty() || bytes.len() > MAX_PACKET {
+            return Err("Invalid structured packet size".into());
+        }
+
+        let decoded = unified::decode(&self.protocol, &bytes)?;
+
+        if decoded.layers.is_empty() {
+            return Err("Structured edit produced no layers".into());
+        }
+
+        if bytes == self.bytes() {
+            return Ok(());
+        }
+
+        let length = self.bytes().len();
+
+        self.document.replace(0, length, &bytes)
+    }
+
     pub fn normalize(&mut self) -> Result<(), String> {
+        if !matches!(self.protocol.as_str(), "ipv4" | "ipv6") {
+            return Err("Normalization requires raw IP".into());
+        }
         self.document.normalize_ip()
     }
 
     pub fn resolve(&mut self) -> Result<(), String> {
+        if self.protocol != "ipv4" {
+            return Err("Current dependency resolver requires IPv4 UDP".into());
+        }
         self.document.resolve_ipv4_udp_dependencies(
             ExplicitIpv4Udp::default(),
             ResolutionPolicy::Automatic,

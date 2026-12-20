@@ -85,3 +85,19 @@ and developer SDK integration.
 
 Async jobs, interactive cancellation, live SR and
 generic protocol composition remain pending.
+
+## Alpha.9 generic packet foundation
+
+Shared generic draft construction, transactional
+layer manipulation, bounded payload editing,
+supported dependency resolution and SDK integration.
+
+Automatic checksum repair remains limited to
+the supported protocol families.
+
+Comprehensive protocol fuzzing, custom TUI registry
+loading and fully generic dependency inference
+remain open.
+
+Next milestone: asynchronous network operations,
+interactive capture and professional TUI inspection.
