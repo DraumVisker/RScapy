@@ -76,3 +76,12 @@ The development direction is library-first and TUI-complete.
 This increment adds limited native IPv4 send, selectable inspection, optional SDK dependencies, registry metadata, offline robustness checks, and a public-release checklist.
 
 It does not complete the six major phases.
+
+## Alpha.8
+
+Bounded CaptureCollection, PCAP and PCAPNG export,
+synchronous non-blocking capture, TUI capture view
+and developer SDK integration.
+
+Async jobs, interactive cancellation, live SR and
+generic protocol composition remain pending.

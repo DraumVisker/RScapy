@@ -16,10 +16,11 @@ use ratatui::{
     Terminal,
     backend::CrosstermBackend,
     layout::{Constraint, Direction, Layout},
-    widgets::{Block, Paragraph, Wrap},
+    widgets::Block,
 };
 
 use crate::dracula;
+use crate::professional_ui::{self, Navigation, TabRegion};
 use tui_textarea::TextArea;
 
 use rscapy_script::interactive_runtime::{InteractiveRuntime, MAX_SOURCE};
@@ -30,17 +31,7 @@ enum View {
     Console,
     History,
     Help,
-}
-
-impl View {
-    fn name(self) -> &'static str {
-        match self {
-            Self::Editor => "Editor",
-            Self::Console => "Console",
-            Self::History => "History",
-            Self::Help => "API Help",
-        }
-    }
+    Capture,
 }
 
 pub struct UnifiedApp {
@@ -48,9 +39,10 @@ pub struct UnifiedApp {
     editor: TextArea<'static>,
     output: String,
     view: View,
-    scrolls: [ScrollState; 5],
+    scrolls: [ScrollState; 6],
     focus: usize,
     panels: [Rect; 4],
+    navigation: Vec<TabRegion>,
     history_index: Option<usize>,
     draft: Option<String>,
     status: String,
@@ -72,9 +64,10 @@ impl UnifiedApp {
             editor,
             output: String::new(),
             view: View::Editor,
-            scrolls: [ScrollState::default(); 5],
+            scrolls: [ScrollState::default(); 6],
             focus: 0,
             panels: [Rect::default(); 4],
+            navigation: Vec::new(),
             history_index: None,
             draft: None,
             status: "Offline runtime ready".into(),
@@ -219,6 +212,7 @@ impl UnifiedApp {
             View::Editor | View::Console => 0,
             View::History => 1,
             View::Help => 2,
+            View::Capture => 5,
         }
     }
 
@@ -251,6 +245,45 @@ impl UnifiedApp {
         }
     }
 
+    fn active_navigation(&self) -> Navigation {
+        match self.view {
+            View::Editor => Navigation::Editor,
+            View::Console => Navigation::Console,
+            View::History => Navigation::History,
+            View::Help => Navigation::Help,
+            View::Capture => Navigation::Capture,
+        }
+    }
+
+    fn select_navigation(&mut self, navigation: Navigation) {
+        match navigation {
+            Navigation::Editor => {
+                self.view = View::Editor;
+                self.focus = 0;
+            }
+
+            Navigation::Console => {
+                self.view = View::Console;
+                self.focus = 1;
+            }
+
+            Navigation::History => {
+                self.view = View::History;
+                self.focus = 1;
+            }
+
+            Navigation::Help => {
+                self.view = View::Help;
+                self.focus = 1;
+            }
+
+            Navigation::Capture => {
+                self.view = View::Capture;
+                self.focus = 1;
+            }
+        }
+    }
+
     fn selected_output(&self) -> String {
         match self.view {
             View::Editor | View::Console => self.output.clone(),
@@ -258,6 +291,7 @@ impl UnifiedApp {
             View::History => self.history_text(),
 
             View::Help => self.runtime.api_help(),
+            View::Capture => self.runtime.capture_summary(),
         }
     }
 }
@@ -296,36 +330,37 @@ pub fn launch() -> Result<(), String> {
                 let sections = Layout::default()
                     .direction(Direction::Vertical)
                     .constraints([
-                        Constraint::Length(3),
+                        Constraint::Length(1),
+                        Constraint::Length(2),
                         Constraint::Min(6),
-                        Constraint::Length(3),
+                        Constraint::Length(1),
+                        Constraint::Length(1),
                     ])
                     .split(area);
 
-                let header = Paragraph::new(format!(
-                    "RSCAPY | Dracula | {} | {} | {} | Inspect: {}",
-                    app.view.name(),
-                    if app.runtime.network_armed() {
-                        "LIVE ARMED"
-                    } else {
-                        "OFFLINE"
-                    },
+                professional_ui::render_header(
+                    frame,
+                    sections[0],
+                    app.runtime.network_armed(),
                     env!("CARGO_PKG_VERSION"),
-                    app.inspection_target()
-                ))
-                .style(dracula::title_style())
-                .block(dracula::panel(" RScapy ", dracula::PURPLE));
+                    &app.inspection_target(),
+                );
 
-                frame.render_widget(header, sections[0]);
+                app.navigation = professional_ui::render_navigation(
+                    frame,
+                    sections[1],
+                    app.active_navigation(),
+                    true,
+                );
 
                 let body = Layout::default()
                     .direction(Direction::Horizontal)
-                    .constraints([Constraint::Percentage(70), Constraint::Percentage(30)])
-                    .split(sections[1]);
+                    .constraints([Constraint::Percentage(65), Constraint::Percentage(35)])
+                    .split(sections[2]);
 
                 let left = Layout::default()
                     .direction(Direction::Vertical)
-                    .constraints([Constraint::Percentage(55), Constraint::Percentage(45)])
+                    .constraints([Constraint::Percentage(60), Constraint::Percentage(40)])
                     .split(body[0]);
 
                 let right = Layout::default()
@@ -338,7 +373,7 @@ pub fn launch() -> Result<(), String> {
                     if app.focus == 0 {
                         dracula::PURPLE
                     } else {
-                        dracula::COMMENT
+                        dracula::BORDER
                     },
                 ));
 
@@ -367,6 +402,7 @@ pub fn launch() -> Result<(), String> {
                     View::Editor | View::Console => " Console ",
                     View::History => " History ",
                     View::Help => " API Help ",
+                    View::Capture => " Capture Collection ",
                 };
 
                 scroll_engine::render_panel(
@@ -377,7 +413,7 @@ pub fn launch() -> Result<(), String> {
                     &mut app.scrolls[slot],
                     scroll_engine::PanelStyle {
                         focused: app.focus == 1,
-                        normal: dracula::PURPLE,
+                        normal: dracula::PINK,
                         highlight_source: app.view == View::History,
                     },
                 );
@@ -412,28 +448,30 @@ pub fn launch() -> Result<(), String> {
                     },
                 );
 
-                let footer = Paragraph::new(format!(
-                    "{} | Focus: {} | F5 Run | Ctrl+Tab Focus | F10 Exit | F12 Network",
-                    app.status,
-                    app.focus_name()
-                ))
-                .style(dracula::base().fg(dracula::status_color(
+                professional_ui::render_status(
+                    frame,
+                    sections[3],
+                    &app.status,
+                    app.focus_name(),
                     app.runtime.network_armed(),
-                    app.status.contains("failed"),
-                )))
-                .block(dracula::panel(
-                    " F1 Editor F2 Console F3 History F4 Help ",
-                    dracula::PURPLE,
-                ))
-                .wrap(Wrap { trim: false });
+                );
 
-                frame.render_widget(footer, sections[2]);
+                professional_ui::render_shortcuts(frame, sections[4], true);
             })
             .map_err(|error| error.to_string())?;
 
         let input = event::read().map_err(|error| error.to_string())?;
 
         if let Event::Mouse(mouse) = &input {
+            if matches!(
+                mouse.kind,
+                MouseEventKind::Down(crossterm::event::MouseButton::Left)
+            ) && let Some(navigation) =
+                professional_ui::navigation_at(&app.navigation, mouse.column, mouse.row)
+            {
+                app.select_navigation(navigation);
+                continue;
+            }
             let target = app
                 .panels
                 .iter()
@@ -544,6 +582,11 @@ pub fn launch() -> Result<(), String> {
 
                 KeyCode::F(10) => break,
 
+                KeyCode::F(11) => {
+                    app.view = View::Capture;
+                    app.focus = 1;
+                }
+
                 KeyCode::F(12) => {
                     if app.runtime.network_armed() {
                         app.runtime.revoke_network();
@@ -552,7 +595,7 @@ pub fn launch() -> Result<(), String> {
                     } else {
                         app.runtime.arm_network();
 
-                        app.status = "LIVE: one send/sendp call armed for next run".into();
+                        app.status = "LIVE: one send/sendp/sniff call armed".into();
                     }
                 }
 

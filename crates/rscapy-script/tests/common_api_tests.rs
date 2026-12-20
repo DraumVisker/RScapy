@@ -77,7 +77,7 @@ fn unknown_api_help_rejected() {
 fn planned_api_status() {
     assert_eq!(
         engine().eval::<String>(r#"api_status("sniff")"#).unwrap(),
-        "planned",
+        "partial",
     );
 }
 

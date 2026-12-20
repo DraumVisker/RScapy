@@ -37,3 +37,10 @@ pub use rscapy_packet::standard::catalog::{Catalog, UdpBinding};
 pub use rscapy_packet::standard::composition::{BuiltPacket, LayerSpec, LayerStack};
 
 pub use rscapy_registry::protocol::DecodedLayer;
+
+#[cfg(feature = "pcap")]
+pub use rscapy_pcap::{
+    collection::CaptureCollection,
+    live::{CaptureEnd, LiveCaptureResult},
+    reader::CaptureRecord,
+};

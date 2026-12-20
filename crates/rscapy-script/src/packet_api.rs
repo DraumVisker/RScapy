@@ -36,6 +36,7 @@ pub fn register(engine: &mut Engine) {
     crate::packet_list::register(engine);
     crate::network_api::register(engine);
     crate::response_api::register(engine);
+    crate::capture_api::register(engine);
 
     engine.register_fn("packet_clone", |packet: Blob| -> Blob { packet.clone() });
 

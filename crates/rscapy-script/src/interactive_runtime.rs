@@ -253,6 +253,15 @@ impl InteractiveRuntime {
         Ok(packet.hexdump())
     }
 
+    pub fn capture_summary(&self) -> String {
+        self.scope
+            .get_value::<rscapy_pcap::collection::CaptureCollection>("capture")
+            .map_or_else(
+                || "No capture loaded. Assign rdpcap or sniff to capture.".into(),
+                |capture| capture.summary(),
+            )
+    }
+
     pub fn api_help(&self) -> String {
         api_inventory::inventory().unwrap_or_else(|error| error)
     }

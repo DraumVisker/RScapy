@@ -5,9 +5,9 @@ dissection, inspection and network protocol analysis.
 
 ## Current development status
 
-- Version: 0.7.0-alpha.7.1
+- Version: 0.7.0-alpha.8
 - Development stage: Alpha
-- Validated automated tests: 749
+- Validated automated tests: 769
 - Unified registered protocols: 17
 
 ## Features
@@ -103,7 +103,7 @@ development.
 
 ### Development status
 
-Current development version: 0.7.0-alpha.7.1
+Current development version: 0.7.0-alpha.8
 
 RScapy remains under active alpha development.
 
@@ -351,3 +351,18 @@ The rscapy facade also supports offline Rust applications with default-features 
 Current foundation includes Linux IPv4 send, inspector selection and registry metadata.
 
 Live SR, capture integration, generic composition and public publishing remain pending.
+
+## Native Capture Framework
+
+RScapy exposes bounded live and offline capture,
+packet manipulation and PCAP/PCAPNG export through
+the shared Rust library and Dracula TUI.
+
+See docs/architecture/CAPTURE_FRAMEWORK.md.
+
+## Professional Dracula workspace
+
+The unified TUI provides a dedicated navigation
+bar, darker panel surfaces, semantic inspector
+styling, colored hexadecimal columns, visible
+network state and independent scrolling.

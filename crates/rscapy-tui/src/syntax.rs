@@ -239,7 +239,10 @@ pub fn highlight_editor(buffer: &mut Buffer, area: Rect, lines: &[String]) {
 
                 if let Some(cell) = buffer.cell_mut((x, y)) {
                     // Preserve the cursor and selection.
-                    if cell.bg == dracula::BACKGROUND || cell.bg == dracula::CURRENT_LINE {
+                    if cell.bg == dracula::BACKGROUND
+                        || cell.bg == dracula::SURFACE
+                        || cell.bg == dracula::CURRENT_LINE
+                    {
                         cell.set_fg(token.kind.color());
                     }
                 }

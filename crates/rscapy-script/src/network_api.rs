@@ -111,6 +111,8 @@ pub fn register(engine: &mut Engine) {
 }
 
 pub fn register_live(engine: &mut Engine, permission: LivePermission) {
+    crate::capture_api::register_live(engine, permission.clone());
+
     let ipv4_permission = permission.clone();
 
     engine.register_fn(

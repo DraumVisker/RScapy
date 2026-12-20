@@ -67,3 +67,5 @@ pub mod dracula;
 pub mod syntax;
 
 pub mod scroll_engine;
+
+pub mod professional_ui;

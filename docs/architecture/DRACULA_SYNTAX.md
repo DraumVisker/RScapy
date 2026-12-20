@@ -83,3 +83,30 @@ The editor has a vertical scrollbar based on its
 first visible line.
 
 Scrollbar dragging remains pending.
+
+## Professional Dracula interface
+
+The terminal UI separates workspace surfaces
+from the application chrome.
+
+The navigation bar supports mouse selection.
+
+Focused panels retain their semantic colors.
+
+The header distinguishes OFFLINE from LIVE ARMED
+using explicit text and color.
+
+The footer presents a dedicated status row
+and color-coded keyboard shortcuts.
+
+Inspector fields and hexadecimal columns
+receive semantic styling.
+
+All previous independent scroll states remain.
+
+The Capture tab is available when the Capture
+Framework is installed.
+
+Interactive packet trees, draggable separators,
+autocomplete popups and protocol-offset hex
+coloring remain pending.

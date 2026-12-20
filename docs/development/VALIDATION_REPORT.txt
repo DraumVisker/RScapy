@@ -80,3 +80,59 @@ Local quality gates: PASS
 Live network tests: Not performed
 Public release: Pending
 Log: .local/master-alpha7-1/run-20261219-210717-162958.log
+
+RScapy Alpha.8 Capture Framework
+Version: 0.7.0-alpha.8
+Baseline: 5da8768e02b658d50a699fbe6c38bbf769c8625f
+Tests: 763
+Total: 95 | Implemented: 36 | Partial: 27 | Planned: 32
+Formatting: PASS
+Cargo check: PASS
+Strict Clippy: PASS
+PCAP roundtrip: PASS
+PCAPNG roundtrip: PASS
+Overwrite protection: PASS
+Capture limit tests: PASS
+Cancellation before IO: PASS
+Offline SDK: PASS
+Workspace tests: PASS
+Release build: PASS
+SDK documentation: PASS
+Dracula preservation: PASS
+Live network capture: Not tested
+Manual TUI acceptance: Pending
+Interactive cancellation: Pending
+Live request response: Pending
+GitHub publication: Pending
+Log: .local/logs/capture-alpha8-20261219-213007-341847.log
+
+Professional Dracula Recovery
+Date: 2026-12-19T21:39:52.185088
+Version: 0.7.0-alpha.8
+Baseline tests: 763
+Validated tests: 769
+Clippy collapsible-if correction: PASS
+Rustfmt: PASS
+Cargo check: PASS
+Strict Clippy: PASS
+Professional UI tests: PASS
+Capture regression tests: PASS
+Offline SDK tests: PASS
+Workspace tests: PASS
+Documentation tests: PASS
+Release build: PASS
+Total: 95 | Implemented: 36 | Partial: 27 | Planned: 32
+Manual TUI acceptance: Pending
+Log: .local/logs/dracula-recovery-20261219-213900-687088.log
+
+Dracula panel alignment
+Date: 2026-12-19T21:42:24.422225
+Vertical layout: 60/40 in both columns
+Formatting: PASS
+Cargo check: PASS
+Strict Clippy: PASS
+Workspace tests: PASS
+Documentation tests: PASS
+Release build: PASS
+Manual visual acceptance: Pending
+Log: .local/logs/dracula-alignment-20261219-214142-900326.log

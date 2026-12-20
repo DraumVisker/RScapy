@@ -53,7 +53,7 @@ pub fn contains(area: Rect, x: u16, y: u16) -> bool {
 }
 
 pub fn border_color(focused: bool, normal: Color) -> Color {
-    if focused { dracula::PINK } else { normal }
+    if focused { normal } else { dracula::BORDER }
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -86,6 +86,10 @@ pub fn render_panel(
         .map(|line| {
             if style.highlight_source {
                 syntax::styled_line(line)
+            } else if title.contains("Inspector") {
+                crate::professional_ui::inspector_line(line)
+            } else if title.contains("Hex Glance") {
+                crate::professional_ui::hex_line(line)
             } else {
                 Line::styled(
                     line.to_owned(),
@@ -108,7 +112,7 @@ pub fn render_panel(
         .collect::<Vec<_>>();
 
     let paragraph = Paragraph::new(Text::from(visible))
-        .style(dracula::base())
+        .style(dracula::surface())
         .scroll((0, state.column.min(usize::from(u16::MAX)) as u16));
 
     frame.render_widget(paragraph, inner);

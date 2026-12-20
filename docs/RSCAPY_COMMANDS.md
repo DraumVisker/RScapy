@@ -344,3 +344,25 @@ and do not transmit or capture network traffic.
 send requires explicit F12 authorization and suitable OS privileges.
 
 Do not arm the network for offline tests.
+
+## Capture commands
+
+    let capture = rdpcap("/tmp/example.pcap");
+
+    print(capture.summary());
+
+    let pkt = capture.get(0);
+
+    let inspect_target = "pkt";
+
+    wrpcapng("/tmp/new-output.pcapng",capture);
+
+F11 opens Capture Collection.
+
+F12 authorizes one live network operation.
+
+Live capture:
+
+    sniff(iface,filter,count,timeout_ms)
+
+Live capture is bounded to 32 records and 2000 ms.
