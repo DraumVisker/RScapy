@@ -4,10 +4,14 @@ publish.workspace = true
 name = "rscapy-registry"
 version.workspace = true
 edition.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+description = "Protocol registration and binding infrastructure"
 
 [dependencies]
-rscapy-fields = { path = "../rscapy-fields" }
-rscapy-core = { path = "../rscapy-core" }
+rscapy-fields = { path = "../rscapy-fields", version = "=0.9.0-beta.1" }
+rscapy-core = { path = "../rscapy-core", version = "=0.9.0-beta.1" }
 
 [lints]
 workspace = true

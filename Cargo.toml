@@ -4,9 +4,12 @@ members = ["crates/*", "xtask"]
 default-members = ["crates/rscapy", "crates/rscapy-cli"]
 
 [workspace.package]
-version = "0.7.0-alpha.10"
+version = "0.9.0-beta.1"
 edition = "2024"
 authors = ["RScapy Contributors"]
+repository = "https://github.com/DraumVisker/RScapy"
+keywords = ["network", "packet", "protocol", "pcap"]
+categories = ["network-programming"]
 publish = false
 
 [workspace.lints.rust]

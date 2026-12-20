@@ -1,13 +1,14 @@
 # RScapy
 
-A native Rust framework for packet construction,
-dissection, inspection and network protocol analysis.
+A native Rust framework for packet manipulation,
+construction, dissection, serialization, capture
+and network protocol analysis.
 
 ## Current development status
 
-- Version: 0.7.0-alpha.10
-- Development stage: Alpha
-- Validated automated tests: 868
+- Version: 0.9.0-beta.1
+- Development stage: Beta preparation
+- Validated automated tests: 874
 - Unified registered protocols: 17
 
 ## Features
@@ -103,9 +104,9 @@ development.
 
 ### Development status
 
-Current development version: 0.7.0-alpha.10
+Current development version: 0.9.0-beta.1
 
-RScapy remains under active alpha development.
+RScapy remains under active pre-release development.
 
 Protocol coverage, API stability, interoperability
 and complete packet manipulation remain under
@@ -132,7 +133,7 @@ the packet-edit command.
 - [Packet Manipulation](docs/architecture/PACKET_MANIPULATION.md)
 - [Interactive Shell](docs/architecture/RSCAPY_SHELL_SPEC.md)
 
-The engine remains under active alpha development.
+The engine remains under active pre-release development.
 
 Protocol completeness, universal checksum
 regeneration, full session reassembly and complete
@@ -425,3 +426,26 @@ The independent Rust SDK and bounded background
 capture controller remain available.
 
 Live request-response remains under development.
+
+## Developer SDK
+
+RScapy can be used as a standalone Rust library.
+
+The offline SDK does not require Dracula TUI,
+live capture or the scripting runtime.
+
+Run the standalone example:
+
+    cargo run --locked -p rscapy --no-default-features --example offline_packet
+
+See:
+
+- [SDK guide](docs/development/SDK_RELEASE_GUIDE.md)
+- [Changelog](CHANGELOG.md)
+- [Security policy](SECURITY.md)
+- [Contributing](CONTRIBUTING.md)
+- [Stable release gates](docs/development/STABLE_RELEASE_GATES.md)
+
+The project remains private and pre-release.
+
+Public publication and licensing are pending.

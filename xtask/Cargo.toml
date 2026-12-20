@@ -4,6 +4,10 @@ publish.workspace = true
 name = "xtask"
 version.workspace = true
 edition.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+description = "Internal RScapy development tasks"
 
 [dependencies]
 

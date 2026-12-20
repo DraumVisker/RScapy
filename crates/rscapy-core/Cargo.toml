@@ -4,6 +4,10 @@ publish.workspace = true
 name = "rscapy-core"
 version.workspace = true
 edition.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+description = "Core types and resource limits for RScapy"
 
 [dependencies]
 

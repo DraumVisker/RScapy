@@ -4,14 +4,18 @@ publish.workspace = true
 name = "rscapy-script"
 version.workspace = true
 edition.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+description = "Rhai scripting interface for RScapy"
 
 [dependencies]
-rscapy-pcap = { path = "../rscapy-pcap" }
-rscapy-io = { path = "../rscapy-io" }
-rscapy-fields = { path = "../rscapy-fields" }
-rscapy-packet = { path = "../rscapy-packet" }
+rscapy-pcap = { path = "../rscapy-pcap", version = "=0.9.0-beta.1" }
+rscapy-io = { path = "../rscapy-io", version = "=0.9.0-beta.1" }
+rscapy-fields = { path = "../rscapy-fields", version = "=0.9.0-beta.1" }
+rscapy-packet = { path = "../rscapy-packet", version = "=0.9.0-beta.1" }
 
-rscapy-core = { path = "../rscapy-core" }
+rscapy-core = { path = "../rscapy-core", version = "=0.9.0-beta.1" }
 rhai = { version = "1.23", features = ["no_module"] }
 
 [lints]

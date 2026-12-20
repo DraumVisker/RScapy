@@ -4,6 +4,10 @@ publish.workspace = true
 name = "rscapy"
 version.workspace = true
 edition.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+description = "Native Rust packet manipulation and protocol framework"
 
 [features]
 default = ["network-io", "pcap", "sessions", "scripting"]
@@ -13,15 +17,15 @@ sessions = ["dep:rscapy-session"]
 scripting = ["dep:rscapy-script", "network-io"]
 
 [dependencies]
-rscapy-script = { path = "../rscapy-script", optional = true }
-rscapy-session = { path = "../rscapy-session", optional = true }
-rscapy-pcap = { path = "../rscapy-pcap", optional = true }
-rscapy-io = { path = "../rscapy-io", optional = true }
-rscapy-registry = { path = "../rscapy-registry" }
-rscapy-engine = { path = "../rscapy-engine" }
-rscapy-packet = { path = "../rscapy-packet" }
-rscapy-fields = { path = "../rscapy-fields" }
-rscapy-core = { path = "../rscapy-core" }
+rscapy-script = { path = "../rscapy-script", version = "=0.9.0-beta.1", optional = true }
+rscapy-session = { path = "../rscapy-session", version = "=0.9.0-beta.1", optional = true }
+rscapy-pcap = { path = "../rscapy-pcap", version = "=0.9.0-beta.1", optional = true }
+rscapy-io = { path = "../rscapy-io", version = "=0.9.0-beta.1", optional = true }
+rscapy-registry = { path = "../rscapy-registry", version = "=0.9.0-beta.1" }
+rscapy-engine = { path = "../rscapy-engine", version = "=0.9.0-beta.1" }
+rscapy-packet = { path = "../rscapy-packet", version = "=0.9.0-beta.1" }
+rscapy-fields = { path = "../rscapy-fields", version = "=0.9.0-beta.1" }
+rscapy-core = { path = "../rscapy-core", version = "=0.9.0-beta.1" }
 
 [lints]
 workspace = true

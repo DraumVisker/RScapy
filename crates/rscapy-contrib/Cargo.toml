@@ -4,6 +4,10 @@ publish.workspace = true
 name = "rscapy-contrib"
 version.workspace = true
 edition.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+description = "Reserved contributed protocol extension crate"
 
 [dependencies]
 

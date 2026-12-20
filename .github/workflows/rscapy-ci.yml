@@ -36,6 +36,18 @@ jobs:
       - name: Offline SDK feature matrix
         run: cargo +stable test --locked -p rscapy --no-default-features
 
+      - name: Individual SDK features
+        run: |
+          for feature in network-io pcap sessions scripting; do
+            cargo +stable test --locked -p rscapy --no-default-features --features "$feature" || exit 1
+          done
+
+      - name: All SDK features
+        run: cargo +stable test --locked -p rscapy --all-features
+
+      - name: Standalone offline SDK example
+        run: cargo +stable run --locked -p rscapy --no-default-features --example offline_packet
+
       - name: Public facade documentation
         run: cargo +stable doc --locked -p rscapy --no-deps --all-features
 

@@ -4,6 +4,10 @@ publish.workspace = true
 name = "rscapy-pcap"
 version.workspace = true
 edition.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+description = "Bounded packet capture collections and PCAP support"
 
 [dependencies]
 pcap = "2.5"

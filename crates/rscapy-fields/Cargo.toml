@@ -4,6 +4,10 @@ publish.workspace = true
 name = "rscapy-fields"
 version.workspace = true
 edition.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+description = "Typed packet fields and field schemas"
 
 [dependencies]
 

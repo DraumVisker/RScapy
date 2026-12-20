@@ -4,16 +4,20 @@ publish.workspace = true
 name = "rscapy-cli"
 version.workspace = true
 edition.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+description = "Interactive packet engineering terminal application"
 
 [dependencies]
-rscapy-script = { path = "../rscapy-script" }
+rscapy-script = { path = "../rscapy-script", version = "=0.9.0-beta.1" }
 serde_json = "1"
-rscapy-pcap = { path = "../rscapy-pcap" }
+rscapy-pcap = { path = "../rscapy-pcap", version = "=0.9.0-beta.1" }
 
-rscapy-packet = { path = "../rscapy-packet" }
+rscapy-packet = { path = "../rscapy-packet", version = "=0.9.0-beta.1" }
 
-rscapy-tui = { path = "../rscapy-tui" }
-rscapy-shell = { path = "../rscapy-shell" }
+rscapy-tui = { path = "../rscapy-tui", version = "=0.9.0-beta.1" }
+rscapy-shell = { path = "../rscapy-shell", version = "=0.9.0-beta.1" }
 
 [lints]
 workspace = true

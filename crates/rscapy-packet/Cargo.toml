@@ -4,11 +4,15 @@ publish.workspace = true
 name = "rscapy-packet"
 version.workspace = true
 edition.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+description = "Packet construction, manipulation and serialization"
 
 [dependencies]
-rscapy-registry = { path = "../rscapy-registry" }
-rscapy-fields = { path = "../rscapy-fields" }
-rscapy-core = { path = "../rscapy-core" }
+rscapy-registry = { path = "../rscapy-registry", version = "=0.9.0-beta.1" }
+rscapy-fields = { path = "../rscapy-fields", version = "=0.9.0-beta.1" }
+rscapy-core = { path = "../rscapy-core", version = "=0.9.0-beta.1" }
 
 [lints]
 workspace = true
