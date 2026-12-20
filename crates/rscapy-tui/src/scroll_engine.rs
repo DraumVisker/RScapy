@@ -38,6 +38,22 @@ impl ScrollState {
             .min(self.max_column);
     }
 
+    pub fn seek_vertical(&mut self, position: u16, extent: u16) {
+        let extent = usize::from(extent.max(1));
+
+        let position = usize::from(position).min(extent);
+
+        self.row = self.max_row.saturating_mul(position) / extent;
+    }
+
+    pub fn seek_horizontal(&mut self, position: u16, extent: u16) {
+        let extent = usize::from(extent.max(1));
+
+        let position = usize::from(position).min(extent);
+
+        self.column = self.max_column.saturating_mul(position) / extent;
+    }
+
     pub fn start(&mut self) {
         self.row = 0;
         self.column = 0;
@@ -71,6 +87,19 @@ pub fn render_panel(
     state: &mut ScrollState,
     style: PanelStyle,
 ) {
+    render_panel_with_ranges(frame, area, title, content, state, style, &[]);
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn render_panel_with_ranges(
+    frame: &mut Frame,
+    area: Rect,
+    title: &'static str,
+    content: &str,
+    state: &mut ScrollState,
+    style: PanelStyle,
+    ranges: &[crate::advanced_workspace::ProtocolRange],
+) {
     let block = dracula::panel(title, border_color(style.focused, style.normal));
 
     let inner = block.inner(area);
@@ -89,7 +118,11 @@ pub fn render_panel(
             } else if title.contains("Inspector") {
                 crate::professional_ui::inspector_line(line)
             } else if title.contains("Hex Glance") {
-                crate::professional_ui::hex_line(line)
+                if ranges.is_empty() {
+                    crate::professional_ui::hex_line(line)
+                } else {
+                    crate::advanced_workspace::colored_hex(line, ranges)
+                }
             } else {
                 Line::styled(
                     line.to_owned(),

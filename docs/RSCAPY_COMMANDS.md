@@ -433,3 +433,66 @@ Supported additional operations:
     apply_draft(pkt,draft)
 
 All draft operations are offline.
+
+## Background capture
+
+Start requires explicit F12 permission.
+
+    sniff_start(interface, filter, count, timeout_ms)
+
+Poll without blocking:
+
+    print(sniff_status());
+
+Request cancellation:
+
+    sniff_cancel();
+
+Collect after completion:
+
+    let capture = sniff_collect();
+
+The maximum capture duration remains 2000 ms
+after capture setup.
+
+Ctrl+X requests cancellation.
+
+F11 displays the collected capture collection.
+
+## Professional workspace controls
+
+    Ctrl+P          Command reference
+    Ctrl+R          Restore layout
+    Ctrl+Left       Narrow editor column
+    Ctrl+Right      Widen editor column
+    Ctrl+Up         Reduce upper panel height
+    Ctrl+Down       Increase upper panel height
+    Ctrl+N          Next decoded layer
+    Ctrl+B          Previous decoded layer
+    Ctrl+G          Toggle layer hex
+
+In Capture view, Up and Down select a packet.
+Enter loads the selected packet for inspection.
+
+## Alpha.10 advanced workspace
+
+    Ctrl+T      Expandable protocol tree
+    Ctrl+H      Protocol hex coloring
+    Ctrl+P      Search workspace commands
+
+Protocol tree:
+
+    Up/Down     Select layer
+    Enter       Expand or collapse
+
+Command palette and completion:
+
+    Up/Down     Select candidate
+    Enter       Accept
+    Escape      Close
+
+F10 remains available while popups are open.
+
+Ctrl+X requests capture cancellation.
+
+Network permission remains explicit.

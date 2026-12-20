@@ -58,3 +58,6 @@ pub use rscapy_packet::standard::layer_engine::{
 pub use rscapy_packet::generic_engine::{
     DraftResult, MAX_DRAFT_BYTES, MAX_DRAFT_LAYERS, PacketDraft,
 };
+
+#[cfg(feature = "pcap")]
+pub use rscapy_pcap::jobs::{CaptureJob, CaptureJobStatus, CaptureJobs};

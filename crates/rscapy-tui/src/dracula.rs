@@ -27,6 +27,7 @@ pub fn base() -> Style {
 pub fn panel(title: &'static str, color: Color) -> Block<'static> {
     Block::default()
         .title(title)
+        .title_style(Style::default().fg(FOREGROUND))
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
         .border_style(Style::default().fg(color).bg(SURFACE))

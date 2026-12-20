@@ -101,3 +101,15 @@ remain open.
 
 Next milestone: asynchronous network operations,
 interactive capture and professional TUI inspection.
+
+## Alpha.10 advanced workspace milestone
+
+Background capture, capture selection, keyboard
+panel resizing, layer navigation, protocol-aware
+hex colors, expandable protocol inspection,
+searchable commands and completion selection.
+
+Live request-response and complete asynchronous
+execution remain open.
+
+Next milestone: Developer SDK and Protocol Ecosystem.

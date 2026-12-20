@@ -16,6 +16,42 @@ type Entry = (
 
 const APIS: &[Entry] = &[
     (
+        "sniff_start",
+        Capture,
+        Partial,
+        NetworkCapture,
+        "sniff_start(interface, filter, count, timeout_ms)",
+        "()",
+        "Start one bounded background capture with explicit permission.",
+    ),
+    (
+        "sniff_status",
+        Capture,
+        Implemented,
+        Offline,
+        "sniff_status()",
+        "String",
+        "Poll the background capture status.",
+    ),
+    (
+        "sniff_cancel",
+        Capture,
+        Implemented,
+        Offline,
+        "sniff_cancel()",
+        "bool",
+        "Request cancellation of the active capture.",
+    ),
+    (
+        "sniff_collect",
+        Capture,
+        Partial,
+        Offline,
+        "sniff_collect()",
+        "CaptureCollection or unit",
+        "Collect a completed capture without blocking.",
+    ),
+    (
         "PacketDraft",
         Construction,
         Implemented,

@@ -197,3 +197,67 @@ General dependency inference: Pending
 Live network tests: Not performed
 Publication: Pending
 Log: .local/logs/generic-alpha9-recovery-20261220-073738-807881.log
+
+Alpha.10 Stage A Background Capture
+Date: 2026-12-20T08:02:05.541224
+Baseline tests: 826
+Validated tests: 838
+Total: 117 | Implemented: 46 | Partial: 43 | Planned: 28
+Background worker tests: PASS
+Cancellation tests: PASS
+One-shot permission tests: PASS
+Strict Clippy: PASS
+Workspace tests: PASS
+Offline SDK: PASS
+Release build: PASS
+Live network capture: Not tested
+Manual TUI acceptance: Pending
+Log: .local/logs/async-capture-20261220-080047-020187.log
+
+Alpha.10 Professional Workspace
+Date: 2026-12-20T08:13:34.164950
+Baseline tests: 838
+Validated tests: 852
+Total: 117 | Implemented: 46 | Partial: 43 | Planned: 28
+Resizable layout model: PASS
+Scroll position tests: PASS
+Layer inspection bridge: PASS
+Strict Clippy: PASS
+Offline SDK: PASS
+Workspace tests: PASS
+Documentation tests: PASS
+Release build: PASS
+Manual TUI acceptance: Pending
+Live network acceptance: Pending
+Remaining Alpha.10 features: Pending
+Log: .local/logs/alpha10-workspace-20261220-081239-577977.log
+
+Alpha.10 Corrected Advanced Workspace
+Version: 0.7.0-alpha.10
+Date: 2026-12-20T08:26:49.213247
+Baseline tests: 852
+Validated tests: 868
+Total: 117 | Implemented: 46 | Partial: 43 | Planned: 28
+Registered protocols: 17
+Ambiguous patch correction: PASS
+Recovered module integration: PASS
+Command popup integration: PASS
+Completion acceptance: PASS
+Expandable protocol tree: PASS
+Protocol range tests: PASS
+Inspection snapshot tests: PASS
+Global popup exit: PASS
+Background capture regression: PASS
+Formatting: PASS
+Cargo check: PASS
+Strict Clippy: PASS
+Offline SDK: PASS
+Workspace tests: PASS
+Documentation tests: PASS
+SDK documentation: PASS
+Release build: PASS
+Manual workspace acceptance: Pending
+Live network acceptance: Pending
+Live request-response: Pending
+Public release: Pending
+Log: .local/logs/alpha10-corrected-20261220-082516-058795.log

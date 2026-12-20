@@ -65,6 +65,7 @@ pub struct InteractiveRuntime {
     output: Arc<Mutex<OutputBuffer>>,
     history: Vec<Submission>,
     permission: LivePermission,
+    capture_jobs: crate::capture_jobs_api::CaptureController,
 }
 
 impl Default for InteractiveRuntime {
@@ -88,6 +89,10 @@ impl InteractiveRuntime {
         let permission = LivePermission::default();
 
         network_api::register_live(&mut engine, permission.clone());
+
+        let capture_jobs = crate::capture_jobs_api::CaptureController::default();
+
+        crate::capture_jobs_api::register(&mut engine, permission.clone(), capture_jobs.clone());
 
         let output = Arc::new(Mutex::new(OutputBuffer::default()));
 
@@ -135,7 +140,16 @@ impl InteractiveRuntime {
             output,
             history: Vec::new(),
             permission,
+            capture_jobs,
         }
+    }
+
+    pub fn capture_job_status(&self) -> String {
+        self.capture_jobs.status()
+    }
+
+    pub fn cancel_capture_job(&self) -> bool {
+        self.capture_jobs.cancel()
     }
 
     pub fn arm_network(&self) {
@@ -251,6 +265,109 @@ impl InteractiveRuntime {
             .ok_or("Packet variable not found")?;
 
         Ok(packet.hexdump())
+    }
+
+    pub fn capture_count(&self) -> usize {
+        self.scope
+            .get_value::<rscapy_pcap::collection::CaptureCollection>("capture")
+            .map_or(0, |capture| capture.len())
+    }
+
+    pub fn select_capture_packet(&mut self, index: usize) -> Result<(), String> {
+        let capture = self
+            .scope
+            .get_value::<rscapy_pcap::collection::CaptureCollection>("capture")
+            .ok_or("No capture collection loaded")?;
+
+        let packet = crate::capture_api::get_packet(&capture, index)?;
+
+        self.scope.set_value("selected_packet", packet);
+
+        self.scope.set_value(
+            "inspect_target",
+            rhai::ImmutableString::from("selected_packet"),
+        );
+
+        Ok(())
+    }
+
+    pub fn inspected_layer_count(&self) -> usize {
+        let Some(packet) = self
+            .scope
+            .get_value::<NativePacket>(&self.inspection_target())
+        else {
+            return 0;
+        };
+
+        rscapy_packet::standard::unified::decode(packet.protocol(), packet.bytes())
+            .map_or(0, |decoded| decoded.layers.len())
+    }
+
+    pub fn inspected_layer(&self, index: usize) -> Result<String, String> {
+        let packet = self
+            .scope
+            .get_value::<NativePacket>(&self.inspection_target())
+            .ok_or("Packet variable not found")?;
+
+        let layer =
+            rscapy_packet::field_engine::inspect_layer(packet.protocol(), packet.bytes(), index)?;
+
+        Ok(format!(
+            "Layer {} | {} | offset={} | length={}",
+            layer.index, layer.protocol, layer.offset, layer.length,
+        ))
+    }
+
+    pub fn inspected_layer_hex(&self, index: usize) -> Result<String, String> {
+        let packet = self
+            .scope
+            .get_value::<NativePacket>(&self.inspection_target())
+            .ok_or("Packet variable not found")?;
+
+        let layer =
+            rscapy_packet::field_engine::inspect_layer(packet.protocol(), packet.bytes(), index)?;
+
+        let bytes =
+            rscapy_packet::field_engine::layer_bytes(packet.protocol(), packet.bytes(), index)?;
+
+        let mut lines = vec![format!(
+            "{} | offset={} | {} bytes",
+            layer.protocol, layer.offset, layer.length,
+        )];
+
+        for (row, chunk) in bytes.chunks(16).enumerate() {
+            let hex = chunk
+                .iter()
+                .map(|byte| format!("{byte:02x}"))
+                .collect::<Vec<_>>()
+                .join(" ");
+
+            lines.push(format!("{:08x}  {}", layer.offset + row * 16, hex,));
+        }
+
+        Ok(lines.join(&char::from(10).to_string()))
+    }
+
+    pub fn inspected_snapshot(
+        &self,
+    ) -> Result<(Vec<u8>, Vec<rscapy_packet::field_engine::LayerSnapshot>), String> {
+        let packet = self
+            .scope
+            .get_value::<NativePacket>(&self.inspection_target())
+            .ok_or("Packet variable not found")?;
+
+        let decoded = rscapy_packet::standard::unified::decode(packet.protocol(), packet.bytes())?;
+
+        let layers = decoded
+            .layers
+            .iter()
+            .enumerate()
+            .map(|(index, _)| {
+                rscapy_packet::field_engine::inspect_layer(packet.protocol(), packet.bytes(), index)
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+
+        Ok((packet.bytes().to_vec(), layers))
     }
 
     pub fn capture_summary(&self) -> String {

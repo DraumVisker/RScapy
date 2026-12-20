@@ -212,7 +212,10 @@ pub fn inspector_line(line: &str) -> Line<'static> {
 
     let lower = trimmed.to_ascii_lowercase();
 
-    let color = if lower.contains("invalid") || lower.contains("error") {
+    let has_error =
+        lower.contains("invalid") || (lower.contains("error") && !lower.contains("errors: 0"));
+
+    let color = if has_error {
         dracula::RED
     } else if lower.contains("checksum") && lower.contains("valid") {
         dracula::GREEN

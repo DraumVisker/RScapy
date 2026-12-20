@@ -5,9 +5,9 @@ dissection, inspection and network protocol analysis.
 
 ## Current development status
 
-- Version: 0.7.0-alpha.9
+- Version: 0.7.0-alpha.10
 - Development stage: Alpha
-- Validated automated tests: 826
+- Validated automated tests: 868
 - Unified registered protocols: 17
 
 ## Features
@@ -103,7 +103,7 @@ development.
 
 ### Development status
 
-Current development version: 0.7.0-alpha.9
+Current development version: 0.7.0-alpha.10
 
 RScapy remains under active alpha development.
 
@@ -399,3 +399,29 @@ PacketPipeline and the existing packet document.
 
 See docs/architecture/GENERIC_PACKET_ENGINE.md
 for supported operations and current limitations.
+
+## Background Capture
+
+The Alpha.10 development branch adds bounded
+background capture jobs, nonblocking status polling
+and cooperative cancellation.
+
+The synchronous capture interface remains available.
+
+## Interactive workspace
+
+Dracula supports keyboard-resizable panels,
+capture packet selection, layer navigation,
+absolute-offset layer hex and read-only scrollbar
+position control.
+
+## Advanced Dracula Packet Manipulation Workspace
+
+RScapy provides an expandable protocol tree,
+protocol-aware hex coloring, searchable workspace
+commands and selectable API completion.
+
+The independent Rust SDK and bounded background
+capture controller remain available.
+
+Live request-response remains under development.

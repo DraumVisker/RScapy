@@ -46,6 +46,17 @@ pub struct UnifiedApp {
     history_index: Option<usize>,
     draft: Option<String>,
     status: String,
+    layout: crate::workspace_layout::WorkspaceLayout,
+    capture_index: usize,
+    layer_index: usize,
+    layer_hex: bool,
+    palette: bool,
+    tree_mode: bool,
+    protocol_colors: bool,
+    expanded_layers: std::collections::BTreeSet<usize>,
+    command_popup: Option<crate::advanced_workspace::ChoicePopup>,
+    completion_popup: Option<crate::advanced_workspace::ChoicePopup>,
+    completion_prefix: String,
 }
 
 impl Default for UnifiedApp {
@@ -71,6 +82,17 @@ impl UnifiedApp {
             history_index: None,
             draft: None,
             status: "Offline runtime ready".into(),
+            layout: crate::workspace_layout::WorkspaceLayout::default(),
+            capture_index: 0,
+            layer_index: 0,
+            layer_hex: false,
+            palette: false,
+            tree_mode: false,
+            protocol_colors: true,
+            expanded_layers: std::collections::BTreeSet::new(),
+            command_popup: None,
+            completion_popup: None,
+            completion_prefix: String::new(),
         }
     }
 
@@ -94,6 +116,14 @@ impl UnifiedApp {
         }
 
         self.output = result.output;
+        self.expanded_layers.clear();
+        self.command_popup = None;
+        self.completion_popup = None;
+
+        self.layer_index = 0;
+        self.layer_hex = false;
+        self.capture_index = 0;
+        self.palette = false;
 
         self.status = if result.success {
             "Execution completed".into()
@@ -163,15 +193,33 @@ impl UnifiedApp {
 
         let candidates = self.runtime.complete(token);
 
-        if candidates.len() == 1 && !token.is_empty() {
-            let suffix = &candidates[0][token.len()..];
-
-            self.editor.insert_str(suffix);
-
-            self.status = format!("Completed {}", candidates[0]);
-        } else {
-            self.status = format!("Completions: {}", candidates.join(", "));
+        if candidates.is_empty() {
+            self.status = "No matching completions".into();
+            return;
         }
+
+        if candidates.len() == 1 && !token.is_empty() {
+            if let Some(suffix) = candidates[0].strip_prefix(token)
+                && self.source().len().saturating_add(suffix.len()) <= MAX_SOURCE
+            {
+                self.editor.insert_str(suffix);
+
+                self.status = format!("Completed {}", candidates[0]);
+            }
+
+            return;
+        }
+
+        let mut popup = crate::advanced_workspace::ChoicePopup {
+            query: token.to_owned(),
+            ..Default::default()
+        };
+
+        popup.replace_items(candidates.into_iter().take(128).collect());
+
+        self.completion_prefix = token.to_owned();
+
+        self.completion_popup = Some(popup);
     }
 
     fn history_text(&self) -> String {
@@ -195,13 +243,287 @@ impl UnifiedApp {
         self.runtime.inspection_target()
     }
 
+    fn protocol_ranges(&self) -> Vec<crate::advanced_workspace::ProtocolRange> {
+        if !self.protocol_colors {
+            return Vec::new();
+        }
+
+        self.runtime.inspected_snapshot().map_or_else(
+            |_| Vec::new(),
+            |(_, layers)| {
+                layers
+                    .into_iter()
+                    .map(|layer| crate::advanced_workspace::ProtocolRange {
+                        offset: layer.offset,
+                        length: layer.length,
+                    })
+                    .collect()
+            },
+        )
+    }
+
+    fn tree_text(&self) -> String {
+        let Ok((bytes, layers)) = self.runtime.inspected_snapshot() else {
+            return "No decoded packet".into();
+        };
+
+        let mut lines = vec![
+            format!(
+                "Protocol tree | {} bytes | {} layers",
+                bytes.len(),
+                layers.len(),
+            ),
+            "Up/Down: layer | Enter: expand | Ctrl+T: detail".into(),
+        ];
+
+        for layer in &layers {
+            let selected = if layer.index == self.layer_index {
+                ">"
+            } else {
+                " "
+            };
+
+            let expanded = self.expanded_layers.contains(&layer.index);
+
+            let marker = if expanded { "-" } else { "+" };
+
+            lines.push(format!(
+                "{selected} [{marker}] {} | {}..{}",
+                layer.protocol,
+                layer.offset,
+                layer.offset.saturating_add(layer.length),
+            ));
+
+            if expanded {
+                for (field, value) in &layer.fields {
+                    let text = format!("{value:?}");
+
+                    let clipped = text.chars().take(160).collect::<String>();
+
+                    lines.push(format!("    {field}: {clipped}"));
+                }
+            }
+        }
+
+        lines.join(&char::from(10).to_string())
+    }
+
+    fn toggle_tree_layer(&mut self) {
+        if self.layer_index >= self.runtime.inspected_layer_count() {
+            return;
+        }
+
+        if !self.expanded_layers.remove(&self.layer_index) {
+            self.expanded_layers.insert(self.layer_index);
+        }
+
+        self.scrolls[3].start();
+    }
+
+    fn open_command_popup(&mut self) {
+        let mut popup = crate::advanced_workspace::ChoicePopup::default();
+
+        popup.replace_items(
+            crate::advanced_workspace::search_commands("")
+                .into_iter()
+                .map(|command| command.label().to_owned())
+                .collect(),
+        );
+
+        self.palette = false;
+
+        self.command_popup = Some(popup);
+    }
+
+    fn execute_workspace_command(&mut self, command: crate::advanced_workspace::Command) {
+        use crate::advanced_workspace::Command;
+
+        match command {
+            Command::Editor => {
+                self.select_navigation(Navigation::Editor);
+            }
+
+            Command::Console => {
+                self.select_navigation(Navigation::Console);
+            }
+
+            Command::History => {
+                self.select_navigation(Navigation::History);
+            }
+
+            Command::Help => {
+                self.select_navigation(Navigation::Help);
+            }
+
+            Command::Capture => {
+                self.select_navigation(Navigation::Capture);
+            }
+
+            Command::Inspector => {
+                self.focus = 2;
+            }
+
+            Command::Hex => {
+                self.focus = 3;
+            }
+
+            Command::ResetLayout => {
+                self.layout.reset();
+            }
+
+            Command::ToggleTree => {
+                self.tree_mode = !self.tree_mode;
+                self.scrolls[3].start();
+                self.focus = 2;
+            }
+
+            Command::ToggleColors => {
+                self.protocol_colors = !self.protocol_colors;
+            }
+
+            Command::CancelCapture => {
+                self.status = if self.runtime.cancel_capture_job() {
+                    "Capture cancellation requested".into()
+                } else {
+                    "No background capture".into()
+                };
+            }
+        }
+    }
+
+    fn handle_popup_key(&mut self, key: crossterm::event::KeyEvent) -> bool {
+        if key.code == KeyCode::F(10) {
+            return false;
+        }
+
+        if key.code == KeyCode::Char(char::from(120))
+            && key.modifiers.contains(KeyModifiers::CONTROL)
+        {
+            return false;
+        }
+
+        if self.command_popup.is_some() {
+            match key.code {
+                KeyCode::Esc => {
+                    self.command_popup = None;
+                }
+
+                KeyCode::Enter => {
+                    let selected = self
+                        .command_popup
+                        .take()
+                        .and_then(|popup| popup.selected_item().map(str::to_owned));
+
+                    if let Some(label) = selected
+                        && let Some(command) = crate::advanced_workspace::Command::ALL
+                            .into_iter()
+                            .find(|command| command.label() == label)
+                    {
+                        self.execute_workspace_command(command);
+                    }
+                }
+
+                _ => {
+                    if let Some(popup) = self.command_popup.as_mut() {
+                        match key.code {
+                            KeyCode::Up => {
+                                popup.move_selection(-1);
+                            }
+
+                            KeyCode::Down => {
+                                popup.move_selection(1);
+                            }
+
+                            KeyCode::Backspace => {
+                                popup.query.pop();
+
+                                let items =
+                                    crate::advanced_workspace::search_commands(&popup.query)
+                                        .into_iter()
+                                        .map(|command| command.label().to_owned())
+                                        .collect();
+
+                                popup.replace_items(items);
+                            }
+
+                            KeyCode::Char(c) if !key.modifiers.contains(KeyModifiers::CONTROL) => {
+                                popup.push_query(c);
+
+                                let items =
+                                    crate::advanced_workspace::search_commands(&popup.query)
+                                        .into_iter()
+                                        .map(|command| command.label().to_owned())
+                                        .collect();
+
+                                popup.replace_items(items);
+                            }
+
+                            _ => {}
+                        }
+                    }
+                }
+            }
+
+            return true;
+        }
+
+        if self.completion_popup.is_some() {
+            match key.code {
+                KeyCode::Esc => {
+                    self.completion_popup = None;
+                }
+
+                KeyCode::Enter | KeyCode::Tab => {
+                    let selected = self
+                        .completion_popup
+                        .take()
+                        .and_then(|popup| popup.selected_item().map(str::to_owned));
+
+                    if let Some(item) = selected
+                        && let Some(suffix) = item.strip_prefix(&self.completion_prefix)
+                        && self.source().len().saturating_add(suffix.len()) <= MAX_SOURCE
+                    {
+                        self.editor.insert_str(suffix);
+
+                        self.status = format!("Completed {item}");
+                    }
+                }
+
+                KeyCode::Up | KeyCode::Down => {
+                    if let Some(popup) = self.completion_popup.as_mut() {
+                        popup.move_selection(if key.code == KeyCode::Up { -1 } else { 1 });
+                    }
+                }
+
+                _ => {
+                    self.completion_popup = None;
+
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        false
+    }
+
     pub fn inspector(&self) -> String {
+        if self.tree_mode {
+            return self.tree_text();
+        }
         self.runtime
             .inspect(&self.inspection_target())
             .unwrap_or_else(|error| error)
     }
 
     pub fn hex(&self) -> String {
+        if self.layer_hex {
+            return self
+                .runtime
+                .inspected_layer_hex(self.layer_index)
+                .unwrap_or_else(|error| error);
+        }
         self.runtime
             .hex(&self.inspection_target())
             .unwrap_or_else(|error| error)
@@ -284,14 +606,85 @@ impl UnifiedApp {
         }
     }
 
+    fn move_capture_selection(&mut self, delta: i16) {
+        let count = self.runtime.capture_count();
+
+        if count == 0 {
+            self.capture_index = 0;
+
+            self.status = "No capture packets".into();
+
+            return;
+        }
+
+        self.capture_index = self
+            .capture_index
+            .saturating_add_signed(isize::from(delta))
+            .min(count - 1);
+
+        self.status = format!("Capture selection: {} / {}", self.capture_index + 1, count,);
+    }
+
+    fn inspect_capture_selection(&mut self) {
+        self.expanded_layers.clear();
+        match self.runtime.select_capture_packet(self.capture_index) {
+            Ok(()) => {
+                self.layer_index = 0;
+                self.layer_hex = false;
+
+                self.scrolls[3].start();
+
+                self.scrolls[4].start();
+
+                self.status = format!("Inspecting capture packet {}", self.capture_index,);
+            }
+
+            Err(error) => {
+                self.status = error;
+            }
+        }
+    }
+
+    fn move_layer_selection(&mut self, delta: i16) {
+        let count = self.runtime.inspected_layer_count();
+
+        if count == 0 {
+            self.status = "No decoded layers".into();
+
+            return;
+        }
+
+        self.layer_index = self
+            .layer_index
+            .saturating_add_signed(isize::from(delta))
+            .min(count - 1);
+
+        self.status = self
+            .runtime
+            .inspected_layer(self.layer_index)
+            .unwrap_or_else(|error| error);
+
+        self.layer_hex = true;
+
+        self.scrolls[4].start();
+    }
+
     fn selected_output(&self) -> String {
+        if self.palette {
+            return crate::workspace_layout::command_palette();
+        }
         match self.view {
             View::Editor | View::Console => self.output.clone(),
 
             View::History => self.history_text(),
 
             View::Help => self.runtime.api_help(),
-            View::Capture => self.runtime.capture_summary(),
+            View::Capture => format!(
+                "Selected packet: {} | Enter to inspect{}{}",
+                self.capture_index,
+                char::from(10),
+                self.runtime.capture_summary(),
+            ),
         }
     }
 }
@@ -355,17 +748,26 @@ pub fn launch() -> Result<(), String> {
 
                 let body = Layout::default()
                     .direction(Direction::Horizontal)
-                    .constraints([Constraint::Percentage(65), Constraint::Percentage(35)])
+                    .constraints([
+                        Constraint::Percentage(app.layout.horizontal()),
+                        Constraint::Percentage(100 - app.layout.horizontal()),
+                    ])
                     .split(sections[2]);
 
                 let left = Layout::default()
                     .direction(Direction::Vertical)
-                    .constraints([Constraint::Percentage(60), Constraint::Percentage(40)])
+                    .constraints([
+                        Constraint::Percentage(app.layout.vertical()),
+                        Constraint::Percentage(100 - app.layout.vertical()),
+                    ])
                     .split(body[0]);
 
                 let right = Layout::default()
                     .direction(Direction::Vertical)
-                    .constraints([Constraint::Percentage(60), Constraint::Percentage(40)])
+                    .constraints([
+                        Constraint::Percentage(app.layout.vertical()),
+                        Constraint::Percentage(100 - app.layout.vertical()),
+                    ])
                     .split(body[1]);
 
                 app.editor.set_block(dracula::panel(
@@ -418,7 +820,18 @@ pub fn launch() -> Result<(), String> {
                     },
                 );
 
-                let inspector = app.inspector();
+                let inspector = if app.layer_hex {
+                    format!(
+                        "{}{}{}",
+                        app.runtime
+                            .inspected_layer(app.layer_index)
+                            .unwrap_or_else(|error| error),
+                        char::from(10),
+                        app.inspector(),
+                    )
+                } else {
+                    app.inspector()
+                };
 
                 scroll_engine::render_panel(
                     frame,
@@ -435,7 +848,9 @@ pub fn launch() -> Result<(), String> {
 
                 let hex = app.hex();
 
-                scroll_engine::render_panel(
+                let ranges = app.protocol_ranges();
+
+                scroll_engine::render_panel_with_ranges(
                     frame,
                     right[1],
                     " Hex Glance ",
@@ -446,6 +861,7 @@ pub fn launch() -> Result<(), String> {
                         normal: dracula::GREEN,
                         highlight_source: false,
                     },
+                    &ranges,
                 );
 
                 professional_ui::render_status(
@@ -457,12 +873,31 @@ pub fn launch() -> Result<(), String> {
                 );
 
                 professional_ui::render_shortcuts(frame, sections[4], true);
+
+                if let Some(popup) = &app.command_popup {
+                    crate::advanced_workspace::render_popup(frame, " Command Palette ", popup);
+                } else if let Some(popup) = &app.completion_popup {
+                    crate::advanced_workspace::render_popup(frame, " API Completion ", popup);
+                }
             })
             .map_err(|error| error.to_string())?;
+
+        if !event::poll(std::time::Duration::from_millis(150)).map_err(|error| error.to_string())? {
+            let job = app.runtime.capture_job_status();
+
+            if job != "Idle" {
+                app.status = format!("Capture job: {job}");
+            }
+
+            continue;
+        }
 
         let input = event::read().map_err(|error| error.to_string())?;
 
         if let Event::Mouse(mouse) = &input {
+            if app.command_popup.is_some() || app.completion_popup.is_some() {
+                continue;
+            }
             if matches!(
                 mouse.kind,
                 MouseEventKind::Down(crossterm::event::MouseButton::Left)
@@ -479,6 +914,26 @@ pub fn launch() -> Result<(), String> {
 
             if let Some(panel) = target {
                 match mouse.kind {
+                    MouseEventKind::Drag(crossterm::event::MouseButton::Left) if panel != 0 => {
+                        let area = app.panels[panel];
+
+                        app.focus = panel;
+
+                        let slot = app.scroll_slot();
+
+                        if mouse.column == area.right().saturating_sub(1) {
+                            app.scrolls[slot].seek_vertical(
+                                mouse.row.saturating_sub(area.y + 1),
+                                area.height.saturating_sub(3),
+                            );
+                        } else if mouse.row == area.bottom().saturating_sub(1) {
+                            app.scrolls[slot].seek_horizontal(
+                                mouse.column.saturating_sub(area.x + 1),
+                                area.width.saturating_sub(3),
+                            );
+                        }
+                    }
+
                     MouseEventKind::Down(_) => {
                         app.focus = panel;
                     }
@@ -535,7 +990,110 @@ pub fn launch() -> Result<(), String> {
                 continue;
             }
 
+            if app.handle_popup_key(key) {
+                continue;
+            }
+
             match key.code {
+                KeyCode::Char(c)
+                    if c == char::from(116) && key.modifiers.contains(KeyModifiers::CONTROL) =>
+                {
+                    app.tree_mode = !app.tree_mode;
+
+                    app.focus = 2;
+
+                    app.scrolls[3].start();
+                }
+
+                KeyCode::Char(c)
+                    if c == char::from(104) && key.modifiers.contains(KeyModifiers::CONTROL) =>
+                {
+                    app.protocol_colors = !app.protocol_colors;
+                }
+
+                KeyCode::Enter if app.tree_mode && app.focus == 2 => {
+                    app.toggle_tree_layer();
+                }
+
+                KeyCode::Up if app.tree_mode && app.focus == 2 && key.modifiers.is_empty() => {
+                    app.move_layer_selection(-1);
+                }
+
+                KeyCode::Down if app.tree_mode && app.focus == 2 && key.modifiers.is_empty() => {
+                    app.move_layer_selection(1);
+                }
+
+                KeyCode::Char(c)
+                    if c == char::from(112) && key.modifiers.contains(KeyModifiers::CONTROL) =>
+                {
+                    app.open_command_popup();
+                }
+
+                KeyCode::Esc if app.palette => {
+                    app.palette = false;
+
+                    app.scrolls[0].start();
+                }
+
+                KeyCode::Char(c)
+                    if c == char::from(114) && key.modifiers.contains(KeyModifiers::CONTROL) =>
+                {
+                    app.layout.reset();
+
+                    app.status = "Workspace layout restored".into();
+                }
+
+                KeyCode::Left if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                    app.layout.resize_horizontal(-5);
+                }
+
+                KeyCode::Right if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                    app.layout.resize_horizontal(5);
+                }
+
+                KeyCode::Up if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                    app.layout.resize_vertical(-5);
+                }
+
+                KeyCode::Down if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                    app.layout.resize_vertical(5);
+                }
+
+                KeyCode::Char(c)
+                    if c == char::from(110) && key.modifiers.contains(KeyModifiers::CONTROL) =>
+                {
+                    app.move_layer_selection(1);
+                }
+
+                KeyCode::Char(c)
+                    if c == char::from(98) && key.modifiers.contains(KeyModifiers::CONTROL) =>
+                {
+                    app.move_layer_selection(-1);
+                }
+
+                KeyCode::Char(c)
+                    if c == char::from(103) && key.modifiers.contains(KeyModifiers::CONTROL) =>
+                {
+                    app.layer_hex = !app.layer_hex;
+
+                    app.scrolls[4].start();
+                }
+
+                KeyCode::Up
+                    if app.view == View::Capture && app.focus == 1 && key.modifiers.is_empty() =>
+                {
+                    app.move_capture_selection(-1);
+                }
+
+                KeyCode::Down
+                    if app.view == View::Capture && app.focus == 1 && key.modifiers.is_empty() =>
+                {
+                    app.move_capture_selection(1);
+                }
+
+                KeyCode::Enter if app.view == View::Capture && app.focus == 1 => {
+                    app.inspect_capture_selection();
+                }
                 KeyCode::F(1) => {
                     app.view = View::Editor;
                     app.focus = 0;
@@ -578,9 +1136,27 @@ pub fn launch() -> Result<(), String> {
 
                 KeyCode::F(9) => {
                     app.output.clear();
+
+                    app.palette = false;
+
+                    app.scrolls[0].start();
                 }
 
-                KeyCode::F(10) => break,
+                KeyCode::F(10) => {
+                    app.runtime.cancel_capture_job();
+
+                    break;
+                }
+
+                KeyCode::Char(c)
+                    if c == char::from(120) && key.modifiers.contains(KeyModifiers::CONTROL) =>
+                {
+                    if app.runtime.cancel_capture_job() {
+                        app.status = "Capture cancellation requested".into();
+                    } else {
+                        app.status = "No background capture".into();
+                    }
+                }
 
                 KeyCode::F(11) => {
                     app.view = View::Capture;
@@ -685,4 +1261,89 @@ pub fn launch() -> Result<(), String> {
     terminal.show_cursor().map_err(|error| error.to_string())?;
 
     Ok(())
+}
+
+#[cfg(test)]
+mod advanced_workspace_integration_tests {
+
+    use super::*;
+    use crossterm::event::KeyEvent;
+
+    #[test]
+    fn command_popup_selects_capture_view() {
+        let mut app = UnifiedApp::new();
+
+        app.open_command_popup();
+
+        for c in "capture".chars() {
+            assert!(app.handle_popup_key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE,)));
+        }
+
+        assert!(app.handle_popup_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE,)));
+
+        assert_eq!(app.view, View::Capture);
+        assert_eq!(app.focus, 1);
+        assert!(app.command_popup.is_none());
+    }
+
+    #[test]
+    fn completion_inserts_selected_candidate() {
+        let mut app = UnifiedApp::new();
+
+        let mut popup = crate::advanced_workspace::ChoicePopup::default();
+
+        popup.replace_items(vec!["sniff_status".into()]);
+
+        app.completion_popup = Some(popup);
+
+        assert!(app.handle_popup_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE,)));
+
+        assert_eq!(app.source(), "sniff_status");
+
+        assert!(app.completion_popup.is_none());
+    }
+
+    #[test]
+    fn protocol_tree_expands_decoded_fields() {
+        let mut app = UnifiedApp::new();
+
+        app.replace_source(
+            r#"
+            let pkt = (
+                IP("192.0.2.1","192.0.2.2")
+                / UDP(49152,9000)
+                / Raw("Tree")
+            ).build();
+            "#,
+        );
+
+        app.execute();
+
+        app.tree_mode = true;
+
+        app.layer_index = 1;
+
+        assert!(app.inspector().contains("[+] udp"));
+
+        app.toggle_tree_layer();
+
+        let tree = app.inspector();
+
+        assert!(tree.contains("[-] udp"));
+
+        assert!(tree.contains("dport"));
+
+        app.toggle_tree_layer();
+
+        assert!(app.inspector().contains("[+] udp"));
+    }
+
+    #[test]
+    fn global_exit_is_not_trapped_by_popup() {
+        let mut app = UnifiedApp::new();
+
+        app.open_command_popup();
+
+        assert!(!app.handle_popup_key(KeyEvent::new(KeyCode::F(10), KeyModifiers::NONE,)));
+    }
 }

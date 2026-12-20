@@ -69,3 +69,7 @@ pub mod syntax;
 pub mod scroll_engine;
 
 pub mod professional_ui;
+
+pub mod workspace_layout;
+
+pub mod advanced_workspace;
