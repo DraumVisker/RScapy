@@ -1,35 +1,115 @@
 # RScapy
 
-RScapy is a native Rust framework for building, inspecting, editing, and comparing packets. Use it as a Rust library, run Rhai scripts, or work interactively in the Dracula terminal workspace. You can inspect a capture, edit a packet, undo the change, and compare the bytes without opening a network interface.
+**Native Rust Packet Manipulation, Dissection & Network Analysis Framework**
 
-**`1.0.0-rc.1` · Release candidate · 23 protocol entries · 149 API entries**
+![Version](https://img.shields.io/badge/version-1.0.0--rc.1-blue)
+![Language](https://img.shields.io/badge/language-Rust-orange)
+![Development](https://img.shields.io/badge/status-active%20development-orange)
+![Production ready](https://img.shields.io/badge/production%20ready-no-red)
+![Contributions](https://img.shields.io/badge/contributions-welcome-brightgreen)
+![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)
 
-RScapy ports selected Scapy workflows, not the Python runtime. It does not execute Python Scapy scripts or promise complete Scapy compatibility. The public API is still subject to change, and Cargo publication is disabled.
+RScapy is a native Rust framework for constructing, dissecting, inspecting, editing, comparing, capturing and visualizing network packets. Inspired by Scapy, it combines a modular packet-processing SDK, an embedded Rhai scripting runtime and an integrated terminal workspace called **Dracula**.
 
-[Quick start](#quick-start) · [Features](#features) · [Protocols](#protocols) · [CLI](#cli-command-index) · [API index](#scripting-api-index) · [Rust SDK](#rust-sdk-and-extensions) · [Handbook](docs/RSCAPY_HANDBOOK.md)
+Packet manipulation is the central purpose of RScapy. Packet capture, protocol inspection, visualization and network I/O complement that foundation rather than replace it.
+
+> [!WARNING]
+> **Under active development — not production-ready.** RScapy is currently a release candidate (`1.0.0-rc.1`). APIs, protocol implementations, architecture and user interfaces may change before the first stable release. Some capabilities are experimental or partial. Live-network behavior and interactive workflows still require acceptance testing. Do not rely on this release for production-critical monitoring, security enforcement or other safety-critical operations.
+
+**Current development snapshot:** 23 registered protocol entries, including six decode-only Wi-Fi entries. The December 21, 2026 visualization checkpoint recorded 1,032 discovered tests after successful workspace validation, strict Clippy and release compilation. This is historical checkpoint evidence, not a guarantee about every subsequent change or real-world capture reliability.
+
+[Screenshots](#screenshots) · [Quick start](#quick-start) · [Why RScapy?](#why-rscapy) · [Features](#features) · [Protocols](#protocols) · [CLI](#cli-command-index) · [API](#scripting-api-index) · [SDK](#rust-sdk-and-extensions) · [Contributing](#contributing)
+
+## Why RScapy?
+
+RScapy is designed for network engineers, security researchers, protocol developers, students and Rust applications that need controlled, repeatable packet analysis and manipulation. Its design emphasizes explicit ownership, inspectable packet revisions, composable protocol components and a unified interactive workflow.
+
+### Architectural and workflow advantages
+
+| Area | RScapy | Scapy |
+| --- | --- | --- |
+| Runtime | Compiled Rust core with embedded Rhai scripting | Python runtime and Python-native scripting |
+| Rust integration | Direct Rust SDK, typed fields, traits and Cargo feature selection | Python-native library; Rust integration typically requires a language boundary |
+| Interactive workflow | Integrated editor, console, history, completion, inspector, hexadecimal viewer, graphs and capture dashboard | Interactive Python shell and visualization utilities |
+| Packet editing | Dedicated packet documents with original bytes, bounded undo/redo, reset and explicit comparison | Flexible Python packet objects and field manipulation |
+| Capture workflow | Integrated disk-first continuous recording with a separate bounded display cache | Mature sniffing, asynchronous sniffing and capture-file APIs; recording and presentation can be composed in Python |
+| Network authorization | Explicit one-shot authorization in the interactive runtime, in addition to operating-system permissions | Network access is governed by the operating system and the user's program |
+| Resource controls | Explicit limits for packet operations, collections, decoding and script evaluation | Flexible Python workflows with resource management determined by the selected APIs and application |
+| Visualization | Built-in terminal graphs, field-to-byte dissection panel, standalone SVG, and metadata-only PDF/PS field layouts | Packet graphs, plots and graphical PDF/PS dumps using supported optional dependencies |
+| Protocol extensions | Rust traits, typed schemas, catalog bindings and checked dependency graphs | Extensive Python layer definitions, field classes and bindings |
+| Protocol coverage | Growing registry of 23 entries with partial codec coverage | Much broader and more mature protocol and contributed-layer ecosystem |
+| Live request/response | Offline response matching; live request/response not yet implemented | Established live send/receive and answer-matching APIs |
+| Distribution | Native executable and feature-selectable Rust library; Cargo publication currently disabled | Established Python package and ecosystem |
+
+These distinctions describe RScapy's design choices, not features that Scapy could never reproduce. Scapy remains the stronger choice when broad protocol coverage, mature live request-response workflows or compatibility with existing Python scripts are required. RScapy is not a drop-in replacement for Scapy and does not execute Python Scapy scripts.
+
+### Performance and safety philosophy
+
+The compiled Rust architecture is intended to support efficient packet processing and predictable resource management. Rust's ownership and type system, checked field operations and bounded processing provide useful foundations for defensive engineering. They do not prove that the entire application is vulnerability-free or that native code always outperforms Python.
+
+Reproducible offline benchmarks are documented in [BENCHMARKS.md](docs/development/BENCHMARKS.md). No general speedup, throughput advantage, memory advantage or zero-packet-loss claim is made against Scapy without comparable measurements.
+
+Reference: [Scapy introduction](https://scapy.readthedocs.io/en/stable/introduction.html) and [Scapy usage guide](https://scapy.readthedocs.io/en/stable/usage.html).
+
+## Screenshots
+
+The following screenshots show the running RScapy terminal application using a synthetic IPv4/UDP packet with a 27-byte payload (55 bytes in total). They are actual application screenshots, cropped only at the outer edges.
+
+### Dracula workspace
+
+The integrated workspace combines a multiline script editor, execution console, protocol inspector and hexadecimal byte viewer in one terminal interface.
+
+![Dracula workspace showing IPv4 and UDP fields, script execution and hexadecimal bytes](assets/screenshots/dracula-workspace.png)
+
+### Terminal graphs
+
+The read-only graph panel provides nine views: layers, conversations, timeline, sequence, afterglow, protocols, histogram, bandwidth and length. Open it with **Alt+G**. The screenshot shows a single 55-byte packet in the corresponding histogram bucket.
+
+![Packet size histogram in the terminal graph panel](assets/screenshots/graphs-histogram.png)
+
+### Graphical packet dissection
+
+The interactive dissection panel displays protocol fields, absolute byte/bit locations and captured hexadecimal bytes. Selecting the IPv4 version field highlights its containing byte. The example contains 17 decoded fields. Open the panel with **Alt+D** after constructing or selecting a packet.
+
+![Graphical packet dissection highlighting the IPv4 version field and its corresponding hexadecimal byte](assets/screenshots/graphical-dissection.png)
+
+This screenshot confirms the field-to-byte display for the illustrated packet; it does not establish that every export format, reverse-selection operation or malformed live-capture path has passed acceptance testing.
 
 ## Quick start
 
-Use a current stable Rust toolchain with Rust 2024 support. The full application requires libpcap. On Debian or Ubuntu, install `build-essential`, `pkg-config`, and `libpcap-dev`. Run these commands from the repository root:
+Use a current stable Rust toolchain with Rust 2024 support. The full application requires libpcap. On Arch Linux, install `base-devel`, `pkgconf`, and `libpcap`. On Debian or Ubuntu, install `build-essential`, `pkg-config`, and `libpcap-dev`. Run these commands from the repository root:
 
 ```sh
-cargo build --locked --release -p rscapy-cli
-./target/release/rscapy --version
-./target/release/rscapy protocol-list
-./target/release/rscapy inspect-pcap fixtures/pcap/analysis-arp.pcap
+cargo install --locked --path crates/rscapy-cli --bin rscapy
+# Ensure $HOME/.cargo/bin is on PATH.
+rscapy --version
+rscapy protocol-list
+rscapy inspect-pcap fixtures/pcap/analysis-arp.pcap
 ```
 
-The included capture contains a 42-byte Ethernet/ARP record. These examples need no live network permissions. Inside the checkout, `cargo rscapy` is a development shortcut for running the CLI.
+The included capture contains a 42-byte Ethernet/ARP record. These examples need no live network permissions. The installed executable is `rscapy`. Inside the checkout, `cargo rscapy` remains a development shortcut.
+
+### Linux live-capture permissions
+
+Offline operations require no raw-socket privileges. For authorized live capture, a trusted release executable may require `CAP_NET_RAW` on Linux:
+
+```sh
+sudo setcap cap_net_raw=ep "$(command -v rscapy)"
+getcap "$(command -v rscapy)"
+rscapy
+```
+
+This capability also permits raw packet transmission. Grant it only to a trusted binary and remove it with `sudo setcap -r "$(command -v rscapy)"` when no longer needed. Reinstalling or replacing the executable may remove the capability. The permission commands above use a POSIX-compatible shell; in Fish, use `(command -v rscapy)` instead of `$(command -v rscapy)`. F12 grants a separate, one-shot application-level authorization; it does not change operating-system privileges.
 
 ### Choose an interface
 
 | Start with | What it opens |
 | --- | --- |
-| `cargo rscapy` | **Dracula workspace** — multiline Rhai editor, console, history, help, packet inspector, hex viewer, and capture dashboard |
-| `cargo rscapy workbench` | **Packet workbench** — offline inspection, editing, normalization, comparison, and history |
-| `cargo rscapy shell` | **Interactive shell** — named byte buffers, checksums, byte edits, and saved sessions |
-| `cargo rscapy tui` | **Alternate terminal UI** — separate from the default Dracula workspace |
-| `cargo rscapy script-eval 'api_counts()'` | **One-shot Rhai evaluation** — run a script and print the result |
+| `rscapy` | **Dracula workspace** — multiline Rhai editor, console, history, help, packet inspector, hex viewer, and capture dashboard |
+| `rscapy workbench` | **Packet workbench** — offline inspection, editing, normalization, comparison, and history |
+| `rscapy shell` | **Interactive shell** — named byte buffers, checksums, byte edits, and saved sessions |
+| `rscapy tui` | **Alternate terminal UI** — separate from the default Dracula workspace |
+| `rscapy script-eval 'api_counts()'` | **One-shot Rhai evaluation** — run a script and print the result |
 
 ### Build, edit, and undo a packet
 
@@ -48,7 +128,7 @@ print(pkt.summary());
 Expect `32`, followed by a summary of a 33-byte IPv4/UDP packet with five payload bytes. To inspect a saved capture instead:
 
 ```sh
-cargo rscapy script-eval 'let cap = rdpcap("fixtures/pcap/analysis-arp.pcap", 1); PacketList(cap).nsummary()'
+rscapy script-eval 'let cap = rdpcap("fixtures/pcap/analysis-arp.pcap", 1); PacketList(cap).nsummary()'
 ```
 
 ## Features
@@ -60,8 +140,8 @@ Use `pkt.graph()` to see layer order, byte offsets, and sizes. Use `PacketList(c
 ![RScapy conversation diagram showing four example packets between three endpoints](assets/conversations.svg)
 
 ```sh
-cargo rscapy graph-pcap fixtures/pcap/analysis-arp.pcap svg > conversations.svg
-cargo rscapy graph-packet ipv4 450000210001000040110000c0000201c0000202c0002328000d000048656c6c6f svg > packet.svg
+rscapy graph-pcap fixtures/pcap/analysis-arp.pcap svg > conversations.svg
+rscapy graph-packet ipv4 450000210001000040110000c0000201c0000202c0002328000d000048656c6c6f svg > packet.svg
 ```
 
 Open the SVG files in a browser. Omit `svg` for terminal output or use `dot` for Graphviz. No external renderer is required for SVG. See [graph examples and limits](docs/RSCAPY_HANDBOOK.md#draw-packet-and-conversation-graphs).
@@ -75,9 +155,9 @@ Open the SVG files in a browser. Omit `svg` for terminal output or use `dot` for
 - In Dracula, run a script defining `packets` or `capture`, then press **Alt+G**. Use **Tab** to switch views, arrows to select and pan, **+ / -** to zoom, and **Esc** to return.
 
 ```sh
-cargo rscapy chart-pcap fixtures/pcap/analysis-arp.pcap timeline text - 1
-cargo rscapy chart-pcap fixtures/pcap/analysis-arp.pcap protocols svg > protocols.svg
-cargo rscapy pdfdump udp 1388232800080000 udp.pdf
+rscapy chart-pcap fixtures/pcap/analysis-arp.pcap timeline text - 1
+rscapy chart-pcap fixtures/pcap/analysis-arp.pcap protocols svg > protocols.svg
+rscapy pdfdump udp 1388232800080000 udp.pdf
 ```
 
 ![Packet lengths and UDP lengths for ten synthetic packets](assets/multiplot.svg)
@@ -118,6 +198,27 @@ List views accept up to 32 packets and 128 headers. See the [visualization guide
 
 Use live features only on networks and systems you are authorized to access. Run the application as a regular user. See the [capture guide](docs/USER_GUIDE.md) and [security policy](SECURITY.md).
 
+### Continuous capture dashboard and live metrics
+
+The dashboard is designed to keep acquisition independent of the visible workspace. Recording continues while the dashboard is hidden or the display is paused.
+
+- Select a network interface, capture BPF and a new PCAPNG output path manually.
+- Inspect live received, saved and truncated counters, available kernel-drop statistics, packet rates, captured-byte rates and packet-size histograms.
+- Switch the metrics window between 10, 30, 60 and 300 seconds; freeze metrics without stopping acquisition.
+- Pause or resume recent packet rows; inspect raw bytes and attempt structured packet selection.
+- Apply display-only numeric filters without modifying capture BPF or archived records.
+- Bookmark up to 64 records during the current capture session.
+- Export metrics as CSV or JSON without exporting packet contents.
+- Configure optional archive byte quotas and file rotation by size or packet count, with an optional maximum file count. Existing capture segments are not automatically deleted or overwritten.
+
+Use **Ctrl+Shift+S** for configuration, **Ctrl+Shift+C** or **Ctrl+Shift+B** to open or hide the dashboard, **F12** to authorize starting, and **Ctrl+X** to request a stop. Terminal shortcuts may intercept some combinations. See the [dashboard guide](crates/rscapy-tui/LIVE_DASHBOARD.md).
+
+Malformed, unknown and truncated network content should be retained as delivered to the recorder; missing wire bytes cannot be reconstructed. A bounded display cache is not the complete archive. Kernel drops, hardware limitations, capture filters, storage failures and quota limits can prevent complete acquisition. RScapy does not guarantee lossless capture.
+
+### AsyncSniffer
+
+The Rhai `AsyncSniffer` interface supports bounded offline replay or background live acquisition, lifecycle polling, cancellation, cached results and selected callbacks (`started_callback`, `lfilter`, `prn`, `stop_filter`). Offline processing is synchronous; live callbacks execute on the script thread when the captured batch is collected, not continuously on the capture worker. The current batch limit is 32 records and the live timeout is at most 2,000 ms. This API is separate from continuous dashboard recording. See [AsyncSniffer](docs/ASYNC_SNIFFER.md).
+
 ### Sessions and reassembly
 
 The Rust SDK includes flow statistics, bounded fragment buffers, bidirectional TCP flow tracking, sequence-aware reassembly, retransmission detection, overlap checks, FIN/RST observation, session expiration, and length-prefixed application message framing. `TcpBindings` can promote complete segments. These are not a full TCP endpoint state machine or automatic capture-wide session reconstruction.
@@ -153,7 +254,7 @@ Wi-Fi support is partial. Protected payloads remain opaque. Extracting a frame c
 
 ## CLI command index
 
-Run `cargo rscapy` followed by a command. The CLI, shell, workbench, and Rhai runtime have different command sets.
+Run `rscapy` followed by a command. The CLI, shell, workbench, and Rhai runtime have different command sets.
 
 | Task | CLI commands |
 | --- | --- |
@@ -169,7 +270,7 @@ Run `cargo rscapy` followed by a command. The CLI, shell, workbench, and Rhai ru
 
 The following names come from RScapy's local API registry. They include properties and methods as well as functions. The counts are **not** a percentage of upstream Scapy compatibility. See the [generated command reference](docs/development/COMMANDS.md) for signatures, effects, and availability. Use `api_counts()`, `help("name")`, `ls()`, or `ls(packet)` in Rhai to explore the installed build.
 
-### Implemented — 64 entries
+### Implemented commands and properties
 
 | Area | Registry names |
 | --- | --- |
@@ -182,7 +283,7 @@ The following names come from RScapy's local API registry. They include properti
 | Lists and captures | `PacketList.clear`, `PacketList.filter`, `PacketList.get`, `PacketList.push`, `PacketList.remove`, `PacketList.slice`, `CaptureCollection.summary` |
 | I/O and responses | `get_if_list`, `send_memory`, `send_preview`, `sniff_cancel`, `sniff_status`, `ResponseSet.responses` |
 
-### Partial — 61 entries
+### Partially supported commands and properties
 
 These entries support a subset of inputs, operations, interfaces, or platforms.
 
@@ -194,18 +295,10 @@ These entries support a subset of inputs, operations, interfaces, or platforms.
 | Visualization | `Packet.pdfdump`, `Packet.psdump`, `PacketList.plot`, `PacketList.multiplot`, `PacketList.diffplot`, `PacketList.afterglow`, `PacketList.sequence` |
 | Packet lists | `PacketList`, `PacketList.conversations`, `PacketList.getlayer`, `PacketList.hexdump`, `PacketList.nsummary`, `PacketList.show` |
 | Capture files | `CaptureCollection.get`, `CaptureCollection.replace`, `rdpcap`, `wrpcap`, `wrpcapng` |
-| Interfaces and I/O | `get_if_addr`, `get_if_hwaddr`, `send`, `sendp`, `sniff`, `sniff_collect`, `sniff_start` |
+| Interfaces and I/O | `AsyncSniffer`, `get_if_addr`, `get_if_hwaddr`, `send`, `sendp`, `sniff`, `sniff_collect`, `sniff_start` |
 | Offline responses | `answers`, `sr1_memory`, `sr_memory` |
 
-### Planned — 24 entries, not callable
-
-These are reserved scripting names, not working features. For example, the Rust SDK can register bindings even though the Rhai `bind_layers` entry is planned. Likewise, a registered decoder does not imply a same-named Rhai constructor.
-
-- Constructors and payloads: `ARP`, `DNS`, `ICMP`, `add_payload`.
-- Layer management: `bind_layers`, `split_layers`, `load_contrib`, `load_layer`.
-- Capture and external tools: `AsyncSniffer`, `PcapReader`, `PcapWriter`, `bridge_and_sniff`, `wireshark`.
-- Packet processing: `defragment`, `fragment`, `fragment6`, `fuzz`.
-- Network operations: `sendpfast`, `sr`, `sr1`, `srloop`, `srp`, `srp1`, `srploop`.
+Only callable functionality is intended for public help and completion. The tables above are a reference overview; consult the installed build for exact signatures and current availability. Internal registry totals may include non-callable development entries. A registered protocol decoder does not imply a corresponding scripting constructor.
 
 ## Rust SDK and extensions
 
@@ -258,6 +351,25 @@ cargo doc --locked -p rscapy --all-features --no-deps
 | Framework validation | [Offline benchmarks](docs/development/BENCHMARKS.md) · [Independent consumer check](scripts/check_downstream.py) · [Document history checks](crates/rscapy/tests/document_properties.rs) |
 | Releases | [Release scope](docs/development/RELEASE_SCOPE.md) · [Road to stable 1.0](docs/development/V1_RELEASE_PLAN.md) · [Stable release gates](docs/development/STABLE_RELEASE_GATES.md) · [Changelog](CHANGELOG.md) |
 | Project policies | [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [CI workflow](.github/workflows/rscapy-ci.yml) |
+
+## Current limitations and release readiness
+
+- Protocol registration is not equivalent to full construction, editing or transmission support. Wi-Fi support is decode-only and protected payloads remain opaque.
+- Live request-response, complete stream reconstruction and general asynchronous scripting are not yet available.
+- Offline capture collections and chart inputs have explicit resource limits; the continuous recorder has a separate storage model.
+- Raw edits do not guarantee automatic repair of every dependent field.
+- The graphical field-to-hex panel and dissection summary have been demonstrated with a synthetic IPv4/UDP packet. Full-content graphical exports, reverse byte selection and direct malformed live-capture integration still require verification. The existing metadata-only PDF/PS APIs are distinct from full-content exports.
+- Interactive and live capture acceptance, dependency and release-security review, full fuzzing and stable API review remain necessary before production readiness or public package distribution.
+
+## Contributing
+
+**Contributions are welcome.** RScapy is being developed as an open-source project under a permissive dual license. Participation is currently subject to repository access while the project remains private.
+
+Useful contributions include protocol codecs, synthetic packet fixtures, regression tests, Rust SDK extensions, packet visualization, accessibility and terminal UX improvements, performance benchmarks, documentation and security reviews.
+
+Please read [CONTRIBUTING.md](CONTRIBUTING.md) and the [protocol development guide](docs/development/PROTOCOL_DEVELOPMENT.md). Keep packet behavior in the shared Rust SDK rather than duplicating protocol logic in each interface. Include tests for valid, truncated and malformed inputs, document resource limits, and avoid committing real captures, credentials or confidential network data. Run the development quality gates before submitting changes.
+
+Report vulnerabilities through the process described in [SECURITY.md](SECURITY.md). Use only authorized environments for live network testing.
 
 ## License
 
