@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="524" viewBox="0 0 960 524" role="img">
+<title>Packet multiplot</title><rect width="100%" height="100%" fill="#282a36"/>
+<g font-family="monospace" font-size="13" fill="#f8f8f2">
+<rect x="28" y="23" width="5" height="44" rx="2" fill="#bd93f9"/>
+<text x="48" y="41" font-size="22" font-weight="bold">Packet multiplot</text>
+<text x="48" y="64" fill="#bdc6e5">packet index</text>
+<g transform="translate(0 84)"><rect x="24" width="912" height="202" rx="12" fill="#21222c"/>
+<text x="44" y="28" fill="#8be9fd" font-size="15">length · 10 samples · 0 missing</text>
+<path d="M160 52H910" stroke="#44475a"/><text x="146" y="56" text-anchor="end" fill="#bdc6e5">83</text>
+<path d="M160 108H910" stroke="#44475a"/><text x="146" y="112" text-anchor="end" fill="#bdc6e5">59.5</text>
+<path d="M160 164H910" stroke="#44475a"/><text x="146" y="168" text-anchor="end" fill="#bdc6e5">36</text>
+<text x="160.00" y="189" text-anchor="middle" fill="#bdc6e5">0</text>
+<circle cx="160.00" cy="164.00" r="4" fill="#8be9fd"><title>0: 36</title></circle>
+<text x="243.33" y="189" text-anchor="middle" fill="#bdc6e5">1</text>
+<line x1="160.00" y1="164.00" x2="243.33" y2="97.28" stroke="#8be9fd" stroke-width="2.5"/>
+<circle cx="243.33" cy="97.28" r="4" fill="#8be9fd"><title>1: 64</title></circle>
+<text x="326.67" y="189" text-anchor="middle" fill="#bdc6e5">2</text>
+<line x1="243.33" y1="97.28" x2="326.67" y2="149.70" stroke="#8be9fd" stroke-width="2.5"/>
+<circle cx="326.67" cy="149.70" r="4" fill="#8be9fd"><title>2: 42</title></circle>
+<text x="410.00" y="189" text-anchor="middle" fill="#bdc6e5">3</text>
+<line x1="326.67" y1="149.70" x2="410.00" y2="52.00" stroke="#8be9fd" stroke-width="2.5"/>
+<circle cx="410.00" cy="52.00" r="4" fill="#8be9fd"><title>3: 83</title></circle>
+<text x="493.33" y="189" text-anchor="middle" fill="#bdc6e5">4</text>
+<line x1="410.00" y1="52.00" x2="493.33" y2="104.43" stroke="#8be9fd" stroke-width="2.5"/>
+<circle cx="493.33" cy="104.43" r="4" fill="#8be9fd"><title>4: 61</title></circle>
+<text x="576.67" y="189" text-anchor="middle" fill="#bdc6e5">5</text>
+<line x1="493.33" y1="104.43" x2="576.67" y2="154.47" stroke="#8be9fd" stroke-width="2.5"/>
+<circle cx="576.67" cy="154.47" r="4" fill="#8be9fd"><title>5: 40</title></circle>
+<text x="660.00" y="189" text-anchor="middle" fill="#bdc6e5">6</text>
+<line x1="576.67" y1="154.47" x2="660.00" y2="130.64" stroke="#8be9fd" stroke-width="2.5"/>
+<circle cx="660.00" cy="130.64" r="4" fill="#8be9fd"><title>6: 50</title></circle>
+<text x="743.33" y="189" text-anchor="middle" fill="#bdc6e5">7</text>
+<line x1="660.00" y1="130.64" x2="743.33" y2="78.21" stroke="#8be9fd" stroke-width="2.5"/>
+<circle cx="743.33" cy="78.21" r="4" fill="#8be9fd"><title>7: 72</title></circle>
+<text x="826.67" y="189" text-anchor="middle" fill="#bdc6e5">8</text>
+<line x1="743.33" y1="78.21" x2="826.67" y2="59.15" stroke="#8be9fd" stroke-width="2.5"/>
+<circle cx="826.67" cy="59.15" r="4" fill="#8be9fd"><title>8: 80</title></circle>
+<text x="910.00" y="189" text-anchor="middle" fill="#bdc6e5">9</text>
+<line x1="826.67" y1="59.15" x2="910.00" y2="144.94" stroke="#8be9fd" stroke-width="2.5"/>
+<circle cx="910.00" cy="144.94" r="4" fill="#8be9fd"><title>9: 44</title></circle>
+</g><g transform="translate(0 300)"><rect x="24" width="912" height="202" rx="12" fill="#21222c"/>
+<text x="44" y="28" fill="#ff79c6" font-size="15">UDP.len · 10 samples · 0 missing</text>
+<path d="M160 52H910" stroke="#44475a"/><text x="146" y="56" text-anchor="end" fill="#bdc6e5">63</text>
+<path d="M160 108H910" stroke="#44475a"/><text x="146" y="112" text-anchor="end" fill="#bdc6e5">39.5</text>
+<path d="M160 164H910" stroke="#44475a"/><text x="146" y="168" text-anchor="end" fill="#bdc6e5">16</text>
+<text x="160.00" y="189" text-anchor="middle" fill="#bdc6e5">0</text>
+<circle cx="160.00" cy="164.00" r="4" fill="#ff79c6"><title>0: 16</title></circle>
+<text x="243.33" y="189" text-anchor="middle" fill="#bdc6e5">1</text>
+<line x1="160.00" y1="164.00" x2="243.33" y2="97.28" stroke="#ff79c6" stroke-width="2.5"/>
+<circle cx="243.33" cy="97.28" r="4" fill="#ff79c6"><title>1: 44</title></circle>
+<text x="326.67" y="189" text-anchor="middle" fill="#bdc6e5">2</text>
+<line x1="243.33" y1="97.28" x2="326.67" y2="149.70" stroke="#ff79c6" stroke-width="2.5"/>
+<circle cx="326.67" cy="149.70" r="4" fill="#ff79c6"><title>2: 22</title></circle>
+<text x="410.00" y="189" text-anchor="middle" fill="#bdc6e5">3</text>
+<line x1="326.67" y1="149.70" x2="410.00" y2="52.00" stroke="#ff79c6" stroke-width="2.5"/>
+<circle cx="410.00" cy="52.00" r="4" fill="#ff79c6"><title>3: 63</title></circle>
+<text x="493.33" y="189" text-anchor="middle" fill="#bdc6e5">4</text>
+<line x1="410.00" y1="52.00" x2="493.33" y2="104.43" stroke="#ff79c6" stroke-width="2.5"/>
+<circle cx="493.33" cy="104.43" r="4" fill="#ff79c6"><title>4: 41</title></circle>
+<text x="576.67" y="189" text-anchor="middle" fill="#bdc6e5">5</text>
+<line x1="493.33" y1="104.43" x2="576.67" y2="154.47" stroke="#ff79c6" stroke-width="2.5"/>
+<circle cx="576.67" cy="154.47" r="4" fill="#ff79c6"><title>5: 20</title></circle>
+<text x="660.00" y="189" text-anchor="middle" fill="#bdc6e5">6</text>
+<line x1="576.67" y1="154.47" x2="660.00" y2="130.64" stroke="#ff79c6" stroke-width="2.5"/>
+<circle cx="660.00" cy="130.64" r="4" fill="#ff79c6"><title>6: 30</title></circle>
+<text x="743.33" y="189" text-anchor="middle" fill="#bdc6e5">7</text>
+<line x1="660.00" y1="130.64" x2="743.33" y2="78.21" stroke="#ff79c6" stroke-width="2.5"/>
+<circle cx="743.33" cy="78.21" r="4" fill="#ff79c6"><title>7: 52</title></circle>
+<text x="826.67" y="189" text-anchor="middle" fill="#bdc6e5">8</text>
+<line x1="743.33" y1="78.21" x2="826.67" y2="59.15" stroke="#ff79c6" stroke-width="2.5"/>
+<circle cx="826.67" cy="59.15" r="4" fill="#ff79c6"><title>8: 60</title></circle>
+<text x="910.00" y="189" text-anchor="middle" fill="#bdc6e5">9</text>
+<line x1="826.67" y1="59.15" x2="910.00" y2="144.94" stroke="#ff79c6" stroke-width="2.5"/>
+<circle cx="910.00" cy="144.94" r="4" fill="#ff79c6"><title>9: 24</title></circle>
+</g></g></svg>
