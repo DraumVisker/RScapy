@@ -77,7 +77,17 @@ This screenshot confirms the field-to-byte display for the illustrated packet; i
 
 ## Quick start
 
-Use a current stable Rust toolchain with Rust 2024 support. The full application requires libpcap. On Arch Linux, install `base-devel`, `pkgconf`, and `libpcap`. On Debian or Ubuntu, install `build-essential`, `pkg-config`, and `libpcap-dev`. Run these commands from the repository root:
+### Install with Cargo
+
+RScapy is not published on crates.io. Install the CLI directly from the repository with a current stable Rust toolchain (Rust 2024), a C linker, pkg-config, and libpcap development files:
+
+```sh
+cargo install --locked --git https://github.com/DraumVisker/RScapy.git --bin rscapy rscapy-cli
+rscapy --version
+rscapy --help
+```
+
+Already have a checkout? Run this instead from the workspace root. See the [installation guide](docs/RSCAPY_HANDBOOK.md#install-and-run) for Linux prerequisites and uninstall instructions.
 
 ```sh
 cargo install --locked --path crates/rscapy-cli --bin rscapy
@@ -191,6 +201,7 @@ List views accept up to 32 packets and 128 headers. See the [visualization guide
 ### Live capture, network I/O, and response matching
 
 - **Capture:** bounded synchronous capture, background jobs, nonblocking status polling, cooperative cancellation, and result collection.
+- **Rust capture SDK (`pcap` feature):** `CaptureEngine` manages independent jobs with reusable `CaptureProfile` settings. `CaptureStream` reads bounded PCAP or single-link PCAPNG input one record at a time. `PcapWriter` creates new classic PCAP files; `CaptureArchive` records PCAPNG segments and `ArchiveReader` provides indexed access.
 - **Continuous dashboard:** manual interface selection, BPF filter configuration, foreground/background switching, continuous PCAPNG recording, raw previews, packet selection, structured inspection, and display pause/resume.
 - **Recording:** received, saved, and truncated frame counters; kernel drop statistics where available; retention of truncated frames; and a bounded display cache separate from the archive. Hiding or pausing the display does not stop recording. **Ctrl+X** stops capture.
 - **Network backends:** interface discovery, selected interface addresses, transmission preview, in-memory transport, native Ethernet transmission, and Linux IPv4 transmission. Live operations depend on platform support and OS permissions. The interactive runtime requires explicit one-shot authorization.
@@ -326,7 +337,7 @@ All four named features are enabled by default. Enabling a feature does not gran
 - **Bindings:** checked layer selectors, UDP source/destination port bindings, and separate TCP segment bindings. Automatic drafts infer an unambiguous selector on a working copy. Conflicts and ambiguous choices return errors; manual builds skip inference.
 - **Dependency rules:** `Catalog::register_dependencies` attaches an unsigned field graph to a protocol. Automatic encoding resolves same-layer dependencies using encoded child bytes, preserves explicit numeric targets, and detects cycles, missing inputs, and overflow. Manual and raw policies bypass graph evaluation. This is not universal cross-layer repair.
 - **Resource controls:** checked pipelines, strict and permissive decoding, cumulative field and collection budgets, nesting limits, packet and payload size limits, bounded capture collections, script execution limits, and cancellable workers with polling and waiting.
-- **Developer tools:** [offline SDK example](crates/rscapy/examples/offline_packet.rs), [custom protocol example](crates/rscapy/examples/custom_protocol.rs), [protocol scaffolding](scripts/new_protocol.py), [Scapy reference inventory](scripts/scapy_inventory.py), and a [command inventory generator](crates/rscapy-script/examples/command_inventory.rs). Python is used by development utilities, not by the packet runtime.
+- **Developer tools:** [offline SDK example](crates/rscapy/examples/offline_packet.rs), [custom protocol example](crates/rscapy/examples/custom_protocol.rs), [Rust protocol scaffolding](xtask/src/main.rs) (`cargo xtask new-protocol example`), and a [command inventory generator](crates/rscapy-script/examples/command_inventory.rs). The development tools and packet runtime do not require Python.
 
 The extension contract is still under review. `rscapy-protocols` and `rscapy-contrib` are extension locations, not complete protocol collections. There is no automatic global plugin loader or general asynchronous scripting runtime.
 
@@ -348,7 +359,7 @@ cargo doc --locked -p rscapy --all-features --no-deps
 | SDK and protocols | [SDK guide](docs/development/SDK_RELEASE_GUIDE.md) · [Protocol development](docs/development/PROTOCOL_DEVELOPMENT.md) · [Protocol foundation](docs/architecture/PROTOCOL_FOUNDATION.md) · [Unified engine](docs/architecture/UNIFIED_PROTOCOL_ENGINE.md) |
 | Packet internals | [Manipulation](docs/architecture/PACKET_MANIPULATION.md) · [Lifecycle](docs/architecture/PACKET_LIFECYCLE.md) · [Layer engine](docs/architecture/LAYER_ENGINE.md) · [Dependencies](docs/architecture/DEPENDENCY_ENGINE.md) · [Core completion](docs/architecture/CORE_COMPLETION.md) |
 | Interfaces and analysis | [Workbench](docs/architecture/INTERACTIVE_WORKBENCH.md) · [Shell](docs/architecture/RSCAPY_SHELL_SPEC.md) · [Continuous capture](docs/architecture/CONTINUOUS_CAPTURE.md) · [TCP sessions](docs/architecture/TCP_SESSION_ENGINE.md) · [IPv6 extensions](docs/architecture/IPV6_EXTENSIONS.md) · [Application protocols](docs/architecture/APPLICATION_PROTOCOLS.md) |
-| Framework validation | [Offline benchmarks](docs/development/BENCHMARKS.md) · [Independent consumer check](scripts/check_downstream.py) · [Document history checks](crates/rscapy/tests/document_properties.rs) |
+| Framework validation | [Offline benchmarks](docs/development/BENCHMARKS.md) · [Independent consumer check](xtask/src/main.rs) · [Document history checks](crates/rscapy/tests/document_properties.rs) |
 | Releases | [Release scope](docs/development/RELEASE_SCOPE.md) · [Road to stable 1.0](docs/development/V1_RELEASE_PLAN.md) · [Stable release gates](docs/development/STABLE_RELEASE_GATES.md) · [Changelog](CHANGELOG.md) |
 | Project policies | [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [CI workflow](.github/workflows/rscapy-ci.yml) |
 

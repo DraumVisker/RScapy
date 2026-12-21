@@ -121,7 +121,7 @@ Values can be decimal or hexadecimal with 0x prefix.
 
 ## Protocol scaffolding
 
-    python3 scripts/new_protocol.py PROTOCOL_NAME
+    cargo xtask new-protocol example
 
 Creates a draft under .local/protocol-drafts.
 

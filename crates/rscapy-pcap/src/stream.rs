@@ -185,7 +185,7 @@ impl PcapWriter {
             return Err("Invalid PCAP record".into());
         }
         let mut header = [0; 16];
-        for (field, value) in header.chunks_exact_mut(4).zip([
+        for (field, value) in header.as_chunks_mut::<4>().0.iter_mut().zip([
             seconds,
             record.microseconds as u32,
             record.captured_length,

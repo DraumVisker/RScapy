@@ -38,7 +38,7 @@ remain pending.
 
 ## Protocol generator
 
-    python3 scripts/new_protocol.py example
+    cargo xtask new-protocol example
 
 The generator uses separate templates under
 scripts/templates.

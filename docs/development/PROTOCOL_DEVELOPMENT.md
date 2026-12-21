@@ -78,7 +78,7 @@ This SDK is an alpha extension contract.
 
 ## Protocol scaffolding
 
-    python3 scripts/new_protocol.py PROTOCOL_NAME
+    cargo xtask new-protocol example
 
 Templates are maintained separately under scripts/templates.
 

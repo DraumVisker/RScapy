@@ -39,17 +39,16 @@ use the packet returned by your existing `Catalog::decode` directly.
 
 ## Reproducible inventory
 
-With the reference distribution installed, run:
+Generate the local API inventory and run the offline compatibility checks from the workspace root:
 
 ```sh
-python3 scripts/scapy_inventory.py > /tmp/scapy-inventory.csv
-python3 scripts/scapy_inventory.py --module scapy.plist
+cargo run --locked --quiet -p rscapy-script --example command_inventory
 cargo test --locked -p rscapy --no-default-features --test generic_sdk_tests
 cargo test --locked -p rscapy-script --test scapy_offline_tests
 cargo test --locked -p rscapy-pcap --test collection_tests
 ```
 
-The inventory reads the installation manifest and parses declarations without importing the modules. The 2.8.0 installation reviewed here has 397 Python modules (121 under `layers`, 185 under `contrib`). It yielded 7,044 class, 5,108 method and 663 function declarations. These are **not** distinct user features: methods appear under their defining classes, including private bases. Re-exports, dynamic registration, attributes, special methods, conditional definitions and inherited aliases require separate review. The inventory is a review queue, not evidence of support. No Python dependency is needed to run RScapy.
+The Rust generator reports RScapy registry entries, not upstream declarations. For historical context, the earlier review of Scapy 2.8.0 found 397 Python modules (121 under `layers`, 185 under `contrib`). It yielded 7,044 class, 5,108 method and 663 function declarations. These are **not** distinct user features: methods appear under their defining classes, including private bases. Re-exports, dynamic registration, attributes, special methods, conditional definitions and inherited aliases require separate review. The inventory is a review queue, not evidence of support. No Python dependency is needed to run RScapy.
 
 ## Implemented increments
 

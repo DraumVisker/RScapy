@@ -9,37 +9,31 @@ RScapy is a native Rust implementation of selected Scapy workflows, with a Rust 
 
 ## Install and run
 
-Use a Linux checkout you are authorized to access. Commands below run from the directory containing the workspace `Cargo.toml`. Linux is the current validation target; do not assume other operating systems or live backends have passed acceptance. Install a current stable Rust toolchain with Cargo, Rust 2024 support, Clippy and rustfmt. On Debian/Ubuntu, install the native build prerequisites:
+Install the CLI with **Cargo**. The project is not published on crates.io. With a current stable Rust toolchain (Rust 2024) and libpcap development files installed, run:
 
 ```sh
-sudo apt-get update
-sudo apt-get install build-essential pkg-config libpcap-dev
+cargo install --locked --git https://github.com/DraumVisker/RScapy.git --bin rscapy rscapy-cli
+rscapy --version
+rscapy --help
 ```
 
-If using rustup, run `rustup update stable` and `rustup component add rustfmt clippy`. A distribution toolchain is also suitable if sufficiently recent. Check `rustc --version` and `cargo --version`. The first build may download locked dependencies. Add `--offline` to Cargo commands only after the cache is populated; Cargo offline mode is not a network sandbox for the application.
+The Cargo package is `rscapy-cli`; the installed command is `rscapy`. Run `rscapy` with no arguments to open the Dracula workspace. If the command is not found, add the Cargo installation directory (normally `~/.cargo/bin`) to `PATH`.
+
+**Linux prerequisites:** on Debian or Ubuntu install `build-essential`, `pkg-config`, and `libpcap-dev`; on Arch Linux install `base-devel`, `pkgconf`, and `libpcap`. Cargo installs Rust dependencies, not these system packages. Clippy and rustfmt are needed only for development checks.
+
+**From a local checkout**, use this alternative from the directory containing the workspace `Cargo.toml`:
 
 ```sh
-cargo build --locked -p rscapy-cli
-./target/debug/rscapy --version
-./target/debug/rscapy --help
-./target/debug/rscapy protocol-list
-./target/debug/rscapy inspect-pcap fixtures/pcap/analysis-arp.pcap
+cargo install --locked --path crates/rscapy-cli --bin rscapy
+rscapy protocol-list
+rscapy inspect-pcap fixtures/pcap/analysis-arp.pcap
 ```
 
-Expect the candidate version, 23 unified registry entries and a 42-byte Ethernet/ARP record. The registry counts protocols and sublayers, not complete implementations. No live privileges are needed. For an optimized local installation:
-
-```sh
-cargo build --locked --workspace --release
-./target/release/rscapy --version
-mkdir -p ~/.local/bin
-install -m 755 target/release/rscapy ~/.local/bin/rscapy
-```
-
-The last step replaces any same-named local binary. Skip it to keep versions side by side. With `~/.local/bin` on `PATH`, run `rscapy` directly. Update by rebuilding a reviewed revision and reinstalling. Remove only the installed copy to uninstall; keep your scripts and captures separately.
+The fixture contains a 42-byte Ethernet/ARP record. This check needs no live capture privileges. The first build may download dependencies. Use `--offline` only with a populated Cargo cache. To uninstall the binary, run `cargo uninstall rscapy-cli`.
 
 ## Choose an interface
 
-Within this repository `cargo rscapy` is a development alias. Replace it with `./target/release/rscapy` to use the optimized build.
+Within this repository `cargo rscapy` is a development alias. Replace it with `rscapy` to use the optimized build.
 
 | Command | Use it for |
 |---|---|
@@ -314,7 +308,7 @@ cargo test --locked -p rscapy --all-features
 cargo build --locked --workspace --release
 ```
 
-Run both SDK examples above. After caching workspace dependencies, `python3 scripts/check_downstream.py` builds and runs the extension from a temporary independent Cargo project in both minimal and scripting configurations. See [offline benchmark instructions](development/BENCHMARKS.md) for a separate performance check. If public API inventory entries change, regenerate the Markdown from the registry, review the diff and include it with the change:
+Run both SDK examples above. After caching workspace dependencies, `cargo xtask check-downstream` builds and runs the extension from a temporary independent Cargo project in both minimal and scripting configurations. See [offline benchmark instructions](development/BENCHMARKS.md) for a separate performance check. If public API inventory entries change, regenerate the Markdown from the registry, review the diff and include it with the change:
 
 ```sh
 cargo run --locked --quiet -p rscapy-script --example command_inventory > target/commands.md && cp target/commands.md docs/development/COMMANDS.md

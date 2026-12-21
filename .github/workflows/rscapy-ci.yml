@@ -55,7 +55,8 @@ jobs:
         run: cargo +stable run --locked -p rscapy --all-features --example custom_protocol
 
       - name: Independent SDK consumer (offline and scripting)
-        run: rustup run stable python3 scripts/check_downstream.py
+        timeout-minutes: 6
+        run: cargo +stable run --locked --offline -p xtask -- check-downstream
 
       - name: Command inventory matches the registry
         run: |

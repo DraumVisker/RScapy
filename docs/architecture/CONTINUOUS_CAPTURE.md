@@ -23,8 +23,7 @@ The output archive is created without overwrite.
 
 No automatic archive deletion is performed.
 
-Capture files can grow without an automatic
-storage quota. Operators must monitor disk usage.
+By default no storage quota applies. Set total byte and file limits in the dashboard or `ArchivePolicy` to stop recording rather than deleting old files. Rotation by size, packet count or elapsed time starts a new segment on the next matching append. Byte limits include PCAPNG framing.
 
 Received and saved counters are separate.
 
@@ -45,6 +44,6 @@ Device setup or storage operations may delay shutdown.
 The display cache can retain approximately 128 MiB
 of packet data at the configured snapshot length.
 
-Historical random access, protocol statistics,
-display filtering, capture profiles and rotation
-remain future improvements.
+With the SDK `pcap` feature, `CaptureEngine` manages independent jobs by ID. `CaptureProfile` pairs configuration and policy. `CaptureStream` can supply bounded offline input to `start_from_source` without opening a network device. `PcapWriter` writes classic PCAP; `CaptureArchive` writes PCAPNG. `ArchiveReader::open` builds a temporary disk index over a specified number of RScapy segments. `recover` can ignore an incomplete final block without modifying the originals.
+
+The [dashboard controls](../../crates/rscapy-tui/LIVE_DASHBOARD.md) include display-only filters, bookmarks, live rates and metrics export. The dashboard cache is separate from the SDK archive index.

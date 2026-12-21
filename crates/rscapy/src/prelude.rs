@@ -53,8 +53,10 @@ pub use rscapy_registry::protocol::DecodedLayer;
 #[cfg(feature = "pcap")]
 pub use rscapy_pcap::{
     collection::CaptureCollection,
+    engine::{CaptureEngine, CaptureProfile, EngineError, JobId},
     live::{CaptureEnd, LiveCaptureResult},
     reader::CaptureRecord,
+    stream::{CaptureStream, PcapWriter},
 };
 
 pub use rscapy_packet::byte_engine::{ByteEdit, ByteEditError, MAX_PACKET_BYTES, packet_slice};

@@ -19,4 +19,6 @@ pub mod jobs;
 
 pub mod archive;
 pub mod continuous;
+pub mod engine;
 pub mod metrics;
+pub mod stream;
