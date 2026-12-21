@@ -15,8 +15,9 @@ pub use rscapy_packet::wire::{FieldPolicy, ValidationPolicy, WireMode, WirePacke
 
 pub use rscapy_registry::binding::{BindingKey, LayerBindings};
 
+pub use rscapy_registry::context::{DecodeContext, EncodeContext, ParentLayer};
 pub use rscapy_registry::discovery::ProtocolRegistry;
-pub use rscapy_registry::protocol::Protocol;
+pub use rscapy_registry::protocol::{DecodedLayer, PROTOCOL_CONTRACT_VERSION, Protocol};
 
 #[cfg(feature = "network-io")]
 pub use rscapy_io::backend::CaptureBackend;
@@ -47,8 +48,6 @@ pub use rscapy_packet::standard::framework::Framework;
 
 pub use rscapy_packet::standard::composition::{BuiltPacket, LayerSpec, LayerStack};
 pub use rscapy_packet::standard::lifecycle::{PacketDocument, PacketMetadata};
-
-pub use rscapy_registry::protocol::DecodedLayer;
 
 #[cfg(feature = "pcap")]
 pub use rscapy_pcap::{

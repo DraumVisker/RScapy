@@ -1,7 +1,7 @@
 use rscapy_core::error::{Error, Result};
 use rscapy_core::limits::ResourceLimits;
 
-use rscapy_fields::accounting::{FieldBudget, FieldUsage, measure};
+use rscapy_fields::accounting::{FieldBudget, FieldUsage, MeasurementError, measure_checked};
 
 use rscapy_fields::value::Fields;
 
@@ -45,9 +45,30 @@ impl PacketBudget {
             max_depth: limits.max_recursion_depth,
         };
 
-        let usage = measure(fields, budget).map_err(|reason| Error::InvalidField {
-            field: "resource_budget".into(),
-            reason,
+        let usage = measure_checked(fields, budget).map_err(|error| {
+            // Layer budgets are relative; packet errors report absolute counts.
+            let (resource, limit, actual) = match error {
+                MeasurementError::Nodes { actual, .. } => {
+                    ("fields", limits.max_fields, total.nodes.checked_add(actual))
+                }
+                MeasurementError::Bytes { actual, .. } => (
+                    "packet_size",
+                    limits.max_packet_size,
+                    total.bytes.checked_add(actual),
+                ),
+                MeasurementError::Depth { limit, actual } => {
+                    ("recursion_depth", limit, Some(actual))
+                }
+                MeasurementError::ArithmeticOverflow => return Error::ArithmeticOverflow,
+            };
+            match actual {
+                Some(actual) => Error::ResourceLimitExceeded {
+                    resource: resource.into(),
+                    limit,
+                    actual,
+                },
+                None => Error::ArithmeticOverflow,
+            }
         })?;
 
         // Every non-root node is one sequence element or structure member.
@@ -79,5 +100,34 @@ impl PacketBudget {
                 .checked_add(len)
                 .ok_or(Error::ArithmeticOverflow)?,
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rscapy_fields::value::FieldValue;
+
+    #[test]
+    fn cumulative_overflow_is_not_a_limit_error() {
+        let fields = Fields::from([(
+            "x".into(),
+            FieldValue::Sequence(vec![FieldValue::Unsigned(1)]),
+        )]);
+        let mut limits = ResourceLimits::default();
+        limits.max_fields = usize::MAX;
+        limits.max_packet_size = usize::MAX;
+        let mut budget = PacketBudget::default();
+        budget.total.bytes = usize::MAX;
+        assert_eq!(
+            budget.add_fields(&fields, &limits),
+            Err(Error::ArithmeticOverflow)
+        );
+        budget.total.bytes = 0;
+        budget.total.nodes = usize::MAX - 1;
+        assert_eq!(
+            budget.add_fields(&fields, &limits),
+            Err(Error::ArithmeticOverflow)
+        );
     }
 }

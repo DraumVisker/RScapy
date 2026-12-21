@@ -74,11 +74,14 @@ impl Protocol for Sample {
 
 fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
     let mut catalog = Catalog::standard()?;
-    catalog.register(Sample::new()?)?;
-    let packet = catalog.decode("sample", &[1, 42])?;
+    let codec = Sample::new()?;
+    assert_eq!(codec.contract_version(), PROTOCOL_CONTRACT_VERSION);
+    codec.metadata().validate()?;
+    catalog.try_register(codec)?;
+    let packet = catalog.try_decode("sample", &[1, 42])?;
     assert_eq!(packet.getfieldval("value"), Some(FieldValue::Unsigned(42)));
     assert_eq!(
-        catalog.encode(&packet, WirePolicy::default())?.bytes(),
+        catalog.try_encode(&packet, WirePolicy::default())?.bytes(),
         &[1, 42]
     );
     assert!(catalog.decode("sample", &[1]).is_err());

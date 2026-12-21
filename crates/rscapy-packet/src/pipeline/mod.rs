@@ -40,9 +40,26 @@ impl<'a> PacketPipeline<'a> {
         self.limits.check_packet_size(data.len())?;
 
         let mut packet = Packet::default();
+        self.decode_into(&mut packet, first, data, 0, mode)?;
+        Ok(packet)
+    }
+
+    /// Continue after a catalog-specific header chain without resetting the
+    /// parent stack, absolute offsets or the packet-wide accounting budget.
+    pub(crate) fn decode_into(
+        &self,
+        packet: &mut Packet,
+        first: ProtocolId,
+        data: &[u8],
+        base: usize,
+        mode: DecodeMode,
+    ) -> Result<()> {
         let mut offset = 0usize;
         let mut end = data.len();
         let mut budget = crate::resources::PacketBudget::default();
+        for layer in &packet.layers {
+            budget.add_fields(&layer.fields, self.limits)?;
+        }
         let mut next = Some(first);
 
         while let Some(id) = next {
@@ -67,10 +84,11 @@ impl<'a> PacketPipeline<'a> {
                 })
                 .collect();
 
+            let absolute = base.checked_add(offset).ok_or(Error::ArithmeticOverflow)?;
             let context = DecodeContext {
                 parents: &parents,
                 mode,
-                offset,
+                offset: absolute,
                 limits: self.limits,
             };
 
@@ -80,7 +98,7 @@ impl<'a> PacketPipeline<'a> {
 
             if decoded.consumed == 0 || decoded.consumed > remaining.len() {
                 return Err(Error::MalformedPacket {
-                    offset,
+                    offset: absolute,
                     reason: "Invalid consumed length".into(),
                 });
             }
@@ -88,7 +106,7 @@ impl<'a> PacketPipeline<'a> {
             let trailer = protocol.trailer_len(&decoded.fields);
             if trailer > remaining.len() - decoded.consumed {
                 return Err(Error::MalformedPacket {
-                    offset,
+                    offset: absolute,
                     reason: "Trailer overlaps layer header".into(),
                 });
             }
@@ -115,7 +133,7 @@ impl<'a> PacketPipeline<'a> {
             packet.layers.push(Layer {
                 protocol: id,
                 fields: decoded.fields,
-                offset,
+                offset: absolute,
                 length: decoded.consumed,
             });
 
@@ -126,7 +144,7 @@ impl<'a> PacketPipeline<'a> {
 
         packet.payload = data[offset..end].to_vec();
 
-        Ok(packet)
+        Ok(())
     }
 
     pub fn encode(&self, packet: &Packet, policy: WirePolicy) -> Result<WirePacket> {

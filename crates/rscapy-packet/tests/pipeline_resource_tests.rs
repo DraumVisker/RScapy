@@ -58,14 +58,14 @@ fn nested_limits_stop_before_next_decoder() {
         limits.max_fields = 7;
         assert!(matches!(
             decode(&[1, 1, 255], mode, &limits),
-            Err(Error::InvalidField { .. })
+            Err(Error::ResourceLimitExceeded { resource, limit: 7, actual: 8 }) if resource == "fields"
         ));
 
         let mut limits = ResourceLimits::default();
         limits.max_recursion_depth = 2;
         assert!(matches!(
             decode(&[1, 255], mode, &limits),
-            Err(Error::InvalidField { .. })
+            Err(Error::ResourceLimitExceeded { resource, limit: 2, actual: 3 }) if resource == "recursion_depth"
         ));
 
         let mut limits = ResourceLimits::default();
@@ -73,7 +73,7 @@ fn nested_limits_stop_before_next_decoder() {
         limits.max_payload_size = 11;
         assert!(matches!(
             decode(&[1, 1, 255], mode, &limits),
-            Err(Error::InvalidField { .. })
+            Err(Error::ResourceLimitExceeded { resource, limit: 11, actual: 12 }) if resource == "packet_size"
         ));
     }
 }

@@ -1,11 +1,11 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use rscapy_core::error::{Error, Result};
-use rscapy_core::metadata::{FieldKind, ProtocolMetadata};
+use rscapy_core::metadata::ProtocolMetadata;
 use rscapy_core::types::ProtocolId;
 
-use crate::protocol::Protocol;
+use crate::protocol::{PROTOCOL_CONTRACT_VERSION, Protocol};
 
 #[derive(Clone, Default)]
 pub struct ProtocolRegistry {
@@ -27,38 +27,15 @@ impl ProtocolRegistry {
             });
         }
 
-        let mut names = BTreeSet::new();
-        for field in &metadata.fields {
-            let name = field.name.as_str();
-            if name.trim().is_empty() {
-                return Err(Error::InvalidConfiguration {
-                    reason: format!("protocol {id}: empty field name"),
-                });
-            }
-            if !names.insert(name) {
-                return Err(Error::InvalidConfiguration {
-                    reason: format!("protocol {id}: duplicate field name: {name}"),
-                });
-            }
-
-            if let Some(width) = field.bit_width {
-                let valid = match field.kind {
-                    FieldKind::Boolean => width == 1,
-                    FieldKind::Unsigned
-                    | FieldKind::Signed
-                    | FieldKind::Flags
-                    | FieldKind::Enumeration => (1..=128).contains(&width),
-                    _ => width > 0,
-                };
-                if !valid {
-                    return Err(Error::InvalidConfiguration {
-                        reason: format!(
-                            "protocol {id}: invalid bit width {width} for field {name}"
-                        ),
-                    });
-                }
-            }
+        let version = protocol.contract_version();
+        if version != PROTOCOL_CONTRACT_VERSION {
+            return Err(Error::InvalidConfiguration {
+                reason: format!(
+                    "protocol {id}: incompatible contract version {version}, expected {PROTOCOL_CONTRACT_VERSION}"
+                ),
+            });
         }
+        metadata.validate()?;
 
         self.protocols.insert(id.clone(), Arc::new(protocol));
         Ok(())

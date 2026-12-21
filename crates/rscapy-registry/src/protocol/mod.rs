@@ -11,7 +11,18 @@ pub struct DecodedLayer {
     pub next: Option<ProtocolId>,
 }
 
+/// Source contract accepted by this registry, independent of the crate version.
+pub const PROTOCOL_CONTRACT_VERSION: u32 = 1;
+
+/// Offline codec shared by registries and framework snapshots. Metadata must
+/// remain stable after registration. Implementations must respect the supplied
+/// limits, check input lengths and never initiate network or file operations.
 pub trait Protocol: Send + Sync {
+    /// Existing implementations target contract 1. Registration rejects other
+    /// versions before mutating the registry. This is not a dynamic-library ABI.
+    fn contract_version(&self) -> u32 {
+        1
+    }
     /// Optional location of a decoded field.
     ///
     /// Offsets are relative to the beginning
@@ -54,6 +65,8 @@ pub trait Protocol: Send + Sync {
 
     fn metadata(&self) -> &ProtocolMetadata;
 
+    /// On success consume at least one header byte, excluding any trailer.
+    /// Return a typed error on invalid input rather than panicking.
     fn decode(
         &self,
         data: &[u8],
@@ -61,5 +74,7 @@ pub trait Protocol: Send + Sync {
         limits: &ResourceLimits,
     ) -> Result<DecodedLayer>;
 
+    /// Return the complete layer and child bytes, or `Error::UnsupportedOperation`
+    /// for a decode-only extension.
     fn encode(&self, fields: &Fields, payload: &[u8], limits: &ResourceLimits) -> Result<Vec<u8>>;
 }

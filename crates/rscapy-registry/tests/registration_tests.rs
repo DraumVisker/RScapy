@@ -7,7 +7,7 @@ use rscapy_core::types::{DecodeMode, ProtocolId};
 use rscapy_fields::value::Fields;
 use rscapy_registry::binding::{BindingKey, LayerBindings};
 use rscapy_registry::discovery::ProtocolRegistry;
-use rscapy_registry::protocol::{DecodedLayer, Protocol};
+use rscapy_registry::protocol::{DecodedLayer, PROTOCOL_CONTRACT_VERSION, Protocol};
 
 struct TestProtocol(ProtocolMetadata);
 
@@ -43,6 +43,71 @@ fn field(name: &str, kind: FieldKind, bit_width: Option<usize>) -> FieldMetadata
         bit_width,
         required: false,
     }
+}
+
+struct VersionedProtocol(TestProtocol, u32);
+
+impl Protocol for VersionedProtocol {
+    fn contract_version(&self) -> u32 {
+        self.1
+    }
+
+    fn metadata(&self) -> &ProtocolMetadata {
+        self.0.metadata()
+    }
+
+    fn decode(&self, _: &[u8], _: DecodeMode, _: &ResourceLimits) -> Result<DecodedLayer> {
+        unreachable!()
+    }
+
+    fn encode(&self, _: &Fields, _: &[u8], _: &ResourceLimits) -> Result<Vec<u8>> {
+        unreachable!()
+    }
+}
+
+#[test]
+fn contract_version_dispatches_on_trait_objects_and_requires_an_exact_match() {
+    assert_eq!(PROTOCOL_CONTRACT_VERSION, 1);
+    let mut registry = ProtocolRegistry::new();
+    let id = ProtocolId::new("versioned").unwrap();
+    for version in [0, 2, u32::MAX] {
+        let candidate = VersionedProtocol(protocol(&id, vec![]), version);
+        let object: &dyn Protocol = &candidate;
+        assert_eq!(object.contract_version(), version);
+        assert!(matches!(
+            registry.register(candidate),
+            Err(Error::InvalidConfiguration { .. })
+        ));
+        assert!(registry.is_empty());
+    }
+    registry.register(protocol(&id, vec![])).unwrap();
+    assert_eq!(registry.get(&id).unwrap().contract_version(), 1);
+}
+
+#[test]
+fn invalid_names_fail_metadata_validation_and_registration() {
+    let mut registry = ProtocolRegistry::new();
+    let id = ProtocolId::new("names").unwrap();
+    for name in ["", "   ", "a\nb", "a\tb", "a\0b", "a\x1bb", "a\u{85}b"] {
+        let mut display = protocol(&id, vec![]);
+        display.0.name = name.into();
+        let fields = protocol(&id, vec![field(name, FieldKind::Text, None)]);
+        for candidate in [display, fields] {
+            assert!(matches!(
+                candidate.metadata().validate(),
+                Err(Error::InvalidConfiguration { .. })
+            ));
+            assert!(matches!(
+                registry.register(candidate),
+                Err(Error::InvalidConfiguration { .. })
+            ));
+            assert!(registry.is_empty());
+        }
+    }
+    let mut valid = protocol(&id, vec![field("étiquette", FieldKind::Text, None)]);
+    valid.0.name = "Example (v1)".into();
+    valid.metadata().validate().unwrap();
+    registry.register(valid).unwrap();
 }
 
 #[test]

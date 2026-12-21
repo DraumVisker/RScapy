@@ -1,4 +1,5 @@
 use rscapy_core::{
+    error::{Error, Result as CoreResult},
     limits::ResourceLimits,
     types::{DecodeMode, ProtocolId},
 };
@@ -8,6 +9,7 @@ use rscapy_fields::value::FieldValue;
 
 use rscapy_registry::{
     binding::{BindingKey, LayerBindings},
+    context::{DecodeContext, ParentLayer},
     discovery::ProtocolRegistry,
     protocol::Protocol,
     schema::validate_edit,
@@ -164,10 +166,15 @@ impl Catalog {
     }
 
     pub fn register(&mut self, protocol: impl Protocol + 'static) -> Result<(), String> {
-        self.check_name(&protocol.metadata().id)?;
-        self.registry
-            .register(protocol)
+        self.try_register(protocol)
             .map_err(|error| error.to_string())
+    }
+
+    /// Register a codec atomically, retaining configuration errors for SDK users.
+    pub fn try_register(&mut self, protocol: impl Protocol + 'static) -> CoreResult<()> {
+        self.check_name(&protocol.metadata().id)
+            .map_err(|reason| Error::InvalidConfiguration { reason })?;
+        self.registry.register(protocol)
     }
 
     pub fn protocol_metadata(
@@ -210,31 +217,39 @@ impl Catalog {
     }
 
     pub fn decode(&self, first: &str, bytes: &[u8]) -> Result<Packet, String> {
-        self.limits
-            .check_packet_size(bytes.len())
-            .map_err(|e| e.to_string())?;
-        let id = self.resolve_id(first).map_err(|error| error.to_string())?;
-        self.registry.get(&id).map_err(|e| e.to_string())?;
-        let end = boundary::locate(id.as_str(), bytes)?.map_or(bytes.len(), |b| b.captured_end);
+        self.try_decode(first, bytes).map_err(|err| err.to_string())
+    }
+
+    /// Decode using this catalog's aliases and application bindings. Unrecognized
+    /// application data remains payload; resource or configuration errors propagate.
+    pub fn try_decode(&self, first: &str, bytes: &[u8]) -> CoreResult<Packet> {
+        self.limits.validate()?;
+        self.limits.check_packet_size(bytes.len())?;
+        let id = self.resolve_id(first)?;
+        self.registry.get(&id)?;
+        let end = boundary::locate(id.as_str(), bytes)
+            .map_err(|reason| Error::MalformedPacket { offset: 0, reason })?
+            .map_or(bytes.len(), |b| b.captured_end);
 
         let data = &bytes[..end];
 
         let pipeline = CheckedPipeline::new(&self.registry, &self.bindings, &self.limits);
 
-        let mut packet = pipeline
-            .decode(id, data, DecodeMode::Permissive)
-            .map_err(|error| error.to_string())?;
+        let mut packet = pipeline.decode(id, data, DecodeMode::Permissive)?;
+        let initial_layers = packet.layers.len();
 
         self.extend_ipv6(&mut packet, data)?;
 
         self.extend_udp(&mut packet, data)?;
 
-        resources::validate(&packet, &self.limits).map_err(|error| error.to_string())?;
+        if packet.layers.len() != initial_layers {
+            resources::validate(&packet, &self.limits)?;
+        }
 
         Ok(packet)
     }
 
-    fn extend_ipv6(&self, packet: &mut Packet, bytes: &[u8]) -> Result<(), String> {
+    fn extend_ipv6(&self, packet: &mut Packet, bytes: &[u8]) -> CoreResult<()> {
         let Some(last) = packet.layers.last() else {
             return Ok(());
         };
@@ -245,7 +260,10 @@ impl Catalog {
 
         let offset = last.offset;
 
-        let ipv6 = bytes.get(offset..).ok_or("Invalid IPv6 offset")?;
+        let ipv6 = bytes.get(offset..).ok_or_else(|| Error::MalformedPacket {
+            offset,
+            reason: "Invalid IPv6 offset".into(),
+        })?;
 
         let Some(next) = ipv6.get(6).copied() else {
             return Ok(());
@@ -255,23 +273,27 @@ impl Catalog {
             return Ok(());
         }
 
-        let chain = ipv6_extensions::parse(ipv6)?;
+        let chain = ipv6_extensions::parse(ipv6)
+            .map_err(|reason| Error::MalformedPacket { offset, reason })?;
+        self.limits.check_layers(
+            packet
+                .layers
+                .len()
+                .checked_add(chain.headers.len())
+                .ok_or(Error::ArithmeticOverflow)?,
+        )?;
 
         for header in &chain.headers {
-            let id = ProtocolId::new(extension_protocol::id(header.kind))
-                .map_err(|error| error.to_string())?;
-
-            let protocol = self.registry.get(&id).map_err(|error| error.to_string())?;
+            let id = ProtocolId::new(extension_protocol::id(header.kind))?;
+            let protocol = self.registry.get(&id)?;
 
             let end = header.offset + header.length;
 
-            let decoded = protocol
-                .decode(
-                    &ipv6[header.offset..end],
-                    DecodeMode::Permissive,
-                    &self.limits,
-                )
-                .map_err(|error| error.to_string())?;
+            let decoded = protocol.decode(
+                &ipv6[header.offset..end],
+                DecodeMode::Permissive,
+                &self.limits,
+            )?;
 
             packet.layers.push(Layer {
                 protocol: id,
@@ -304,26 +326,17 @@ impl Catalog {
             _ => return Ok(()),
         };
 
-        let id = ProtocolId::new(name).map_err(|error| error.to_string())?;
-
-        let pipeline = CheckedPipeline::new(&self.registry, &self.bindings, &self.limits);
-
-        let decoded = pipeline
-            .decode(id, upper, DecodeMode::Permissive)
-            .map_err(|error| error.to_string())?;
-
-        for mut layer in decoded.layers {
-            layer.offset += offset + start;
-
-            packet.layers.push(layer);
-        }
-
-        packet.payload = decoded.payload;
-
-        Ok(())
+        crate::pipeline::PacketPipeline::new(&self.registry, &self.bindings, &self.limits)
+            .decode_into(
+                packet,
+                ProtocolId::new(name)?,
+                upper,
+                offset + start,
+                DecodeMode::Permissive,
+            )
     }
 
-    fn extend_udp(&self, packet: &mut Packet, bytes: &[u8]) -> Result<(), String> {
+    fn extend_udp(&self, packet: &mut Packet, bytes: &[u8]) -> CoreResult<()> {
         let Some(last) = packet.layers.last() else {
             return Ok(());
         };
@@ -334,7 +347,10 @@ impl Catalog {
 
         let offset = last.offset;
 
-        let datagram = bytes.get(offset..).ok_or("Invalid UDP offset")?;
+        let datagram = bytes.get(offset..).ok_or_else(|| Error::MalformedPacket {
+            offset,
+            reason: "Invalid UDP offset".into(),
+        })?;
 
         if datagram.len() < 8 {
             return Ok(());
@@ -353,7 +369,7 @@ impl Catalog {
         let mut candidates = Vec::new();
 
         if let Some(name) = application::select(datagram) {
-            candidates.push(ProtocolId::new(name).map_err(|error| error.to_string())?);
+            candidates.push(ProtocolId::new(name)?);
         }
 
         for binding in &self.udp_bindings {
@@ -362,15 +378,45 @@ impl Catalog {
             }
         }
 
+        if candidates.is_empty() || packet.payload.is_empty() {
+            return Ok(());
+        }
+        self.limits.check_layers(packet.layers.len() + 1)?;
+        let parents: Vec<_> = packet
+            .layers
+            .iter()
+            .map(|layer| ParentLayer {
+                protocol: &layer.protocol,
+                fields: &layer.fields,
+            })
+            .collect();
+        let context = DecodeContext {
+            parents: &parents,
+            offset: offset + 8,
+            mode: DecodeMode::Permissive,
+            limits: &self.limits,
+        };
         for id in candidates {
-            let protocol = self.registry.get(&id).map_err(|error| error.to_string())?;
-
-            let Ok(decoded) = protocol.decode(&datagram[8..], DecodeMode::Permissive, &self.limits)
-            else {
-                continue;
+            let protocol = self.registry.get(&id)?;
+            let decoded = match protocol.decode_with_context(&datagram[8..], &context) {
+                Ok(decoded) => decoded,
+                Err(
+                    Error::UnexpectedEof { .. }
+                    | Error::InvalidField { .. }
+                    | Error::InvalidLength { .. }
+                    | Error::InvalidChecksum { .. }
+                    | Error::MalformedPacket { .. }
+                    | Error::UnknownProtocol { .. }
+                    | Error::UnsupportedProtocol { .. }
+                    | Error::UnsupportedOperation { .. },
+                ) => continue,
+                Err(error) => return Err(error),
             };
 
-            if decoded.consumed != packet.payload.len() || decoded.consumed == 0 {
+            if decoded.consumed != packet.payload.len()
+                || decoded.consumed == 0
+                || protocol.trailer_len(&decoded.fields) != 0
+            {
                 continue;
             }
 
@@ -412,10 +458,15 @@ impl Catalog {
     }
 
     pub fn encode(&self, packet: &Packet, policy: WirePolicy) -> Result<WirePacket, String> {
+        self.try_encode(packet, policy)
+            .map_err(|error| error.to_string())
+    }
+
+    /// Encode with the same dependency rules as `encode`, preserving typed failures.
+    pub fn try_encode(&self, packet: &Packet, policy: WirePolicy) -> CoreResult<WirePacket> {
         if self.dependencies.is_empty() || policy.mode != crate::wire::WireMode::Automatic {
             return CheckedPipeline::new(&self.registry, &self.bindings, &self.limits)
-                .encode(packet, policy)
-                .map_err(|error| error.to_string());
+                .encode(packet, policy);
         }
         crate::pipeline::PacketPipeline::new(&self.registry, &self.bindings, &self.limits)
             .encode_resolved(
@@ -432,7 +483,6 @@ impl Catalog {
                         })
                 }),
             )
-            .map_err(|error| error.to_string())
     }
 
     pub fn set_field(
