@@ -183,7 +183,7 @@ impl UnifiedApp {
     }
 
     fn completion(&mut self) {
-        let (row, column) = self.editor.cursor();
+        let tui_textarea::DataCursor(row, column) = self.editor.cursor();
 
         let prefix: String = self.editor.lines()[row].chars().take(column).collect();
 
@@ -1375,6 +1375,19 @@ mod advanced_workspace_integration_tests {
         assert_eq!(app.view, View::Capture);
         assert_eq!(app.focus, 1);
         assert!(app.command_popup.is_none());
+    }
+
+    #[test]
+    fn completion_uses_character_position_on_the_current_line() {
+        let mut app = UnifiedApp::new();
+        app.editor
+            .insert_str("// first line\nprint(\"سلام 世界\"); sniff_statu;");
+        app.editor.move_cursor(tui_textarea::CursorMove::Back);
+        app.completion();
+        assert_eq!(
+            app.source(),
+            "// first line\nprint(\"سلام 世界\"); sniff_status;"
+        );
     }
 
     #[test]

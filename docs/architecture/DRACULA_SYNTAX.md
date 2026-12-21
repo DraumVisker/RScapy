@@ -3,7 +3,7 @@
 
 Version: 0.7.0-alpha.6.1
 
-The unified TUI retains tui-textarea for editing,
+The current unified TUI uses `ratatui-textarea` (local crate alias `tui_textarea`) for editing,
 cursor movement, selection and multiline input.
 
 The syntax module classifies Rhai source tokens

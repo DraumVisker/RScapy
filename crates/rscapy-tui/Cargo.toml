@@ -17,9 +17,9 @@ rscapy-script = { path = "../rscapy-script", version = "=1.0.0-rc.1" }
 rscapy-shell = { path = "../rscapy-shell", version = "=1.0.0-rc.1" }
 tempfile = "3"
 serde_json = "1"
-tui-textarea = "=0.7.0"
-crossterm = "=0.28.1"
-ratatui = "=0.29.0"
+tui-textarea = { package = "ratatui-textarea", version = "=0.9.5" }
+crossterm = "=0.29.0"
+ratatui = { version = "=0.30.2", default-features = false, features = ["crossterm", "underline-color"] }
 
 [lints]
 workspace = true
