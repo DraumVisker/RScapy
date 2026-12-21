@@ -26,8 +26,18 @@ pub struct PacketDifference {
     pub omitted: usize,
 }
 
+/// Source metadata is independent of the current editing revision.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PacketMetadata {
+    /// Capture time, or creation time for a locally constructed packet.
+    pub time_micros: i64,
+    pub wirelen: Option<u32>,
+    pub link_type: Option<i32>,
+}
+
 #[derive(Debug, Clone)]
 pub struct PacketDocument {
+    metadata: PacketMetadata,
     original: Vec<u8>,
 
     current: Vec<u8>,
@@ -43,11 +53,50 @@ pub struct PacketDocument {
 
 impl PacketDocument {
     pub fn new(bytes: Vec<u8>, max_size: usize) -> Result<Self, String> {
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+        let micros = match now {
+            Ok(elapsed) => elapsed.as_micros() as i128,
+            Err(before) => -(before.duration().as_micros() as i128),
+        };
+        let metadata = PacketMetadata {
+            time_micros: i64::try_from(micros).map_err(|_| "Creation time overflow")?,
+            wirelen: None,
+            link_type: None,
+        };
+        Self::with_metadata(bytes, max_size, metadata)
+    }
+
+    pub fn from_capture(
+        bytes: Vec<u8>,
+        max_size: usize,
+        seconds: i64,
+        microseconds: i64,
+        wirelen: u32,
+        link_type: i32,
+    ) -> Result<Self, String> {
+        if !(0..1_000_000).contains(&microseconds) || bytes.len() > wirelen as usize {
+            return Err("Invalid capture metadata".into());
+        }
+        let micros = i128::from(seconds) * 1_000_000 + i128::from(microseconds);
+        let metadata = PacketMetadata {
+            time_micros: i64::try_from(micros).map_err(|_| "Capture time overflow")?,
+            wirelen: Some(wirelen),
+            link_type: Some(link_type),
+        };
+        Self::with_metadata(bytes, max_size, metadata)
+    }
+
+    fn with_metadata(
+        bytes: Vec<u8>,
+        max_size: usize,
+        metadata: PacketMetadata,
+    ) -> Result<Self, String> {
         if max_size == 0 || max_size > 16 * 1024 * 1024 || bytes.len() > max_size {
             return Err("Invalid packet resource limit".into());
         }
 
         Ok(Self {
+            metadata,
             original: bytes.clone(),
 
             current: bytes,
@@ -68,6 +117,26 @@ impl PacketDocument {
 
     pub fn original(&self) -> &[u8] {
         &self.original
+    }
+
+    pub fn metadata(&self) -> PacketMetadata {
+        self.metadata
+    }
+
+    /// Fork an independent revision without copying the undo/redo stacks.
+    pub fn snapshot_with_bytes(&self, bytes: Vec<u8>) -> Result<Self, String> {
+        if bytes.len() > self.max_size {
+            return Err("Packet size limit exceeded".into());
+        }
+        Ok(Self {
+            metadata: self.metadata,
+            original: self.original.clone(),
+            current: bytes,
+            max_size: self.max_size,
+            undo: Vec::new(),
+            redo: Vec::new(),
+            max_history: self.max_history,
+        })
     }
 
     pub fn is_modified(&self) -> bool {
@@ -125,7 +194,7 @@ impl PacketDocument {
     }
 
     pub fn remove_layer_raw(&mut self, first: &str, index: usize) -> Result<(), String> {
-        let catalog = Catalog::standard()?;
+        let catalog = Catalog::current()?;
 
         let decoded = catalog.decode(first, &self.current)?;
 
@@ -140,7 +209,7 @@ impl PacketDocument {
         index: usize,
         bytes: &[u8],
     ) -> Result<(), String> {
-        let catalog = Catalog::standard()?;
+        let catalog = Catalog::current()?;
 
         let decoded = catalog.decode(first, &self.current)?;
 

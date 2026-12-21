@@ -298,3 +298,72 @@ Live request-response: Pending
 Stable release approval: Pending
 Publication: DISABLED
 Log: .local/logs/beta-release-20261220-083901-905959.log
+
+RScapy First Release Candidate
+Version: 1.0.0-rc.1
+Date: 2026-12-20T08:50:29.700445
+Baseline: 0.9.0-beta.1
+Baseline tests: 874
+Validated tests: 877
+Total: 117 | Implemented: 46 | Partial: 43 | Planned: 28
+Registered protocols: 17
+Workspace packages: 16
+Formatting: PASS
+Cargo check: PASS
+Strict Clippy: PASS
+Workspace tests: PASS
+Documentation tests: PASS
+Offline SDK: PASS
+Individual SDK features: PASS
+All SDK features: PASS
+Standalone SDK example: PASS
+Bounded parser regression: PASS
+Package metadata: PASS
+Release build: PASS
+Cargo audit: PASS
+Cargo deny: NOT CONFIGURED
+Secret scan: NOT RUN
+Sensitive historical paths: 0
+Stable release: BLOCKED
+Public publication: DISABLED
+
+Remaining release gates:
+- Dependency license policy not configured
+- Full Git content secret scan not performed
+- Project license approval and text required
+- Normalized crates.io package verification pending
+- Remote CI acceptance pending
+- Authorized live network acceptance pending
+- Live request-response must be completed or excluded from stable scope
+- Comprehensive fuzzing and benchmark review pending
+- Final stable API compatibility review pending
+- Manual workspace acceptance pending
+- Private vulnerability reporting channel pending
+- Explicit public release approval pending
+
+Log: .local/logs/release-candidate-20261220-084851-188112.log
+
+RC1 Capture Dashboard Recovery
+Date: 2026-12-20T09:33:21.842566
+Version: 1.0.0-rc.1
+Validated tests: 885
+Total: 117 | Implemented: 46 | Partial: 43 | Planned: 28
+Formatting: PASS
+Cargo check: PASS
+Strict Clippy: PASS
+Archive retention tests: PASS
+2048-record serialization regression: PASS
+Truncated record serialization: PASS
+Malformed content serialization: PASS
+Empty captured payload serialization: PASS
+Workspace tests: PASS
+Documentation tests: PASS
+Offline SDK: PASS
+Release build: PASS
+License: MIT OR Apache-2.0
+License metadata: PASS
+Cargo audit: PASS
+Live dashboard acceptance: Pending
+Zero packet loss guarantee: Not possible
+Stable publication: BLOCKED
+Log: .local/logs/capture-recovery-20261220-093212-108147.log

@@ -1,0 +1,57 @@
+
+# Dracula Keyboard Shortcuts
+
+| Shortcut | Action |
+|---|---|
+| F1 | Editor |
+| F2 | Console |
+| F3 | History |
+| F4 | API help |
+| F5 | Execute script |
+| F6 | Inspector |
+| F7 | Hex |
+| F8 | API completion |
+| F9 | Clear console |
+| F10 | Exit |
+| F11 | Reserved |
+| F12 | One-shot network authorization |
+| Ctrl+Shift+S | Live capture configuration |
+| Ctrl+Shift+C | Toggle live dashboard |
+| Ctrl+Shift+B | Foreground / Background |
+| Ctrl+X | Stop capture |
+| Ctrl+P | Command palette |
+| Ctrl+T | Protocol tree |
+| Ctrl+H | Protocol colors |
+| Ctrl+G | Selected-layer hex |
+| Alt+G | Open or close the graph panel |
+| Ctrl+R | Reset panel layout |
+| Ctrl+Left / Right | Resize columns |
+| Ctrl+Up / Down | Resize rows |
+| Space | Pause live display |
+| Enter | Inspect selected live record |
+| Escape | Back or hide dashboard |
+
+Capture continues when the dashboard is hidden.
+
+Ctrl+Shift+B is an alternative when the terminal
+intercepts Ctrl+Shift+C for clipboard copying.
+
+## Graph panel
+
+Run a script with **F5**, then press **Alt+G**. This read-only panel uses the [workspace packet or list](VISUALIZATION.md#dracula-graph-panel), not a continuously updating capture.
+
+| Shortcut | Action |
+|---|---|
+| Tab / Shift+Tab | Next / previous view, wrapping at either end |
+| 1 / 2 / 3 | Layers / conversations / timeline |
+| 4 / 5 / 6 | Sequence / Afterglow / protocols |
+| 7 / 8 / 9 | Histogram / bandwidth / length |
+| Up / Down, left click | Move one row or select a visible row |
+| Page Up / Page Down, Home / End | Move one page or jump to first / last row |
+| Vertical wheel | Move three rows |
+| Left / Right, horizontal wheel | Pan four columns |
+| + or = / - | Zoom in / out (1×–8×); reset horizontal pan |
+| 0 | Reset zoom and pan, keeping the selected row |
+| Esc or Alt+G | Return to the workspace |
+
+Changing views resets navigation and zoom. **Ctrl+X** still stops an active capture; **F10** exits.

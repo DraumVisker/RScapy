@@ -18,32 +18,10 @@ fn index(value: INT) -> ScriptResult<usize> {
     usize::try_from(value).map_err(|_| error("Invalid capture index"))
 }
 
-fn protocol(link_type: i32, data: &[u8]) -> Result<&'static str, String> {
-    match link_type {
-        1 => Ok("ethernet"),
-
-        228 => Ok("ipv4"),
-
-        229 => Ok("ipv6"),
-
-        12 | 101 => match data.first().map(|byte| byte >> 4) {
-            Some(4) => Ok("ipv4"),
-            Some(6) => Ok("ipv6"),
-
-            _ => Err("Unknown raw IP version".into()),
-        },
-
-        _ => Err("Capture link type not supported by packet decoder".into()),
-    }
-}
+use rscapy_packet::standard::catalog::Catalog;
 
 pub fn get_packet(capture: &CaptureCollection, position: usize) -> Result<NativePacket, String> {
-    let record = capture.get(position)?;
-
-    NativePacket::from_bytes(
-        protocol(record.link_type, &record.data)?,
-        record.data.clone(),
-    )
+    NativePacket::from_capture(capture.get(position)?)
 }
 
 pub fn replace_packet(
@@ -53,7 +31,7 @@ pub fn replace_packet(
 ) -> Result<(), String> {
     let record = capture.get(position)?;
 
-    if protocol(record.link_type, &record.data)? != packet.protocol() {
+    if Catalog::current()?.capture_protocol(record.link_type, &record.data)? != packet.protocol() {
         return Err("Replacement packet link type mismatch".into());
     }
 
@@ -62,22 +40,50 @@ pub fn replace_packet(
 
 pub fn register(engine: &mut Engine) {
     engine.register_type_with_name::<CaptureCollection>("CaptureCollection");
+    crate::async_sniffer::register(engine);
 
     engine.register_fn("rdpcap", |path: &str| -> ScriptResult<CaptureCollection> {
         CaptureCollection::read(Path::new(path)).map_err(error)
     });
 
     engine.register_fn(
+        "rdpcap",
+        |path: &str, count: INT| -> ScriptResult<CaptureCollection> {
+            if count == -1 {
+                return CaptureCollection::read(Path::new(path)).map_err(error);
+            }
+            let count = usize::try_from(count).map_err(|_| error("Invalid capture count"))?;
+            CaptureCollection::read_prefix(Path::new(path), count).map_err(error)
+        },
+    );
+    engine.register_indexer_get(
+        |capture: &mut CaptureCollection, position: INT| -> ScriptResult<NativePacket> {
+            let position = if position < 0 {
+                capture.len() as INT + position
+            } else {
+                position
+            };
+            get_packet(capture, index(position)?).map_err(error)
+        },
+    );
+
+    engine.register_fn(
         "wrpcap",
         |path: &str, capture: CaptureCollection| -> ScriptResult<()> {
-            capture.write_pcap(Path::new(path)).map_err(error)
+            let catalog = Catalog::current().map_err(error)?;
+            capture
+                .write_pcap_with_links(Path::new(path), catalog.link_types())
+                .map_err(error)
         },
     );
 
     engine.register_fn(
         "wrpcapng",
         |path: &str, capture: CaptureCollection| -> ScriptResult<()> {
-            capture.write_pcapng(Path::new(path)).map_err(error)
+            let catalog = Catalog::current().map_err(error)?;
+            capture
+                .write_pcapng_with_links(Path::new(path), catalog.link_types())
+                .map_err(error)
         },
     );
 

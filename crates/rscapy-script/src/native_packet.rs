@@ -1,8 +1,11 @@
-use rhai::{Blob, Engine, EvalAltResult, INT};
+use rhai::{Blob, Dynamic, Engine, EvalAltResult, INT};
 
 use rscapy_packet::standard::{
-    construction, dependency::ResolutionPolicy, dependency_ip::ExplicitIpv4Udp,
-    lifecycle::PacketDocument, unified, workbench,
+    construction,
+    dependency::ResolutionPolicy,
+    dependency_ip::ExplicitIpv4Udp,
+    lifecycle::{PacketDocument, PacketMetadata},
+    unified, workbench,
 };
 
 const MAX_PACKET: usize = 65535;
@@ -48,11 +51,35 @@ pub struct NativePacket {
 
 impl NativePacket {
     pub fn from_bytes(protocol: &str, data: Vec<u8>) -> Result<Self, String> {
-        if data.is_empty() {
+        let id = rscapy_packet::payload::protocol_id(protocol);
+        Self::from_document(&id, PacketDocument::new(data, MAX_PACKET)?)
+    }
+
+    pub fn from_capture(record: &rscapy_pcap::reader::CaptureRecord) -> Result<Self, String> {
+        if record.data.len() != record.captured_length as usize || record.data.len() > MAX_PACKET {
+            return Err("Invalid captured packet length".into());
+        }
+        let catalog = rscapy_packet::standard::catalog::Catalog::current()?;
+        let protocol = catalog.capture_protocol(record.link_type, &record.data)?;
+        let document = PacketDocument::from_capture(
+            record.data.clone(),
+            MAX_PACKET,
+            record.seconds,
+            record.microseconds,
+            record.original_length,
+            record.link_type,
+        )?;
+        Self::from_document(protocol, document)
+    }
+
+    pub(crate) fn snapshot_with_bytes(&self, data: Vec<u8>) -> Result<Self, String> {
+        Self::from_document(self.protocol(), self.document.snapshot_with_bytes(data)?)
+    }
+
+    fn from_document(protocol: &str, document: PacketDocument) -> Result<Self, String> {
+        if document.bytes().is_empty() {
             return Err("Empty packet".into());
         }
-
-        let document = PacketDocument::new(data, MAX_PACKET)?;
 
         let packet = unified::decode(protocol, document.bytes())?;
 
@@ -74,26 +101,35 @@ impl NativePacket {
         self.document.bytes()
     }
 
+    pub fn metadata(&self) -> PacketMetadata {
+        self.document.metadata()
+    }
+
+    pub fn original(&self) -> &[u8] {
+        self.document.original()
+    }
+
     pub fn summary(&self) -> Result<String, String> {
         let (_, report) = unified::inspect(&self.protocol, self.bytes())?;
 
         Ok(bounded(rscapy_packet::analysis::display::summary(&report)))
     }
 
+    pub fn graph(&self, format: &str) -> Result<String, String> {
+        let packet = unified::decode(self.protocol(), self.bytes())?;
+        rscapy_packet::analysis::graph::PacketGraph::layers(&packet)?.render(format)
+    }
+
     pub fn show(&self) -> Result<String, String> {
         let (_, report) = unified::inspect(&self.protocol, self.bytes())?;
 
-        let mut result = rscapy_packet::analysis::display::summary(&report);
+        Ok(bounded(rscapy_packet::analysis::display::details(&report)))
+    }
 
-        result.push(char::from(10));
-
-        result.push_str(&rscapy_packet::analysis::display::tree(&report));
-
-        result.push(char::from(10));
-
-        result.push_str(&rscapy_packet::analysis::display::diagnose(&report));
-
-        Ok(bounded(result))
+    pub fn show2(&self) -> Result<String, String> {
+        unified::decode(&self.protocol, self.bytes())?
+            .show2()
+            .map(bounded)
     }
 
     pub fn hexdump(&self) -> String {
@@ -273,6 +309,17 @@ pub fn register(engine: &mut Engine) {
         |packet: &mut NativePacket| -> ScriptResult<String> { packet.show().map_err(error) },
     );
 
+    engine.register_fn(
+        "show2",
+        |packet: &mut NativePacket| -> ScriptResult<String> { packet.show2().map_err(error) },
+    );
+
+    engine.register_fn("graph", |packet: &mut NativePacket| {
+        packet.graph("text").map_err(error)
+    });
+    engine.register_fn("graph", |packet: &mut NativePacket, format: &str| {
+        packet.graph(format).map_err(error)
+    });
     engine.register_fn("hexdump", |packet: &mut NativePacket| packet.hexdump());
 
     engine.register_fn("to_hex", |packet: &mut NativePacket| packet.to_hex());
@@ -325,6 +372,27 @@ pub fn register(engine: &mut Engine) {
         packet.reset().map_err(error)
     });
 
+    engine.register_get("original", |packet: &mut NativePacket| {
+        packet.original().to_vec()
+    });
+    engine.register_get("time", |packet: &mut NativePacket| {
+        packet.metadata().time_micros as f64 / 1_000_000.0
+    });
+    engine.register_get("time_micros", |packet: &mut NativePacket| {
+        packet.metadata().time_micros
+    });
+    engine.register_get("wirelen", |packet: &mut NativePacket| {
+        packet
+            .metadata()
+            .wirelen
+            .map_or(Dynamic::UNIT, |n| Dynamic::from(INT::from(n)))
+    });
+    engine.register_get("link_type", |packet: &mut NativePacket| {
+        packet
+            .metadata()
+            .link_type
+            .map_or(Dynamic::UNIT, |n| Dynamic::from(INT::from(n)))
+    });
     engine.register_get("length", |packet: &mut NativePacket| -> INT {
         packet.bytes().len() as INT
     });

@@ -76,6 +76,16 @@ x + 1",
 }
 
 #[test]
+fn invalid_history_does_not_replace_previous_file() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("history.json");
+    views::save_history(&path, &["previous".into()]).unwrap();
+    assert!(views::save_history(&path, &["x".repeat(views::MAX_BLOCK_SIZE + 1)]).is_err());
+    assert!(views::save_history(&path, &vec![String::new(); views::MAX_HISTORY + 1]).is_err());
+    assert_eq!(views::load_history(&path).unwrap(), ["previous"]);
+}
+
+#[test]
 fn history_rejects_corrupted_file() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("history.json");

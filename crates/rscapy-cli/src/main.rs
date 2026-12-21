@@ -241,7 +241,16 @@ fn main() -> std::process::ExitCode {
 
     if matches!(
         analysis_arguments.first().map(String::as_str),
-        Some("inspect" | "inspect-pcap" | "analysis-help")
+        Some(
+            "inspect"
+                | "inspect-pcap"
+                | "analysis-help"
+                | "graph-packet"
+                | "graph-pcap"
+                | "chart-pcap"
+                | "pdfdump"
+                | "psdump"
+        )
     ) {
         return match analysis_cli::execute(&analysis_arguments) {
             Ok(()) => std::process::ExitCode::SUCCESS,

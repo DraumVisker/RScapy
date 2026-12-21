@@ -117,13 +117,9 @@ impl Workbench {
     }
 
     pub fn load(&mut self, protocol: &str, bytes: Vec<u8>) -> Result<(), String> {
-        let registry = unified::registry()?;
-
-        if !registry
-            .list()
-            .iter()
-            .any(|metadata| metadata.id.as_str() == protocol)
-        {
+        let catalog = super::catalog::Catalog::current()?;
+        let protocol = catalog.resolve_id(protocol).map_err(|e| e.to_string())?;
+        if !catalog.registry.contains(&protocol) {
             return Err("Unknown protocol".into());
         }
 
@@ -133,7 +129,7 @@ impl Workbench {
 
         let candidate = PacketDocument::new(bytes, MAX_PACKET)?;
 
-        unified::decode(protocol, candidate.bytes())?;
+        catalog.decode(protocol.as_str(), candidate.bytes())?;
 
         self.packet = Some(candidate);
         self.protocol = protocol.to_string();
@@ -146,17 +142,7 @@ impl Workbench {
 
         let (_, report) = unified::inspect(&self.protocol, packet.bytes())?;
 
-        let mut result = crate::analysis::display::summary(&report);
-
-        result.push(char::from(10));
-
-        result.push_str(&crate::analysis::display::tree(&report));
-
-        result.push(char::from(10));
-
-        result.push_str(&crate::analysis::display::diagnose(&report));
-
-        Ok(bounded(result))
+        Ok(bounded(crate::analysis::display::details(&report)))
     }
 
     pub fn hex(&self) -> String {

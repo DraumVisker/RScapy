@@ -21,7 +21,7 @@ fn edited_packet(packet: &NativePacket, edit: ByteEdit) -> ScriptResult<NativePa
         .apply(packet.bytes())
         .map_err(|failure| error(failure.to_string()))?;
 
-    NativePacket::from_bytes(packet.protocol(), bytes).map_err(error)
+    packet.snapshot_with_bytes(bytes).map_err(error)
 }
 
 pub fn register(engine: &mut Engine) {

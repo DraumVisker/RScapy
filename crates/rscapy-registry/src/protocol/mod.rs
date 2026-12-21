@@ -25,6 +25,12 @@ pub trait Protocol: Send + Sync {
         None
     }
 
+    /// Bytes at the end of the remaining frame that belong to this layer,
+    /// not to the next decoder or the opaque payload.
+    fn trailer_len(&self, _fields: &Fields) -> usize {
+        0
+    }
+
     fn decode_with_context(
         &self,
         data: &[u8],

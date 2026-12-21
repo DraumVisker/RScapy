@@ -84,6 +84,15 @@ pub fn summary(report: &AnalysisReport) -> String {
     )
 }
 
+pub fn details(report: &AnalysisReport) -> String {
+    format!(
+        "{}\n{}\n{}",
+        summary(report),
+        tree(report),
+        diagnose(report)
+    )
+}
+
 pub fn tree(report: &AnalysisReport) -> String {
     let mut output = String::new();
 
@@ -171,6 +180,49 @@ pub fn diagnose(report: &AnalysisReport) -> String {
     output
 }
 
+/// Single-line hexadecimal and printable ASCII columns, without terminal escapes.
+pub fn linehexdump(data: &[u8], only_ascii: bool, only_hex: bool) -> String {
+    let mut output = String::new();
+    if !only_ascii {
+        for (index, byte) in data.iter().enumerate() {
+            if index != 0 {
+                output.push(' ');
+            }
+            let _ = write!(output, "{byte:02X}");
+        }
+        if !only_hex {
+            output.push_str("  ");
+        }
+    }
+    if !only_hex {
+        output.extend(data.iter().map(|&byte| match byte {
+            32..=126 => char::from(byte),
+            _ => '.',
+        }));
+    }
+    output
+}
+
+/// Lowercase hexadecimal bytes suitable for a C initializer.
+pub fn chexdump(data: &[u8]) -> String {
+    let mut output = String::new();
+    for (index, byte) in data.iter().enumerate() {
+        if index != 0 {
+            output.push_str(", ");
+        }
+        let _ = write!(output, "0x{byte:02x}");
+    }
+    output
+}
+
+pub fn repr_hex(data: &[u8]) -> String {
+    let mut output = String::with_capacity(data.len() * 2);
+    for byte in data {
+        let _ = write!(output, "{byte:02x}");
+    }
+    output
+}
+
 pub fn hexdump(data: &[u8], limit: usize) -> String {
     let mut output = String::new();
 
@@ -229,7 +281,8 @@ pub fn bindump(data: &[u8], limit: usize) -> String {
 pub fn format_protocol_value(protocol: &str, field: &str, value: &FieldValue) -> String {
     if let FieldValue::Bytes(bytes) = value {
         match (protocol, field, bytes.len()) {
-            ("ethernet", "src" | "dst", 6) => {
+            ("ethernet", "src" | "dst", 6)
+            | ("dot11", "addr1" | "addr2" | "addr3" | "addr4", 6) => {
                 return bytes
                     .iter()
                     .map(|byte| format!("{byte:02x}"))

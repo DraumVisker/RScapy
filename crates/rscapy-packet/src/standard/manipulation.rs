@@ -55,7 +55,7 @@ pub fn edit_unsigned_ip(
         _ => return Err("Expected IPv4 or IPv6 packet".into()),
     };
 
-    let catalog = Catalog::standard()?;
+    let catalog = Catalog::current()?;
 
     let mut packet = catalog.decode(first, original)?;
 

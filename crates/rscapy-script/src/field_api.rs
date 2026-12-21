@@ -4,7 +4,10 @@ use rscapy_fields::value::FieldValue;
 
 use rscapy_packet::{
     field_engine::{self, LayerSnapshot},
-    standard::layer_engine::{self, ExtensionType},
+    standard::{
+        layer_engine::{self, ExtensionType},
+        unified,
+    },
 };
 
 use crate::native_packet::NativePacket;
@@ -70,7 +73,7 @@ fn dynamic(value: &FieldValue, depth: usize) -> ScriptResult<Dynamic> {
     }
 }
 
-fn layer_map(layer: LayerSnapshot) -> ScriptResult<Map> {
+pub(crate) fn layer_map(layer: LayerSnapshot) -> ScriptResult<Map> {
     let mut fields = Map::new();
 
     for (name, value) in layer.fields {
@@ -92,29 +95,71 @@ fn layer_map(layer: LayerSnapshot) -> ScriptResult<Map> {
     Ok(map)
 }
 
+fn layer_by_index(packet: &mut NativePacket, position: INT) -> ScriptResult<Map> {
+    let layer = field_engine::inspect_layer(packet.protocol(), packet.bytes(), index(position)?)
+        .map_err(error)?;
+    layer_map(layer)
+}
+
+fn layer_by_name(packet: &mut NativePacket, name: &str) -> ScriptResult<Map> {
+    let layer =
+        field_engine::find_layer(packet.protocol(), packet.bytes(), name, 0).map_err(error)?;
+    layer_map(layer)
+}
+
+fn neighbor(packet: &mut NativePacket, position: INT, outer: bool) -> ScriptResult<Dynamic> {
+    let position = index(position)?;
+    let decoded = unified::decode(packet.protocol(), packet.bytes()).map_err(error)?;
+    let layer = if outer {
+        decoded.underlayer(position)
+    } else {
+        decoded.payload_of(position)
+    };
+    match layer {
+        Some(layer) => Ok(Dynamic::from(layer_map(layer)?)),
+        None => Ok(Dynamic::UNIT),
+    }
+}
+
 pub fn register(engine: &mut Engine) {
-    // Inspect by index.
-
+    engine.register_get("payload", |packet: &mut NativePacket| {
+        neighbor(packet, 0, false)
+    });
+    engine.register_fn("payload_of", |packet: &mut NativePacket, position: INT| {
+        neighbor(packet, position, false)
+    });
+    engine.register_fn("underlayer", |packet: &mut NativePacket, position: INT| {
+        neighbor(packet, position, true)
+    });
     engine.register_fn(
-        "getlayer",
-        |packet: &mut NativePacket, position: INT| -> ScriptResult<Map> {
-            let layer =
-                field_engine::inspect_layer(packet.protocol(), packet.bytes(), index(position)?)
-                    .map_err(error)?;
-
-            layer_map(layer)
+        "sprintf",
+        |packet: &mut NativePacket, template: &str| -> ScriptResult<String> {
+            let decoded = unified::decode(packet.protocol(), packet.bytes()).map_err(error)?;
+            decoded.sprintf(template).map_err(error)
         },
     );
-
-    // Inspect by protocol name.
-
+    engine.register_fn("getlayer", layer_by_index);
+    engine.register_fn("getlayer", layer_by_name);
+    engine.register_indexer_get(layer_by_index);
+    engine.register_indexer_get(layer_by_name);
+    engine.register_fn("firstlayer", |packet: &mut NativePacket| {
+        layer_by_index(packet, 0)
+    });
     engine.register_fn(
-        "getlayer",
-        |packet: &mut NativePacket, name: &str| -> ScriptResult<Map> {
-            let layer = field_engine::find_layer(packet.protocol(), packet.bytes(), name, 0)
-                .map_err(error)?;
-
-            layer_map(layer)
+        "lastlayer",
+        |packet: &mut NativePacket| -> ScriptResult<Map> {
+            let decoded = unified::decode(packet.protocol(), packet.bytes()).map_err(error)?;
+            layer_map(decoded.lastlayer().ok_or_else(|| error("Empty packet"))?)
+        },
+    );
+    engine.register_fn(
+        "getfieldval",
+        |packet: &mut NativePacket, name: &str| -> ScriptResult<Dynamic> {
+            let decoded = unified::decode(packet.protocol(), packet.bytes()).map_err(error)?;
+            let value = decoded
+                .getfieldval(name)
+                .ok_or_else(|| error("Unknown public field"))?;
+            dynamic(&value, 0)
         },
     );
 

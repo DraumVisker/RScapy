@@ -2,10 +2,16 @@ use rscapy_core::{
     limits::ResourceLimits,
     types::{DecodeMode, ProtocolId},
 };
+use std::collections::BTreeMap;
 
 use rscapy_fields::value::FieldValue;
 
-use rscapy_registry::{binding::LayerBindings, discovery::ProtocolRegistry, protocol::Protocol};
+use rscapy_registry::{
+    binding::{BindingKey, LayerBindings},
+    discovery::ProtocolRegistry,
+    protocol::Protocol,
+    schema::validate_edit,
+};
 
 use crate::{
     checked::CheckedPipeline,
@@ -32,6 +38,7 @@ impl UdpBinding {
     }
 }
 
+#[derive(Clone)]
 pub struct Catalog {
     pub registry: ProtocolRegistry,
 
@@ -40,22 +47,124 @@ pub struct Catalog {
     pub limits: ResourceLimits,
 
     udp_bindings: Vec<UdpBinding>,
+    aliases: BTreeMap<ProtocolId, ProtocolId>,
+    link_types: rscapy_core::linktype::CaptureLinkTypes,
+    dependencies: BTreeMap<ProtocolId, super::dependency::DependencyGraph>,
 }
 
 impl Catalog {
     pub fn standard() -> Result<Self, String> {
         Ok(Self {
-            registry: unified::registry()?,
+            registry: unified::standard_registry()?,
 
             bindings: LayerBindings::default(),
 
             limits: ResourceLimits::default(),
 
             udp_bindings: Vec::new(),
+            aliases: BTreeMap::new(),
+            link_types: Default::default(),
+            dependencies: BTreeMap::new(),
         })
     }
 
+    pub fn resolve_id(&self, name: &str) -> rscapy_core::error::Result<ProtocolId> {
+        let id = ProtocolId::new(name)?;
+        if let Some(target) = self.aliases.get(&id) {
+            return Ok(target.clone());
+        }
+        ProtocolId::new(crate::payload::standard_id(id.as_str()))
+    }
+
+    fn check_name(&self, id: &ProtocolId) -> Result<(), String> {
+        if id.as_str() == "raw"
+            || self.aliases.contains_key(id)
+            || crate::payload::standard_id(id.as_str()) != id.as_str()
+        {
+            return Err(format!("Reserved protocol name: {id}"));
+        }
+        Ok(())
+    }
+
+    pub fn register_alias(&mut self, alias: &str, target: &str) -> Result<(), String> {
+        let id = ProtocolId::new(alias).map_err(|e| e.to_string())?;
+        self.check_name(&id)?;
+        if self.registry.contains(&id) {
+            return Err(format!("Alias conflicts with registered protocol: {id}"));
+        }
+        let target = self.protocol_metadata(target)?.id;
+        self.aliases.insert(id, target);
+        Ok(())
+    }
+
+    pub fn bind_link_type(&mut self, link: i32, target: &str) -> Result<(), String> {
+        let target = self.protocol_metadata(target)?.id;
+        self.link_types.bind(link, target)
+    }
+
+    /// Use the same registered capture roots for reading and exporting files.
+    pub fn link_types(&self) -> &rscapy_core::linktype::CaptureLinkTypes {
+        &self.link_types
+    }
+
+    pub fn capture_protocol(&self, link: i32, bytes: &[u8]) -> Result<&str, String> {
+        self.link_types.resolve(link, bytes)
+    }
+
+    pub(crate) fn validate_configuration(&self) -> Result<(), String> {
+        self.limits.validate().map_err(|e| e.to_string())?;
+        for protocol in self.registry.list() {
+            self.check_name(&protocol.id)?;
+        }
+        for target in self
+            .aliases
+            .values()
+            .chain(self.link_types.targets())
+            .chain(self.udp_bindings.iter().map(|b| &b.protocol))
+        {
+            self.registry.get(target).map_err(|e| e.to_string())?;
+        }
+        for (id, graph) in &self.dependencies {
+            graph.validate_for(&self.protocol_metadata(id.as_str())?)?;
+        }
+        for (key, target) in self.bindings.iter() {
+            self.validate_binding(key, target)?;
+        }
+        Ok(())
+    }
+
+    fn validate_binding(&self, key: &BindingKey, child: &ProtocolId) -> Result<(), String> {
+        let parent = self.registry.get(&key.parent).map_err(|e| e.to_string())?;
+        self.registry.get(child).map_err(|e| e.to_string())?;
+        validate_edit(
+            parent.metadata(),
+            &key.field,
+            &FieldValue::Unsigned(key.value),
+        )
+    }
+
+    /// Register a checked selector for both decoding and automatic draft construction.
+    pub fn bind_layer(
+        &mut self,
+        parent: &str,
+        field: &str,
+        value: u128,
+        child: &str,
+    ) -> Result<(), String> {
+        let key = BindingKey {
+            parent: self.resolve_id(parent).map_err(|e| e.to_string())?,
+            field: field.into(),
+            value,
+        };
+        let child = self.resolve_id(child).map_err(|e| e.to_string())?;
+        self.validate_binding(&key, &child)?;
+        self.bindings
+            .try_bind(key, child)
+            .map_err(|e| e.to_string())
+    }
+
     pub fn register(&mut self, protocol: impl Protocol + 'static) -> Result<(), String> {
+        self.check_name(&protocol.metadata().id)?;
         self.registry
             .register(protocol)
             .map_err(|error| error.to_string())
@@ -65,7 +174,9 @@ impl Catalog {
         &self,
         name: &str,
     ) -> Result<rscapy_core::metadata::ProtocolMetadata, String> {
-        let id = ProtocolId::new(name).map_err(|failure| failure.to_string())?;
+        let id = self
+            .resolve_id(name)
+            .map_err(|failure| failure.to_string())?;
 
         self.registry
             .get(&id)
@@ -82,6 +193,13 @@ impl Catalog {
             return Err("Protocol must be registered before binding".into());
         }
 
+        if self.udp_bindings.iter().any(|b| {
+            b.source == binding.source
+                && b.destination == binding.destination
+                && b.protocol == binding.protocol
+        }) {
+            return Err("Duplicate UDP binding".into());
+        }
         if self.udp_bindings.len() >= 4096 {
             return Err("UDP binding limit exceeded".into());
         }
@@ -92,9 +210,12 @@ impl Catalog {
     }
 
     pub fn decode(&self, first: &str, bytes: &[u8]) -> Result<Packet, String> {
-        let id = ProtocolId::new(first).map_err(|error| error.to_string())?;
-
-        let end = boundary::locate(first, bytes)?.map_or(bytes.len(), |b| b.captured_end);
+        self.limits
+            .check_packet_size(bytes.len())
+            .map_err(|e| e.to_string())?;
+        let id = self.resolve_id(first).map_err(|error| error.to_string())?;
+        self.registry.get(&id).map_err(|e| e.to_string())?;
+        let end = boundary::locate(id.as_str(), bytes)?.map_or(bytes.len(), |b| b.captured_end);
 
         let data = &bytes[..end];
 
@@ -271,9 +392,46 @@ impl Catalog {
         Ok(())
     }
 
+    /// Attach one graph of unsigned field rules to a protocol. The computation
+    /// receives the encoded child and payload; explicit numbers take precedence.
+    pub fn register_dependencies(
+        &mut self,
+        protocol: &str,
+        graph: super::dependency::DependencyGraph,
+    ) -> Result<(), String> {
+        let metadata = self.protocol_metadata(protocol)?;
+        if graph.is_empty() || self.dependencies.contains_key(&metadata.id) {
+            return Err(format!(
+                "Empty or duplicate dependency graph: {}",
+                metadata.id
+            ));
+        }
+        graph.validate_for(&metadata)?;
+        self.dependencies.insert(metadata.id, graph);
+        Ok(())
+    }
+
     pub fn encode(&self, packet: &Packet, policy: WirePolicy) -> Result<WirePacket, String> {
-        CheckedPipeline::new(&self.registry, &self.bindings, &self.limits)
-            .encode(packet, policy)
+        if self.dependencies.is_empty() || policy.mode != crate::wire::WireMode::Automatic {
+            return CheckedPipeline::new(&self.registry, &self.bindings, &self.limits)
+                .encode(packet, policy)
+                .map_err(|error| error.to_string());
+        }
+        crate::pipeline::PacketPipeline::new(&self.registry, &self.bindings, &self.limits)
+            .encode_resolved(
+                packet,
+                policy,
+                Some(&|layer, payload| {
+                    self.dependencies
+                        .get(&layer.protocol)
+                        .map(|graph| graph.resolve_fields(&layer.fields, payload))
+                        .transpose()
+                        .map_err(|reason| rscapy_core::error::Error::InvalidField {
+                            field: layer.protocol.to_string(),
+                            reason,
+                        })
+                }),
+            )
             .map_err(|error| error.to_string())
     }
 
@@ -294,6 +452,11 @@ impl Catalog {
             return Err("Unknown field".into());
         }
 
+        let protocol = self
+            .registry
+            .get(&target.protocol)
+            .map_err(|e| e.to_string())?;
+        validate_edit(protocol.metadata(), name, &value)?;
         let old = target.fields.insert(name.into(), value);
 
         if let Err(error) = resources::validate(packet, &self.limits) {

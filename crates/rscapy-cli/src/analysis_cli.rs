@@ -1,4 +1,68 @@
-use rscapy_packet::standard::workbench;
+use rscapy_packet::{
+    analysis::graph::PacketGraph,
+    standard::{catalog::Catalog, workbench},
+};
+use rscapy_pcap::collection::CaptureCollection;
+use rscapy_script::{native_packet::NativePacket, packet_list::NativePacketList};
+use std::path::Path;
+
+const GRAPH_PACKET: &str = "graph-packet PROTOCOL HEX [text|svg|dot]";
+const GRAPH_PCAP: &str = "graph-pcap PATH [text|svg|dot] [COUNT]";
+
+const CHART_PCAP: &str = "chart-pcap PATH VIEW [FORMAT] [PARAMETER] [COUNT]";
+
+fn read_capture(path: &str, count: Option<&String>) -> Result<CaptureCollection, String> {
+    let path = Path::new(path);
+    match count {
+        Some(count) => CaptureCollection::read_prefix(
+            path,
+            count.parse().map_err(|_| "Expected a count from 1 to 32")?,
+        ),
+        None => CaptureCollection::read(path),
+    }
+}
+
+fn chart(arguments: &[String]) -> Result<String, String> {
+    if !(3..=6).contains(&arguments.len()) {
+        return Err(format!("Usage: {CHART_PCAP}"));
+    }
+    let capture = read_capture(&arguments[1], arguments.get(5))?;
+    let format = arguments.get(3).map_or("text", String::as_str);
+    let parameter = arguments
+        .get(4)
+        .filter(|p| *p != "-")
+        .map_or("", String::as_str);
+    NativePacketList::from_capture(&capture)?.chart(&arguments[2], parameter, format)
+}
+
+fn graph(arguments: &[String]) -> Result<String, String> {
+    let catalog = Catalog::current()?;
+    let format = |index: usize| arguments.get(index).map_or("text", String::as_str);
+    if arguments[0] == "graph-packet" {
+        if !(3..=4).contains(&arguments.len()) {
+            return Err(format!("Usage: {GRAPH_PACKET}"));
+        }
+        let bytes = workbench::parse_hex(&arguments[2])?;
+        let packet = catalog.decode(&arguments[1], &bytes)?;
+        return PacketGraph::layers(&packet)?.render(format(3));
+    }
+    if !(2..=4).contains(&arguments.len()) {
+        return Err(format!("Usage: {GRAPH_PCAP}"));
+    }
+    let capture = read_capture(&arguments[1], arguments.get(3))?;
+    let packets = capture
+        .records()
+        .iter()
+        .enumerate()
+        .map(|(index, record)| {
+            catalog
+                .capture_protocol(record.link_type, &record.data)
+                .and_then(|root| catalog.decode(root, &record.data))
+                .map_err(|e| format!("Record {index}: {e}"))
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+    PacketGraph::conversations(&packets)?.render(format(2))
+}
 
 pub fn execute(arguments: &[String]) -> Result<(), String> {
     match arguments.first().map(String::as_str) {
@@ -19,10 +83,36 @@ pub fn execute(arguments: &[String]) -> Result<(), String> {
             inspect_capture(path)
         }
 
+        Some("graph-packet" | "graph-pcap") => {
+            println!("{}", graph(arguments)?);
+            Ok(())
+        }
+        Some("chart-pcap") => {
+            println!("{}", chart(arguments)?);
+            Ok(())
+        }
+        Some(kind @ ("pdfdump" | "psdump")) => {
+            let [_, protocol, hex, output] = arguments else {
+                return Err(format!("Usage: {kind} PROTOCOL HEX OUTPUT"));
+            };
+            NativePacket::from_bytes(protocol, workbench::parse_hex(hex)?)?
+                .export_layout(kind, Path::new(output))
+        }
         Some("analysis-help") => {
+            println!("{GRAPH_PACKET}");
+            println!("{GRAPH_PCAP}");
+            println!("{CHART_PCAP}");
+            println!("  VIEW: length, plot, diffplot, multiplot, histogram, bandwidth, protocols,");
+            println!("        timeline, sequence, afterglow, conversations");
+            println!("  FORMAT: text (default), svg, or dot (afterglow and conversations only)");
+            println!("  PARAMETER: field, comma-separated fields (multiplot), bin width in bytes");
+            println!("             (histogram), or interval in ms (bandwidth)");
+            println!("  Use - to omit PARAMETER before COUNT (first 1 to 32 packets).");
+            println!("pdfdump PROTOCOL HEX OUTPUT");
+            println!("psdump PROTOCOL HEX OUTPUT");
             println!("inspect PROTOCOL HEX");
             println!("inspect-pcap PATH");
-            println!("Protocols: ethernet, arp, vlan, ipv4, ipv6, tcp, udp, icmp, icmpv6, dns");
+            println!("Use protocol-list to see registered protocols.");
 
             Ok(())
         }
@@ -49,22 +139,9 @@ fn inspect_capture(path: &str) -> Result<(), String> {
             record.captured_length, record.original_length, record.link_type,
         );
 
-        let protocol = match record.link_type {
-            1 => Some("ethernet"),
-
-            12 | 101 => match record.data.first().map(|byte| byte >> 4) {
-                Some(4) => Some("ipv4"),
-                Some(6) => Some("ipv6"),
-                _ => None,
-            },
-
-            228 => Some("ipv4"),
-            229 => Some("ipv6"),
-
-            _ => None,
-        };
-
-        if let Some(protocol) = protocol {
+        if let Ok(protocol) = rscapy_packet::standard::catalog::Catalog::current()?
+            .capture_protocol(record.link_type, &record.data)
+        {
             match workbench::inspect(protocol, &record.data) {
                 Ok(output) => println!("{output}"),
 
@@ -83,4 +160,28 @@ fn inspect_capture(path: &str) -> Result<(), String> {
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::graph;
+
+    #[test]
+    fn graph_capture_uses_arp_addresses_and_checks_bounds() {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../fixtures/pcap/analysis-arp.pcap"
+        );
+        let mut args = vec!["graph-pcap".into(), path.into(), "text".into(), "1".into()];
+        assert!(
+            graph(&args)
+                .unwrap()
+                .contains("192.0.2.10 → 192.0.2.1  |  ARP")
+        );
+        args[3] = "33".into();
+        assert!(graph(&args).is_err());
+        args.pop();
+        args[2] = "html".into();
+        assert!(graph(&args).is_err());
+    }
 }

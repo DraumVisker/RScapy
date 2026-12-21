@@ -1,0 +1,197 @@
+use rscapy_pcap::ngwriter::PcapNgWriter;
+use rscapy_script::{
+    api_inventory, evaluator::ScriptEngine, interactive_runtime::InteractiveRuntime,
+};
+
+fn fixture(records: u64) -> (tempfile::TempDir, String) {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("input.pcapng");
+    let data = ScriptEngine::new()
+        .eval(r#"raw((IP("192.0.2.1", "192.0.2.2") / UDP(42, 9000)).build())"#)
+        .unwrap()
+        .cast::<rhai::Blob>();
+    let mut writer = PcapNgWriter::new(std::fs::File::create(&path).unwrap()).unwrap();
+    let link = writer.add_interface(101, 65535).unwrap();
+    for i in 1..=records {
+        writer.packet(link, i * 1_000_000, 90, &data).unwrap();
+    }
+    writer.finish().unwrap();
+    (dir, format!("let path = {path:?};"))
+}
+
+#[test]
+fn offline_callbacks_and_cached_results() {
+    let (_dir, setup) = fixture(5);
+    let mut runtime = InteractiveRuntime::new();
+    let result = runtime.submit(
+        &(setup
+            + r#"
+        let s = AsyncSniffer(#{offline: path, started_callback: || print("started"),
+            lfilter: |p| p.time > 1.0, prn: |p| p.time_micros,
+            stop_filter: |p| p.time == 3.0});
+        let alias = s;
+        print(s.status());
+        s.start();
+        let capture = alias.join();
+        s.status() == "Completed" && !s.running && s.count == 2 &&
+        capture.length == 2 && capture[0].time == 2.0 && capture[0].wirelen == 90 &&
+        s.results[1].time == 3.0 && s.stop().length == 2 && s.join(0).length == 2
+    "#),
+    );
+    assert!(result.success, "{}", result.output);
+    assert_eq!(
+        result.output.trim(),
+        "Idle\nstarted\n2000000\n3000000\ntrue"
+    );
+    assert_eq!(runtime.capture_job_status(), "Idle");
+}
+
+#[test]
+fn collection_count_after_filter_and_no_storage() {
+    let (_dir, setup) = fixture(5);
+    let result = ScriptEngine::new()
+        .eval(
+            &(setup
+                + r#"
+        let seen = [];
+        let s = AsyncSniffer(#{offline: rdpcap(path), store: false, count: 2,
+            filter: |p| p.time > 1.0, prn: |p| { seen.push(p.time); }});
+        let before = s.results == ();
+        s.start();
+        s.start();
+        before && seen == [2.0, 3.0, 2.0, 3.0] && s.count == 2 && s.join().length == 0
+    "#),
+        )
+        .unwrap();
+    assert!(result.as_bool().unwrap());
+}
+
+#[test]
+fn bounded_prefix_and_callback_error() {
+    let (_dir, setup) = fixture(33);
+    let mut runtime = InteractiveRuntime::new();
+    let result = runtime.submit(
+        &(setup
+            + r#"
+        let s = AsyncSniffer(#{offline: path}); s.start(); s.results.length
+    "#),
+    );
+    assert_eq!(result.output.trim(), "32");
+    let result = runtime
+        .submit(r#"let bad = AsyncSniffer(#{offline: path, stop_filter: |p| 1}); bad.start();"#);
+    assert!(!result.success);
+    assert_eq!(runtime.submit("bad.status()").output.trim(), "Failed");
+    assert_eq!(runtime.submit("bad.results == ()").output.trim(), "true");
+}
+
+#[test]
+fn invalid_options_and_idle_operations_are_rejected() {
+    let mut runtime = InteractiveRuntime::new();
+    for options in [
+        "",
+        "offline: 1",
+        "offline: path, count: 0",
+        "offline: path, count: 33",
+        "offline: path, filter: \"udp\"",
+        "offline: path, iface: \"lo\"",
+        "offline: path, store: 1",
+        "offline: path, typo: true",
+        "iface: \"lo\"",
+    ] {
+        assert!(
+            !runtime
+                .submit(&format!("let path = \"x\"; AsyncSniffer(#{{{options}}})"))
+                .success,
+            "{options}"
+        );
+    }
+    assert!(
+        runtime
+            .submit(r#"let s = AsyncSniffer(#{offline: "x"});"#)
+            .success
+    );
+    for op in ["s.stop()", "s.join()", "s.join(-1)", "s.join(2001)"] {
+        assert!(!runtime.submit(op).success);
+    }
+}
+
+#[test]
+fn live_start_uses_existing_one_shot_gate() {
+    let mut runtime = InteractiveRuntime::new();
+    let result = runtime.submit(r#"let s = AsyncSniffer("lo", "", 1, 100); s.start()"#);
+    assert!(
+        result.output.contains("Live capture disabled"),
+        "{}",
+        result.output
+    );
+    runtime.arm_network();
+    let result = runtime.submit(
+        r#"
+        let bad = AsyncSniffer(#{iface: "lo", filter: "udp", count: 0, timeout_ms: 100});
+        try { bad.start(); } catch (e) { print(e); }
+        sniff_start("lo", "", 0, 100)
+    "#,
+    );
+    assert!(
+        result.output.contains("Capture requires"),
+        "{}",
+        result.output
+    );
+    assert!(result.output.contains("Live capture disabled"));
+    assert_eq!(runtime.capture_job_status(), "Idle");
+}
+
+#[test]
+fn closures_survive_separate_submissions() {
+    let (_dir, setup) = fixture(3);
+    let mut runtime = InteractiveRuntime::new();
+    let result = runtime.submit(
+        &(setup
+            + r#"
+        let min_time = 1.0;
+        let s = AsyncSniffer(#{offline: path, lfilter: |p| p.time > min_time,
+            prn: |p| print(p.time_micros), count: 1});
+    "#),
+    );
+    assert!(result.success, "{}", result.output);
+    let result = runtime.submit("s.start();");
+    assert_eq!(result.output.trim(), "2000000");
+    assert_eq!(runtime.submit("s.stop(false).length").output.trim(), "1");
+}
+
+#[test]
+fn nested_callbacks_fail_without_poisoning_future_runs() {
+    let (_dir, setup) = fixture(1);
+    let mut runtime = InteractiveRuntime::new();
+    let result = runtime.submit(
+        &(setup
+            + r#"
+        let inner = AsyncSniffer(#{offline: path, lfilter: |p| true});
+        let outer = AsyncSniffer(#{offline: path, prn: |p| inner.start()});
+        outer.start();
+    "#),
+    );
+    assert!(!result.success);
+    assert!(
+        result.output.contains("Nested sniffer callbacks"),
+        "{}",
+        result.output
+    );
+    assert_eq!(
+        runtime.submit("inner.start(); inner.count").output.trim(),
+        "1"
+    );
+}
+
+#[test]
+fn discoverable_lifecycle() {
+    let runtime = InteractiveRuntime::new();
+    let names = runtime.complete("AsyncSniffer");
+    for suffix in [
+        "", ".start", ".join", ".stop", ".status", ".results", ".running", ".count",
+    ] {
+        let name = format!("AsyncSniffer{suffix}");
+        assert!(names.contains(&name), "{name}");
+        assert!(api_inventory::user_help_topic(&name).is_ok());
+    }
+}

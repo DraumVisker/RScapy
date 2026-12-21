@@ -1,0 +1,19 @@
+# Live capture dashboard
+
+Open or hide the dashboard with **Ctrl+Shift+C** or **Ctrl+Shift+B**. **Esc** backs out of the current view, then backgrounds the dashboard. Hiding, filtering, pausing and freezing never stop capture. **Ctrl+X** requests a stop; **F10** exits the workspace.
+
+## Recording
+
+**Ctrl+Shift+S** (or **s** in the dashboard) opens settings when capture is stopped. Use **Tab/Shift+Tab** to move between fields, **Up/Down** to select an interface, and **Backspace** to edit. Choose a new `.pcapng` path in a trusted directory. The capture BPF determines which frames are delivered for recording; blank accepts all. **F12** toggles network permission; **Enter** starts when armed.
+
+Optional positive integers: maximum archive bytes, rotation bytes per file, rotation packets per file, maximum files. Blank leaves a limit unset. Byte limits include PCAPNG overhead. Use a rotation size large enough for a whole frame and headers. File count limits segment creation, not packet count. Quotas do not delete old files or cycle over them. Check the dashboard for storage or quota errors.
+
+## Reading the dashboard
+
+- **−/+** or **[/]**: change the chart window (10, 30, 60 or 300 seconds). Each chart shows the latest one-second count and the window peak. The rightmost second may be partial. Each chart scales independently; when space is short, each column shows the maximum of its group of seconds. Bandwidth is captured bytes/s, not wire bits/s. The size bins are separate counts, with inclusive upper bounds.
+- **f**: freeze/resume the metrics snapshot, not the live status, archive counters or packet list. **j** (JSON) and **c** (CSV) write the current snapshot, including when frozen, to a new `metrics-*` file in `.local/captures/`. They use the full metrics history available to the serializer, not just the visible window. They do not export packet contents.
+- **Space**: pause/resume recent rows. **Up/Down**, **PgUp/PgDn** (10 rows), **Home/End** select and pause. Resume to follow the newest match. **Enter** opens raw bytes and attempts to set `selected_packet` in the editor. Navigation scrolls the bytes; **Esc** returns to the paused selection.
+- **b** toggles a bookmark on the selected packet. **B** switches between recent rows and bookmarks. Up to 64 bookmarks retain packet data in memory beyond recent-buffer eviction. They are cleared on a new capture or exit.
+- **/** edits a display-only filter on recent rows or bookmarks. **Enter** applies, **Esc** cancels, **Ctrl+U** then **Enter** clears. Combine terms with spaces (AND), e.g. `len>=128 cap<512 dlt=1 seq!=7 truncated`. `len` is original bytes, `cap` captured bytes, `dlt` numeric link type, `seq` packet number, `truncated` means `cap<len`. Operators: `=`, `==`, `!=`, `<`, `<=`, `>`, `>=`. No spaces inside a term. This is not BPF or an archive search. It never changes recording, metrics or exports.
+
+For the full set of hints and charts use at least 80×24. Smaller terminals may hide details.

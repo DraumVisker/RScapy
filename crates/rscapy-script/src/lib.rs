@@ -24,6 +24,7 @@ pub mod common_api;
 pub mod composition_api;
 
 pub mod packet_list;
+mod visualization;
 
 pub mod interactive_runtime;
 
@@ -39,4 +40,5 @@ pub mod field_api;
 
 pub mod generic_api;
 
+mod async_sniffer;
 pub mod capture_jobs_api;

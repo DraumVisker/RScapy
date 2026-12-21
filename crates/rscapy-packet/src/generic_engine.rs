@@ -1,5 +1,3 @@
-use rscapy_core::types::ProtocolId;
-
 use rscapy_fields::value::{FieldValue, Fields};
 
 use crate::{
@@ -88,7 +86,8 @@ impl PacketDraft {
             return Err("Invalid draft input size".into());
         }
 
-        if let Some(bounds) = boundary::locate(protocol, bytes)?
+        let id = catalog.resolve_id(protocol).map_err(|e| e.to_string())?;
+        if let Some(bounds) = boundary::locate(id.as_str(), bytes)?
             && (bounds.truncated || bounds.trailing_bytes != 0)
         {
             return Err("Draft import requires a complete packet without trailing bytes".into());
@@ -122,20 +121,12 @@ impl PacketDraft {
     fn make_layer(catalog: &Catalog, protocol: &str, fields: Fields) -> Result<Layer, String> {
         let metadata = catalog.protocol_metadata(protocol)?;
 
-        for name in fields.keys() {
-            if name.starts_with("_") {
-                return Err("Internal field construction is forbidden".into());
-            }
-
-            let known = metadata.fields.iter().any(|field| field.name == *name);
-
-            if !known {
-                return Err(format!("Unknown field: {protocol}.{name}"));
-            }
+        for (name, value) in &fields {
+            rscapy_registry::schema::validate_edit(&metadata, name, value)?;
         }
 
         Ok(Layer {
-            protocol: ProtocolId::new(protocol).map_err(|error| error.to_string())?,
+            protocol: metadata.id,
             fields,
             offset: 0,
             length: 0,
@@ -217,9 +208,7 @@ impl PacketDraft {
 
             let metadata = catalog.protocol_metadata(target.protocol.as_str())?;
 
-            if !metadata.fields.iter().any(|field| field.name == name) {
-                return Err("Unknown public field".into());
-            }
+            rscapy_registry::schema::validate_edit(&metadata, name, &value)?;
 
             target.fields.insert(name.into(), value);
 
@@ -271,6 +260,7 @@ impl PacketDraft {
         let automatic = policy.mode == WireMode::Automatic;
 
         let network_offset = if automatic {
+            infer_bindings(catalog, &mut packet)?;
             prepare_dependencies(&mut packet)?
         } else {
             None
@@ -322,6 +312,62 @@ impl PacketDraft {
             bytes,
         })
     }
+}
+
+/// Infer selectors only on the working copy. Explicit selectors disambiguate
+/// multiple bindings; never pick an arbitrary value based on registration order.
+fn infer_bindings(catalog: &Catalog, packet: &mut Packet) -> Result<(), String> {
+    if catalog.bindings.is_empty() {
+        return Ok(());
+    }
+    for index in 1..packet.layers.len() {
+        let (parents, children) = packet.layers.split_at_mut(index);
+        let parent = &mut parents[index - 1];
+        let child = &children[0].protocol;
+        let mut candidate = None;
+        let mut ambiguous = false;
+        let mut matched = false;
+        let mut applicable = false;
+        for (key, target) in catalog.bindings.iter() {
+            if key.parent != parent.protocol || target != child {
+                continue;
+            }
+            applicable = true;
+            match parent.fields.get(&key.field) {
+                Some(FieldValue::Unsigned(n)) if *n == key.value => {
+                    matched = true;
+                    break;
+                }
+                None | Some(FieldValue::Auto) => {
+                    ambiguous |= candidate.replace(key).is_some();
+                }
+                _ => {}
+            }
+        }
+        if !applicable || matched {
+            continue;
+        }
+        if ambiguous {
+            return Err(format!(
+                "Ambiguous binding: {} -> {child}; specify a selector",
+                parent.protocol
+            ));
+        }
+        let key = candidate.ok_or_else(|| {
+            format!(
+                "Explicit selector conflicts with {} -> {child}",
+                parent.protocol
+            )
+        })?;
+        let value = FieldValue::Unsigned(key.value);
+        let protocol = catalog
+            .registry
+            .get(&parent.protocol)
+            .map_err(|e| e.to_string())?;
+        rscapy_registry::schema::validate_edit(protocol.metadata(), &key.field, &value)?;
+        parent.fields.insert(key.field.clone(), value);
+    }
+    Ok(())
 }
 
 fn number(fields: &mut Fields, name: &str, value: u128) {

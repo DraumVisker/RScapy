@@ -54,7 +54,4 @@ or confidential network information.
 
 ## Licensing
 
-The project license remains pending maintainer
-approval. External contributions and public
-distribution should wait until the licensing
-policy is finalized.
+RScapy is licensed under MIT OR Apache-2.0.

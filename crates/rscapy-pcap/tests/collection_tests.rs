@@ -47,6 +47,28 @@ fn collection() -> CaptureCollection {
 }
 
 #[test]
+fn explicit_prefix_does_not_weaken_full_capture_limits() {
+    let directory = tempfile::tempdir().unwrap();
+    let file = directory.path().join("many.pcapng");
+    let output = std::fs::File::create(&file).unwrap();
+    let mut writer = rscapy_pcap::ngwriter::PcapNgWriter::new(output).unwrap();
+    let interface = writer.add_interface(1, 65535).unwrap();
+    for i in 0..=MAX_RECORDS {
+        writer
+            .packet(interface, i as u64, 60, &[i as u8; 60])
+            .unwrap();
+    }
+    writer.finish().unwrap();
+    assert!(CaptureCollection::read(&file).is_err());
+    assert!(CaptureCollection::read_prefix(&file, 0).is_err());
+    assert!(CaptureCollection::read_prefix(&file, MAX_RECORDS + 1).is_err());
+    let prefix = CaptureCollection::read_prefix(&file, 2).unwrap();
+    assert_eq!(prefix.len(), 2);
+    assert_eq!(prefix.get(1).unwrap().microseconds, 1);
+    assert_eq!(prefix.get(1).unwrap().data, [1; 60]);
+}
+
+#[test]
 fn collection_preserves_record_metadata() {
     let capture = collection();
 
@@ -153,6 +175,31 @@ fn pcapng_roundtrip_preserves_metadata() {
 }
 
 #[test]
+fn custom_export_still_rejects_mixed_roots_and_oversized_ids() {
+    use rscapy_core::{linktype::CaptureLinkTypes, types::ProtocolId};
+    let mut links = CaptureLinkTypes::default();
+    let id = ProtocolId::new("local").unwrap();
+    for invalid in [-1, 65536, 12, 101] {
+        assert!(links.bind(invalid, id.clone()).is_err());
+    }
+    links.bind(147, id).unwrap();
+    assert_eq!(links.file_id(12).unwrap(), 101);
+    assert!(links.file_id(65536 + 147).is_err());
+    let mut capture = collection();
+    capture
+        .push(CaptureRecord {
+            link_type: 147,
+            ..record()
+        })
+        .unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("mixed");
+    assert!(capture.write_pcap_with_links(&path, &links).is_err());
+    assert!(capture.write_pcapng_with_links(&path, &links).is_err());
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
+}
+
+#[test]
 fn writers_never_overwrite_existing_files() {
     let path = path("existing");
 
@@ -166,6 +213,41 @@ fn writers_never_overwrite_existing_files() {
     assert_eq!(std::fs::read(&path).unwrap(), b"preserve");
 
     std::fs::remove_file(path).unwrap();
+}
+
+#[test]
+fn conversion_publishes_only_complete_files() {
+    use rscapy_pcap::writer::convert_to_pcap;
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("source.pcap");
+    let destination = dir.path().join("result.pcap");
+    collection().write_pcap(&source).unwrap();
+    let bytes = std::fs::read(&source).unwrap();
+    std::fs::write(&source, &bytes[..bytes.len() - 1]).unwrap();
+    assert!(convert_to_pcap(&source, &destination).is_err());
+    assert!(!destination.exists());
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+
+    std::fs::write(&source, bytes).unwrap();
+    assert_eq!(convert_to_pcap(&source, &destination).unwrap(), 1);
+    assert_eq!(CaptureCollection::read(&destination).unwrap().len(), 1);
+    assert!(convert_to_pcap(&source, &destination).is_err());
+}
+
+#[cfg(unix)]
+#[test]
+fn exports_are_private_and_do_not_follow_dangling_links() {
+    use std::os::unix::fs::{PermissionsExt, symlink};
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("source.pcapng");
+    let destination = dir.path().join("result.pcap");
+    let target = dir.path().join("target");
+    collection().write_pcapng(&source).unwrap();
+    let mode = source.metadata().unwrap().permissions().mode();
+    assert_eq!(mode & 0o077, 0);
+    symlink(&target, &destination).unwrap();
+    assert!(rscapy_pcap::writer::convert_to_pcap(&source, &destination).is_err());
+    assert!(!target.exists());
 }
 
 #[test]

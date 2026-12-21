@@ -73,3 +73,7 @@ pub mod professional_ui;
 pub mod workspace_layout;
 
 pub mod advanced_workspace;
+
+pub mod live_dashboard;
+
+mod graph_panel;

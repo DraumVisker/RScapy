@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::{io::Read, path::Path};
 
 use rustyline::error::ReadlineError;
 use rustyline::history::DefaultHistory;
@@ -50,6 +50,19 @@ fn parse_hex(input: &str) -> Result<Vec<u8>, String> {
         .collect()
 }
 
+fn read_script(reader: impl Read) -> Result<String, String> {
+    const LIMIT: usize = 1024 * 1024;
+    let mut bytes = Vec::new();
+    reader
+        .take((LIMIT + 1) as u64)
+        .read_to_end(&mut bytes)
+        .map_err(|error| error.to_string())?;
+    if bytes.len() > LIMIT {
+        return Err("Script too large".into());
+    }
+    String::from_utf8(bytes).map_err(|error| error.to_string())
+}
+
 fn help() {
     println!();
     println!("RScapy Interactive Commands");
@@ -87,7 +100,7 @@ pub fn run() -> ShellResult<()> {
     let mut session = String::from("default");
     let mut session_file = persistence::session_path(&session)?;
 
-    let mut workspace = if session_file.exists() {
+    let mut workspace = if session_file.try_exists()? {
         persistence::load(&session_file)?
     } else {
         Workspace::default()
@@ -101,7 +114,7 @@ pub fn run() -> ShellResult<()> {
 
     editor.set_helper(Some(ShellHelper::default()));
 
-    if history_path.exists() {
+    if history_path.try_exists()? {
         editor.load_history(&history_path)?;
     }
 
@@ -223,16 +236,19 @@ pub fn run() -> ShellResult<()> {
                         .map_err(|error| error.to_string())
                         .map(|restored| {
                             workspace = restored;
+                            script = ScriptEngine::new();
                             println!("Session restored");
                         }),
 
                     "session" => match persistence::session_path(argument) {
                         Ok(path) => {
-                            let loaded = if path.exists() {
-                                persistence::load(&path)
-                            } else {
-                                Ok(Workspace::default())
-                            };
+                            let loaded = path.try_exists().and_then(|exists| {
+                                if exists {
+                                    persistence::load(&path)
+                                } else {
+                                    Ok(Workspace::default())
+                                }
+                            });
 
                             match loaded {
                                 Ok(value) => {
@@ -286,6 +302,7 @@ pub fn run() -> ShellResult<()> {
 
                     "unset" => {
                         if workspace.variables.remove(argument).is_some() {
+                            script.unset(argument);
                             println!("Removed: {argument}");
                             Ok(())
                         } else {
@@ -336,24 +353,17 @@ pub fn run() -> ShellResult<()> {
                         })
                     }
 
-                    "run" => match std::fs::metadata(argument) {
-                        Ok(metadata) if metadata.len() <= 1024 * 1024 => {
-                            std::fs::read_to_string(argument)
-                                .map_err(|error| error.to_string())
-                                .and_then(|code| {
-                                    for (name, value) in &workspace.variables {
-                                        script.set_bytes(name, value.clone());
-                                    }
+                    "run" => std::fs::File::open(argument)
+                        .map_err(|error| error.to_string())
+                        .and_then(read_script)
+                        .and_then(|code| {
+                            for (name, value) in &workspace.variables {
+                                script.set_bytes(name, value.clone());
+                            }
 
-                                    script.eval(&code)
-                                })
-                                .map(|value| println!("{value}"))
-                        }
-
-                        Ok(_) => Err("Script too large".into()),
-
-                        Err(error) => Err(error.to_string()),
-                    },
+                            script.eval(&code)
+                        })
+                        .map(|value| println!("{value}")),
 
                     _ => Err(format!("Unknown command: {command}")),
                 };
@@ -387,4 +397,21 @@ pub fn run() -> ShellResult<()> {
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn script_size_is_bounded_during_read() {
+        let limit = 1024 * 1024;
+        let mut data = vec![b'x'; limit + 2];
+        assert_eq!(read_script(&data[..limit]).unwrap().len(), limit);
+        let mut input = data.as_slice();
+        assert_eq!(read_script(&mut input).unwrap_err(), "Script too large");
+        assert_eq!(input.len(), 1);
+        data[0] = 0xff;
+        assert!(read_script(&data[..1]).is_err());
+    }
 }

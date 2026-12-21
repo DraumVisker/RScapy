@@ -220,7 +220,7 @@ const APIS: &[Entry] = &[
         Offline,
         "capture.get(index)",
         "Packet",
-        "Extract an independent packet from a supported link type.",
+        "Extract an independent packet. Brackets also support negative offsets: capture[-1].",
     ),
     (
         "CaptureCollection.replace",
@@ -311,6 +311,177 @@ const APIS: &[Entry] = &[
         "build(stack)",
         "Packet",
         "Build supported layer combinations into wire bytes.",
+    ),
+    (
+        "PacketList.filter",
+        PacketList,
+        Implemented,
+        Offline,
+        "list.filter(predicate_or_protocol)",
+        "PacketList",
+        "Select independent snapshots with a boolean predicate or a layer name.",
+    ),
+    (
+        "PacketList.getlayer",
+        PacketList,
+        Partial,
+        Offline,
+        "list.getlayer(protocol [, occurrence])",
+        "Array",
+        "Return matching layer maps in order; occurrence is zero-based. Skip absent layers.",
+    ),
+    (
+        "Packet.graph",
+        Inspection,
+        Implemented,
+        Offline,
+        "packet.graph([format])",
+        "String",
+        "Draw the decoded layer stack with offsets and sizes. Formats: text (default), svg, dot.",
+    ),
+    (
+        "PacketList.conversations",
+        PacketList,
+        Partial,
+        Offline,
+        "list.conversations([format])",
+        "String",
+        "Draw observed directed conversations with counts and packet indices. Formats: text (default), svg, dot. Packets without a supported endpoint pair are counted as skipped.",
+    ),
+    (
+        "Packet.pdfdump",
+        Inspection,
+        Partial,
+        WritesFiles,
+        "packet.pdfdump(path)",
+        "()",
+        "Write a PDF field layout without field values or overwriting files.",
+    ),
+    (
+        "Packet.psdump",
+        Inspection,
+        Partial,
+        WritesFiles,
+        "packet.psdump(path)",
+        "()",
+        "Write a PostScript field layout without field values or overwriting files.",
+    ),
+    (
+        "PacketList.plot",
+        PacketList,
+        Partial,
+        Offline,
+        "list.plot([field [, format]])",
+        "String",
+        "Plot packet lengths or a numeric field in list order as text or SVG.",
+    ),
+    (
+        "PacketList.multiplot",
+        PacketList,
+        Partial,
+        Offline,
+        "list.multiplot(fields [, format])",
+        "String",
+        "Plot one to eight numeric field series as text or SVG.",
+    ),
+    (
+        "PacketList.diffplot",
+        PacketList,
+        Partial,
+        Offline,
+        "list.diffplot([field [, format]])",
+        "String",
+        "Plot consecutive length or field differences as text or SVG, preserving gaps.",
+    ),
+    (
+        "PacketList.afterglow",
+        PacketList,
+        Partial,
+        Offline,
+        "list.afterglow([format])",
+        "String",
+        "Connect sources, packet events and destinations in text, SVG or DOT.",
+    ),
+    (
+        "PacketList.timeline",
+        PacketList,
+        Implemented,
+        Offline,
+        "list.timeline([format])",
+        "String",
+        "Show packets chronologically with original indices as text or SVG.",
+    ),
+    (
+        "PacketList.sequence",
+        PacketList,
+        Partial,
+        Offline,
+        "list.sequence([format])",
+        "String",
+        "Group observed directions into session sequences without stream reconstruction. Formats: text, svg.",
+    ),
+    (
+        "PacketList.protocols",
+        PacketList,
+        Implemented,
+        Offline,
+        "list.protocols([format])",
+        "String",
+        "Count packets containing each protocol as text or SVG.",
+    ),
+    (
+        "PacketList.histogram",
+        PacketList,
+        Implemented,
+        Offline,
+        "list.histogram([width_bytes] [, format])",
+        "String",
+        "Group packet lengths into equal-width bins as text or SVG.",
+    ),
+    (
+        "PacketList.bandwidth",
+        PacketList,
+        Implemented,
+        Offline,
+        "list.bandwidth([interval_ms] [, format])",
+        "String",
+        "Show bytes and packets per second for ordered timestamps as text or SVG. Default: 1000 ms.",
+    ),
+    (
+        "PacketList.nsummary",
+        PacketList,
+        Partial,
+        Offline,
+        "list.nsummary()",
+        "String",
+        "Number packet summaries starting at zero.",
+    ),
+    (
+        "PacketList.show",
+        PacketList,
+        Partial,
+        Offline,
+        "list.show()",
+        "String",
+        "Return numbered packet details within the display limit.",
+    ),
+    (
+        "PacketList.hexdump",
+        PacketList,
+        Partial,
+        Offline,
+        "list.hexdump()",
+        "String",
+        "Return numbered, bounded hex dumps. At most 4096 bytes per packet.",
+    ),
+    (
+        "PacketList.slice",
+        PacketList,
+        Implemented,
+        Offline,
+        "list.slice(start, end)",
+        "PacketList",
+        "Copy a half-open range with negative offsets and clamped bounds.",
     ),
     (
         "PacketList.push",
@@ -562,7 +733,7 @@ const APIS: &[Entry] = &[
         Offline,
         "ls()",
         "String",
-        "List registered protocol identifiers.",
+        "List registered protocols. ls(name) or ls(packet) shows field metadata for a protocol or outer header.",
     ),
     (
         "lsc",
@@ -634,7 +805,97 @@ const APIS: &[Entry] = &[
         Offline,
         "layers(packet)",
         "Array",
-        "Return decoded protocol identifiers.",
+        "Return decoded headers. layers(packet, true) includes nonempty Raw payload.",
+    ),
+    (
+        "Packet.original",
+        Inspection,
+        Implemented,
+        Offline,
+        "packet.original",
+        "Blob",
+        "Return an independent copy of the initial bytes, before edits.",
+    ),
+    (
+        "Packet.time",
+        Inspection,
+        Implemented,
+        Offline,
+        "packet.time",
+        "Float",
+        "Capture or creation timestamp in Unix seconds. Use time_micros for exact values.",
+    ),
+    (
+        "Packet.time_micros",
+        Inspection,
+        Implemented,
+        Offline,
+        "packet.time_micros",
+        "Integer",
+        "Capture or creation timestamp in integer microseconds since the Unix epoch.",
+    ),
+    (
+        "Packet.wirelen",
+        Inspection,
+        Implemented,
+        Offline,
+        "packet.wirelen",
+        "Integer or ()",
+        "Original length reported by the capture, or () for a constructed packet.",
+    ),
+    (
+        "Packet.link_type",
+        Inspection,
+        Implemented,
+        Offline,
+        "packet.link_type",
+        "Integer or ()",
+        "Capture link type reported by libpcap, or () for a constructed packet.",
+    ),
+    (
+        "Packet.payload",
+        Inspection,
+        Partial,
+        Offline,
+        "packet.payload",
+        "Map or ()",
+        "Detached layer immediately inside the first header, or () if absent.",
+    ),
+    (
+        "payload_of",
+        Inspection,
+        Implemented,
+        Offline,
+        "packet.payload_of(index)",
+        "Map or ()",
+        "Get the next layer by zero-based index, including Raw.",
+    ),
+    (
+        "underlayer",
+        Inspection,
+        Partial,
+        Offline,
+        "packet.underlayer(index)",
+        "Map or ()",
+        "Get the enclosing header of a layer by zero-based index.",
+    ),
+    (
+        "firstlayer",
+        Inspection,
+        Partial,
+        Offline,
+        "firstlayer(packet)",
+        "Map",
+        "Return the outermost layer as a detached snapshot.",
+    ),
+    (
+        "lastlayer",
+        Inspection,
+        Partial,
+        Offline,
+        "lastlayer(packet)",
+        "Map",
+        "Return the innermost layer, including nonempty Raw payload.",
     ),
     (
         "Ether",
@@ -810,11 +1071,74 @@ const APIS: &[Entry] = &[
     (
         "AsyncSniffer",
         Capture,
-        Planned,
+        Partial,
         NetworkCapture,
-        "AsyncSniffer(...)",
-        "CaptureHandle",
-        "Planned asynchronous capture API.",
+        "AsyncSniffer(#{offline: path_or_capture}) or AsyncSniffer(#{iface: name, timeout_ms: ms}) or AsyncSniffer(iface, filter, count, timeout_ms)",
+        "AsyncSniffer",
+        "Options: count (1..32), store, started_callback, lfilter, prn, stop_filter. Live filter is BPF; offline filter aliases lfilter. Offline scans up to 32 records; live callbacks run at collection.",
+    ),
+    (
+        "AsyncSniffer.start",
+        Capture,
+        Partial,
+        NetworkCapture,
+        "sniffer.start()",
+        "()",
+        "Process offline input synchronously or start one authorized, bounded background capture. Join before restarting live capture.",
+    ),
+    (
+        "AsyncSniffer.join",
+        Capture,
+        Partial,
+        Offline,
+        "sniffer.join() or sniffer.join(timeout_ms)",
+        "CaptureCollection or unit",
+        "Collect once and cache results. Wait 0..2000 ms (default 2000); unit means still pending. Use join(0) to poll.",
+    ),
+    (
+        "AsyncSniffer.stop",
+        Capture,
+        Partial,
+        Offline,
+        "sniffer.stop() or sniffer.stop(false)",
+        "CaptureCollection or unit",
+        "Request cancellation and join; false polls without waiting. Join again if pending.",
+    ),
+    (
+        "AsyncSniffer.status",
+        Capture,
+        Implemented,
+        Offline,
+        "sniffer.status()",
+        "String",
+        "Poll without collecting: Idle, Running, Cancelling, Completed, Failed or Collected (drained elsewhere).",
+    ),
+    (
+        "AsyncSniffer.running",
+        Capture,
+        Implemented,
+        Offline,
+        "sniffer.running",
+        "bool",
+        "True while running or cancelling.",
+    ),
+    (
+        "AsyncSniffer.results",
+        Capture,
+        Implemented,
+        Offline,
+        "sniffer.results",
+        "CaptureCollection or unit",
+        "Stored records after processing; empty with store: false, unit before collection.",
+    ),
+    (
+        "AsyncSniffer.count",
+        Capture,
+        Implemented,
+        Offline,
+        "sniffer.count",
+        "int",
+        "Number accepted after processing, independent of storage; includes the stop packet.",
     ),
     (
         "bridge_and_sniff",
@@ -832,7 +1156,7 @@ const APIS: &[Entry] = &[
         ReadsFiles,
         "rdpcap(path)",
         "CaptureCollection",
-        "Read bounded PCAP or supported PCAPNG captures.",
+        "Read bounded PCAP or PCAPNG. rdpcap(path, count) reads the first 1..32 records; -1 uses strict full-file mode.",
     ),
     (
         "wrpcap",
@@ -877,7 +1201,7 @@ const APIS: &[Entry] = &[
         Offline,
         "PacketList()",
         "PacketList",
-        "Create a bounded native packet collection.",
+        "Create an iterable list of up to 32 packets from an array or capture. PacketList(capture) decodes all records or fails. Index by position or layer name.",
     ),
     (
         "getlayer",
@@ -886,7 +1210,7 @@ const APIS: &[Entry] = &[
         Offline,
         "getlayer(packet, index_or_name)",
         "Map",
-        "Return a typed layer snapshot by index or protocol occurrence.",
+        "Return a typed snapshot by index or protocol occurrence. Brackets also work: packet[0] or packet[\"IP\"].",
     ),
     (
         "getfieldval",
@@ -895,7 +1219,7 @@ const APIS: &[Entry] = &[
         Offline,
         "getfieldval(packet, index, field)",
         "Dynamic",
-        "Read public fields using typed Rhai values.",
+        "Read a typed public field. getfieldval(packet, field) searches from the outermost layer.",
     ),
     (
         "setfieldval",
@@ -927,20 +1251,20 @@ const APIS: &[Entry] = &[
     (
         "show2",
         Inspection,
-        Planned,
+        Partial,
         Offline,
-        "show2(...)",
+        "show2(packet_or_stack)",
         "String",
-        "Planned inspection after resolution.",
+        "Assemble and inspect supported standard layers without modifying the source packet.",
     ),
     (
         "sprintf",
         Inspection,
-        Planned,
+        Partial,
         Offline,
-        "sprintf(...)",
+        "sprintf(packet, template)",
         "String",
-        "Planned formatted packet display.",
+        "Format %IP.src%, %r,UDP.dport% and nested {UDP:...} conditions. Missing fields return ??.",
     ),
     (
         "bind_layers",
@@ -1053,20 +1377,47 @@ const APIS: &[Entry] = &[
     (
         "linehexdump",
         Inspection,
-        Planned,
+        Implemented,
         Offline,
-        "linehexdump(...)",
+        "linehexdump(packet_or_blob [, onlyasc, onlyhex])",
         "String",
-        "Planned single-line hex display.",
+        "Return hex and ASCII columns. Optional flags are booleans. Layer stacks also work.",
     ),
     (
         "chexdump",
         Inspection,
-        Planned,
+        Implemented,
         Offline,
-        "chexdump(...)",
+        "chexdump(packet_or_blob)",
         "String",
-        "Planned compact hex display.",
+        "Return comma-separated C hex literals within the output limit.",
+    ),
+    (
+        "repr_hex",
+        Serialization,
+        Implemented,
+        Offline,
+        "repr_hex(packet_or_blob)",
+        "String",
+        "Return lowercase hexadecimal text without separators.",
+    ),
+    (
+        "bytes_hex",
+        Serialization,
+        Implemented,
+        Offline,
+        "bytes_hex(packet_or_blob)",
+        "Blob",
+        "Encode bytes as lowercase ASCII hexadecimal pairs.",
+    ),
+    (
+        "hex_bytes",
+        Serialization,
+        Implemented,
+        Offline,
+        "hex_bytes(text_or_blob)",
+        "Blob",
+        "Decode contiguous ASCII hex pairs, up to 65535 bytes.",
     ),
 ];
 
@@ -1092,7 +1443,7 @@ pub fn inventory() -> Result<String, String> {
     let registry = registry()?;
 
     Ok(registry
-        .list()
+        .callable()
         .iter()
         .map(|entry| {
             format!(
@@ -1111,6 +1462,7 @@ pub fn help(name: &str) -> Result<String, String> {
 
     registry
         .get(name)
+        .filter(|entry| entry.status.callable())
         .map(ApiMetadata::render)
         .ok_or_else(|| format!("Unknown API: {name}"))
 }
@@ -1136,4 +1488,157 @@ pub fn counts() -> Result<String, String> {
         counts.partial,
         counts.planned
     ))
+}
+
+pub fn user_help() -> Result<String, String> {
+    let protocols = rscapy_packet::standard::unified::registry()?;
+
+    let apis = registry()?;
+
+    let registered = protocols.list();
+
+    let mut lines = vec![
+        "RScapy Interactive Help".to_string(),
+        "=======================".to_string(),
+        String::new(),
+        format!("Registered protocols: {}", registered.len()),
+        String::new(),
+    ];
+
+    let groups = [
+        ("Layer 2 - Data Link", &["ethernet", "arp", "vlan"][..]),
+        (
+            "Wi-Fi - offline inspection",
+            rscapy_packet::standard::wifi::IDS,
+        ),
+        ("Layer 3 - Network", &["ipv4", "ipv6", "icmp", "icmpv6"][..]),
+        ("Layer 4 - Transport", &["tcp", "udp"][..]),
+        (
+            "Layer 7 - Application",
+            &["dns", "bootp", "dhcp", "dhcpv6"][..],
+        ),
+        (
+            "IPv6 Extension Headers",
+            &[
+                "ipv6_hop",
+                "ipv6_destination",
+                "ipv6_fragment",
+                "ipv6_routing",
+            ][..],
+        ),
+    ];
+
+    for (heading, ids) in groups {
+        lines.push(heading.to_string());
+
+        for metadata in &registered {
+            if ids.contains(&metadata.id.as_str()) {
+                lines.push(format!("  {:<22} {}", metadata.id, metadata.name,));
+            }
+        }
+
+        lines.push(String::new());
+    }
+
+    let other = registered
+        .iter()
+        .filter(|metadata| {
+            !groups
+                .iter()
+                .any(|(_, ids)| ids.contains(&metadata.id.as_str()))
+        })
+        .collect::<Vec<_>>();
+
+    if !other.is_empty() {
+        lines.push("Additional protocols".into());
+
+        for metadata in other {
+            lines.push(format!("  {:<22} {}", metadata.id, metadata.name,));
+        }
+
+        lines.push(String::new());
+    }
+
+    lines.push("Discovery".into());
+    lines.push("  ls()                List registered protocols".into());
+    lines.push("  lsc()               List callable commands".into());
+    lines.push("  help()              Show interactive help".into());
+    lines.push("  help(name)          Show command or protocol details".into());
+    lines.push("  protocol_info(name) Show protocol field definitions".into());
+    lines.push(String::new());
+
+    lines.push("Live Capture Workspace".into());
+    lines.push("  Ctrl+Shift+S        Capture settings".into());
+    lines.push("  Ctrl+Shift+B        Foreground / Background".into());
+    lines.push("  Ctrl+Shift+C        Capture dashboard".into());
+    lines.push("  Ctrl+X              Stop capture".into());
+    lines.push("  F12                 Authorize network operation".into());
+    lines.push(String::new());
+
+    let categories = [
+        (ApiCategory::Construction, "Packet Construction"),
+        (ApiCategory::Manipulation, "Packet Manipulation"),
+        (ApiCategory::Inspection, "Packet Inspection"),
+        (ApiCategory::Capture, "Capture and Capture Files"),
+        (ApiCategory::NetworkIo, "Network Operations"),
+        (ApiCategory::RequestResponse, "Request and Response"),
+        (ApiCategory::PacketList, "Packet Collections"),
+        (ApiCategory::Serialization, "Serialization"),
+        (ApiCategory::Protocol, "Protocol Utilities"),
+        (ApiCategory::Session, "Sessions"),
+        (ApiCategory::Utility, "Utilities"),
+        (ApiCategory::Discovery, "API Discovery"),
+    ];
+
+    for (category, heading) in categories {
+        let entries = apis
+            .callable()
+            .into_iter()
+            .filter(|entry| entry.category == category)
+            .collect::<Vec<_>>();
+
+        if entries.is_empty() {
+            continue;
+        }
+
+        lines.push(heading.to_string());
+
+        for entry in entries {
+            lines.push(format!("  {} -> {}", entry.signature, entry.returns,));
+
+            lines.push(format!("    {}", entry.description,));
+
+            if entry.status == ApiStatus::Partial {
+                lines.push("    Supported subset; see command details.".into());
+            }
+        }
+
+        lines.push(String::new());
+    }
+
+    Ok(lines.join(&char::from(10).to_string()))
+}
+
+pub fn user_help_topic(name: &str) -> Result<String, String> {
+    let catalog = rscapy_packet::standard::catalog::Catalog::current()?;
+
+    if let Ok(metadata) = catalog.protocol_metadata(&rscapy_packet::payload::protocol_id(name)) {
+        let mut lines = vec![
+            format!("Protocol: {} ({})", metadata.name, metadata.id),
+            metadata.description,
+            String::new(),
+            "Fields:".into(),
+        ];
+
+        for field in &metadata.fields {
+            lines.push(format!(
+                "  {} | {:?} | {}",
+                field.name, field.kind, field.description,
+            ));
+        }
+
+        return Ok(lines.join(&char::from(10).to_string()));
+    }
+
+    help(name)
 }

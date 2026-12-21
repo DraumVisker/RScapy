@@ -160,6 +160,34 @@ fn internal_header_edit_is_rejected() {
 }
 
 #[test]
+fn invalid_field_edits_are_atomic() {
+    let catalog = Catalog::standard().unwrap();
+    let mut draft = draft(&catalog);
+    for (name, value) in [
+        ("src", FieldValue::Bytes(vec![1; 3])),
+        ("ttl", FieldValue::Unsigned(256)),
+        ("ttl", FieldValue::Signed(-1)),
+        ("ttl", FieldValue::Text("64".into())),
+        ("flags", FieldValue::Unsigned(8)),
+    ] {
+        assert!(draft.set_field(&catalog, 0, name, value.clone()).is_err());
+        let fields = Fields::from([(name.into(), value)]);
+        assert!(
+            draft
+                .replace_layer(&catalog, 0, "IP", fields.clone())
+                .is_err()
+        );
+        assert!(draft.push_layer(&catalog, "ipv4", fields).is_err());
+        assert_eq!(draft.layers()[0].fields, ip_fields());
+        assert_eq!(draft.layers().len(), 2);
+    }
+    assert_eq!(
+        draft.build(&catalog, WirePolicy::default()).unwrap().bytes,
+        original()
+    );
+}
+
+#[test]
 fn layer_limit_is_enforced() {
     let catalog = Catalog::standard().unwrap();
 

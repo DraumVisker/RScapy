@@ -1,6 +1,5 @@
 use rscapy_core::error::Result;
-use rscapy_core::limits::ResourceLimits;
-use rscapy_core::types::{DecodeMode, ProtocolId};
+use rscapy_core::types::DecodeMode;
 
 use crate::analysis::{AnalysisReport, Finding, Severity, inspect};
 
@@ -8,15 +7,11 @@ use crate::checked::CheckedPipeline;
 use crate::payload::Packet;
 
 pub fn analyze(first: &str, bytes: &[u8], mode: DecodeMode) -> Result<(Packet, AnalysisReport)> {
-    let registry = super::registry()?;
-    let bindings = super::bindings();
-    let limits = ResourceLimits::default();
-
-    let pipeline = CheckedPipeline::new(&registry, &bindings, &limits);
-
-    let packet = pipeline.decode(ProtocolId::new(first)?, bytes, mode)?;
-
-    let mut report = inspect(&packet, bytes.len(), &registry, &limits)?;
+    let catalog = super::catalog::Catalog::current()
+        .map_err(|reason| rscapy_core::error::Error::InvalidConfiguration { reason })?;
+    let pipeline = CheckedPipeline::new(&catalog.registry, &catalog.bindings, &catalog.limits);
+    let packet = pipeline.decode(catalog.resolve_id(first)?, bytes, mode)?;
+    let mut report = inspect(&packet, bytes.len(), &catalog.registry, &catalog.limits)?;
 
     for layer in &report.layers {
         let end = layer.offset.saturating_add(layer.length);

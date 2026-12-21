@@ -34,6 +34,7 @@ pub fn register(engine: &mut Engine) {
     crate::common_api::register(engine);
     crate::composition_api::register(engine);
     crate::packet_list::register(engine);
+    crate::visualization::register(engine);
     crate::network_api::register(engine);
     crate::response_api::register(engine);
     crate::capture_api::register(engine);

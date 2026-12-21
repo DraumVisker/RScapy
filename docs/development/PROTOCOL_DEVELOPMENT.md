@@ -37,7 +37,11 @@ Catalog::register accepts new Protocol implementations.
 Catalog::bind_udp adds instance-specific application
 protocol bindings without changing the parser.
 
-LayerBindings handles existing field-based binding.
+Prefer `Catalog::bind_layer(parent, field, value, child)` for checked field-based dispatch. It resolves aliases, requires registered endpoints and a public field accepting the unsigned selector, and rejects duplicate keys without overwriting. `LayerBindings::bind` remains the lower-level replacement API.
+
+When a decoder supplies no explicit next protocol, matching unsigned fields can select the child. In automatic `PacketDraft` construction a unique matching binding fills a missing or `Auto` selector on the working copy. A matching explicit number disambiguates alternatives. Conflicting or ambiguous selectors fail rather than selecting by insertion order. Manual builds do not infer selectors. These rules do not override the supported-stack restrictions of built-in normalization.
+
+Draft insertion, replacement and field assignment, and `Catalog::set_field` validate supplied public values against metadata before committing. Fixed byte and address fields use the declared size rounded up to whole bytes. Text limits count UTF-8 bytes. `Auto` defers resolution, and custom kinds, required fields and cross-field semantics remain the codec's responsibility. Existing decoded packets are not revalidated as fresh user input.
 
 ## Adding a protocol
 
@@ -129,6 +133,20 @@ overrides from automatically derived values.
 Test dependency cycles, missing inputs, overflow,
 transactional failures and wire preservation.
 
-The initial integrated adapter is IPv4 UDP.
+### Registering an extension graph
 
-Additional protocol integration is still required.
+For an already registered extension with a 16-bit unsigned `size` field, the following rule counts encoded child bytes plus trailing payload (not the parent header). Use `rscapy::prelude::*` and a function returning `std::result::Result<(), String>`.
+
+```rust
+let mut rules = DependencyGraph::default();
+rules.register(DependencyRule::new("size", vec![], 16, |_, inner| {
+    Ok(inner.len() as u128)
+}))?;
+catalog.register_dependencies("my_extension", rules)?;
+```
+
+Register one nonempty graph per protocol before creating `Framework`. The catalog validates names, numeric widths, and cycles before installation. Computations run from the innermost layer out during automatic `Catalog::encode` and `PacketDraft::build`. Dependencies refer to unsigned fields on the same layer. The callback sees the already encoded child, not unresolved ancestor fields. Declare all required inputs; missing dependencies are errors.
+
+An existing unsigned target is explicit, including a decoded value. To recompute it after a payload edit, set it to `FieldValue::Auto`. Resolution is temporary and does not modify the source packet or draft. Manual and raw policies bypass graph evaluation. Direct low-level pipelines do not inherit catalog rules. Built-in IP normalization remains separate; do not rely on extension rules to override its repairs.
+
+See the [SDK tests](../../crates/rscapy/tests/sdk_tests.rs) for nested encoding, binding collisions, rollback, and overflow cases.

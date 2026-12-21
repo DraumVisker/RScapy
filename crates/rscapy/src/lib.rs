@@ -19,3 +19,6 @@ pub use rscapy_session as session;
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 pub mod prelude;
+pub mod worker;
+
+pub use worker::FrameworkWorkerExt;

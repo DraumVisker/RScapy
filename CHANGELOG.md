@@ -1,4 +1,23 @@
 
+
+## 1.0.0-rc.1 - Unreleased
+
+### Added
+
+- Public SDK release contract tests.
+- Standalone offline SDK example.
+- Versioned internal dependencies.
+- Bounded malformed-input parser regression tests.
+- Release verification and distribution artifacts.
+- Security and contribution documentation.
+
+### Release status
+
+- Candidate only, not a stable release.
+- Public publication is disabled.
+- Live request-response remains pending.
+- License and security acceptance remain required.
+
 # Changelog
 
 All notable changes to RScapy are documented here.
@@ -60,3 +79,16 @@ All notable changes to RScapy are documented here.
 - Packet construction and manipulation.
 - Protocol metadata and inspection.
 - Session and network backend foundations.
+
+## RC1 Continuous Capture Update
+
+- Disk-first continuous PCAPNG capture.
+- Live capture dashboard.
+- Interface selection and BPF configuration.
+- Foreground and background operation.
+- Capture retention and storage counters.
+- Truncated frame preservation.
+- Raw frame preview.
+- MIT OR Apache-2.0 dual license.
+- Capture documentation.
+- Archive retention regression tests.

@@ -8,6 +8,7 @@ pub mod types;
 pub mod error;
 
 pub mod limits;
+pub mod linktype;
 
 pub mod metadata;
 

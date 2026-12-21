@@ -48,6 +48,20 @@ jobs:
       - name: Standalone offline SDK example
         run: cargo +stable run --locked -p rscapy --no-default-features --example offline_packet
 
+      - name: Offline protocol extension contract
+        run: cargo +stable run --locked -p rscapy --no-default-features --example custom_protocol
+
+      - name: Protocol extension with scripting
+        run: cargo +stable run --locked -p rscapy --all-features --example custom_protocol
+
+      - name: Independent SDK consumer (offline and scripting)
+        run: rustup run stable python3 scripts/check_downstream.py
+
+      - name: Command inventory matches the registry
+        run: |
+          cargo +stable run --locked --quiet -p rscapy-script --example command_inventory > /tmp/rscapy-commands.md
+          diff -u docs/development/COMMANDS.md /tmp/rscapy-commands.md
+
       - name: Public facade documentation
         run: cargo +stable doc --locked -p rscapy --no-deps --all-features
 

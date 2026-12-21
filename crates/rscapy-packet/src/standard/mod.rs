@@ -693,6 +693,7 @@ pub fn bindings() -> LayerBindings {
 
 pub mod checks;
 pub mod dns;
+pub mod wifi;
 pub mod workbench;
 
 pub mod construction;
@@ -703,6 +704,7 @@ pub mod selection;
 
 pub mod application;
 pub mod dns_protocol;
+pub mod framework;
 pub mod options;
 pub mod unified;
 

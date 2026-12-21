@@ -249,6 +249,35 @@ impl InteractiveRuntime {
         "pkt".into()
     }
 
+    /// Render a snapshot without evaluating source or changing the selected packet.
+    pub fn graph_preview(&self, mode: &str) -> Result<String, String> {
+        use crate::packet_list::NativePacketList;
+        use rscapy_pcap::collection::CaptureCollection;
+        let selected = self
+            .scope
+            .get_value::<NativePacket>(&self.inspection_target());
+        if mode == "layers"
+            && let Some(packet) = &selected
+        {
+            return packet.graph("text");
+        }
+        let list = if let Some(list) = self.scope.get_value::<NativePacketList>("packets") {
+            list
+        } else if let Some(capture) = self.scope.get_value::<CaptureCollection>("capture") {
+            NativePacketList::from_capture(&capture)?
+        } else if let Some(packet) = selected {
+            let mut list = NativePacketList::default();
+            list.push(packet)?;
+            list
+        } else {
+            return Err("Assign a PacketList to packets, a capture to capture, or a packet to pkt, then press F5.".into());
+        };
+        if mode == "layers" {
+            return list.get(0)?.graph("text");
+        }
+        list.chart(mode, "", "text")
+    }
+
     pub fn inspect(&self, variable: &str) -> Result<String, String> {
         let packet = self
             .scope
@@ -265,6 +294,22 @@ impl InteractiveRuntime {
             .ok_or("Packet variable not found")?;
 
         Ok(packet.hexdump())
+    }
+
+    pub fn inspect_live_record(
+        &mut self,
+        record: &rscapy_pcap::reader::CaptureRecord,
+    ) -> Result<(), String> {
+        let packet = NativePacket::from_capture(record)?;
+
+        self.scope.set_value("selected_packet", packet);
+
+        self.scope.set_value(
+            "inspect_target",
+            rhai::ImmutableString::from("selected_packet"),
+        );
+
+        Ok(())
     }
 
     pub fn capture_count(&self) -> usize {
@@ -358,14 +403,9 @@ impl InteractiveRuntime {
 
         let decoded = rscapy_packet::standard::unified::decode(packet.protocol(), packet.bytes())?;
 
-        let layers = decoded
-            .layers
-            .iter()
-            .enumerate()
-            .map(|(index, _)| {
-                rscapy_packet::field_engine::inspect_layer(packet.protocol(), packet.bytes(), index)
-            })
-            .collect::<Result<Vec<_>, _>>()?;
+        let layers = (0..decoded.layers.len())
+            .filter_map(|index| decoded.layer_at(index))
+            .collect();
 
         Ok((packet.bytes().to_vec(), layers))
     }
@@ -380,6 +420,6 @@ impl InteractiveRuntime {
     }
 
     pub fn api_help(&self) -> String {
-        api_inventory::inventory().unwrap_or_else(|error| error)
+        api_inventory::user_help().unwrap_or_else(|error| error)
     }
 }

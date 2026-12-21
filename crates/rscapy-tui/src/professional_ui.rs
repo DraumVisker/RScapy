@@ -29,7 +29,7 @@ pub fn navigation_label(navigation: Navigation) -> &'static str {
         Navigation::Console => " F2 Console ",
         Navigation::History => " F3 History ",
         Navigation::Help => " F4 Help ",
-        Navigation::Capture => " F11 Capture ",
+        Navigation::Capture => " Capture Files ",
     }
 }
 
@@ -151,7 +151,7 @@ pub fn render_header(frame: &mut Frame, area: Rect, armed: bool, version: &str, 
 }
 
 pub fn render_status(frame: &mut Frame, area: Rect, status: &str, focus: &str, armed: bool) {
-    let color = dracula::status_color(armed, status.contains("failed"));
+    let color = dracula::status_color(armed, status.to_ascii_lowercase().contains("failed"));
 
     let line = Line::from(vec![
         Span::styled(
@@ -182,7 +182,7 @@ pub fn render_shortcuts(frame: &mut Frame, area: Rect, capture: bool) {
     ];
 
     if capture {
-        shortcuts.push(("F11", "Capture"));
+        shortcuts.push(("C-S-C", "Live Capture"));
     }
 
     shortcuts.push(("F12", "Network"));

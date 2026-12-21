@@ -20,6 +20,7 @@ use ratatui::{
 };
 
 use crate::dracula;
+use crate::graph_panel::GraphPanel;
 use crate::professional_ui::{self, Navigation, TabRegion};
 use tui_textarea::TextArea;
 
@@ -713,10 +714,25 @@ pub fn launch() -> Result<(), String> {
 
     let mut app = UnifiedApp::new();
 
+    let mut live = crate::live_dashboard::Dashboard::default();
+    let mut graph: Option<GraphPanel> = None;
+
     loop {
+        live.tick();
         terminal
             .draw(|frame| {
                 let area = frame.area();
+
+                if let Some(panel) = &mut graph {
+                    panel.render(frame);
+                    return;
+                }
+
+                if live.visible {
+                    live.render(frame, app.runtime.network_armed());
+
+                    return;
+                }
 
                 frame.render_widget(Block::default().style(dracula::base()), area);
 
@@ -867,12 +883,24 @@ pub fn launch() -> Result<(), String> {
                 professional_ui::render_status(
                     frame,
                     sections[3],
-                    &app.status,
+                    &if live.capture.is_some() {
+                        live.status()
+                    } else {
+                        app.status.clone()
+                    },
                     app.focus_name(),
                     app.runtime.network_armed(),
                 );
 
-                professional_ui::render_shortcuts(frame, sections[4], true);
+                let [graphs, shortcuts] =
+                    Layout::horizontal([Constraint::Length(14), Constraint::Min(0)])
+                        .areas(sections[4]);
+                frame.render_widget(
+                    ratatui::widgets::Paragraph::new(" Alt+G Graphs ")
+                        .style(dracula::chrome().fg(dracula::CYAN)),
+                    graphs,
+                );
+                professional_ui::render_shortcuts(frame, shortcuts, true);
 
                 if let Some(popup) = &app.command_popup {
                     crate::advanced_workspace::render_popup(frame, " Command Palette ", popup);
@@ -895,6 +923,13 @@ pub fn launch() -> Result<(), String> {
         let input = event::read().map_err(|error| error.to_string())?;
 
         if let Event::Mouse(mouse) = &input {
+            if let Some(panel) = &mut graph {
+                panel.mouse(*mouse);
+                continue;
+            }
+            if live.visible {
+                continue;
+            }
             if app.command_popup.is_some() || app.completion_popup.is_some() {
                 continue;
             }
@@ -990,7 +1025,66 @@ pub fn launch() -> Result<(), String> {
                 continue;
             }
 
+            if let Some(panel) = &mut graph {
+                if key.code == KeyCode::Char('x')
+                    && key.modifiers.contains(KeyModifiers::CONTROL)
+                    && live.active()
+                {
+                    live.stop();
+                    continue;
+                }
+                if key.code == KeyCode::Esc || GraphPanel::toggle(key) {
+                    graph = None;
+                    continue;
+                }
+                if key.code != KeyCode::F(10) {
+                    panel.key(key, |mode| app.runtime.graph_preview(mode));
+                    continue;
+                }
+            }
+
+            let control = key.modifiers.contains(KeyModifiers::CONTROL);
+
+            let shift = key.modifiers.contains(KeyModifiers::SHIFT);
+
+            if control
+                && shift
+                && let KeyCode::Char(c) = key.code
+            {
+                match c.to_ascii_lowercase() {
+                    'c' | 'b' => {
+                        live.toggle();
+                        continue;
+                    }
+
+                    's' => {
+                        live.configure();
+                        continue;
+                    }
+
+                    _ => {}
+                }
+            }
+
+            if control && key.code == KeyCode::Char(char::from(120)) && live.active() {
+                live.stop();
+                continue;
+            }
+
+            if live.input(key, &mut app.runtime) {
+                continue;
+            }
+
+            if live.active() && key.code == KeyCode::F(5) {
+                app.runtime.revoke_network();
+            }
+
             if app.handle_popup_key(key) {
+                continue;
+            }
+
+            if GraphPanel::toggle(key) {
+                graph = Some(GraphPanel::new(|mode| app.runtime.graph_preview(mode)));
                 continue;
             }
 
@@ -1143,6 +1237,8 @@ pub fn launch() -> Result<(), String> {
                 }
 
                 KeyCode::F(10) => {
+                    live.stop();
+
                     app.runtime.cancel_capture_job();
 
                     break;
@@ -1156,11 +1252,6 @@ pub fn launch() -> Result<(), String> {
                     } else {
                         app.status = "No background capture".into();
                     }
-                }
-
-                KeyCode::F(11) => {
-                    app.view = View::Capture;
-                    app.focus = 1;
                 }
 
                 KeyCode::F(12) => {

@@ -15,7 +15,12 @@ use crate::{
 use super::{application, boundary, checks, dns_protocol::DnsProtocol, options};
 
 pub fn registry() -> Result<ProtocolRegistry, String> {
+    Ok(super::catalog::Catalog::current()?.registry.clone())
+}
+
+pub(super) fn standard_registry() -> Result<ProtocolRegistry, String> {
     let mut registry = super::registry().map_err(|error| error.to_string())?;
+    super::wifi::register(&mut registry).map_err(|error| error.to_string())?;
 
     registry
         .register(DnsProtocol::new().map_err(|error| error.to_string())?)
@@ -117,17 +122,14 @@ pub fn decode_legacy(protocol: &str, bytes: &[u8]) -> Result<Packet, String> {
 }
 
 pub fn inspect(protocol: &str, bytes: &[u8]) -> Result<(Packet, AnalysisReport), String> {
-    let registry = registry()?;
-
-    let limits = ResourceLimits::default();
-
-    let bounds = boundary::locate(protocol, bytes)?;
+    let catalog = super::catalog::Catalog::current()?;
+    let id = catalog.resolve_id(protocol).map_err(|e| e.to_string())?;
+    let packet = catalog.decode(id.as_str(), bytes)?;
+    let bounds = boundary::locate(id.as_str(), bytes)?;
 
     let length = bounds.map_or(bytes.len(), |value| value.captured_end);
 
-    let packet = decode(protocol, bytes)?;
-
-    let mut report = analysis::inspect(&packet, length, &registry, &limits)
+    let mut report = analysis::inspect(&packet, length, &catalog.registry, &catalog.limits)
         .map_err(|error| error.to_string())?;
 
     checks::analyze(&bytes[..length], &mut report);
@@ -197,5 +199,5 @@ pub fn inspect(protocol: &str, bytes: &[u8]) -> Result<(Packet, AnalysisReport),
 }
 
 pub fn decode(protocol: &str, bytes: &[u8]) -> Result<Packet, String> {
-    super::catalog::Catalog::standard()?.decode(protocol, bytes)
+    super::catalog::Catalog::current()?.decode(protocol, bytes)
 }

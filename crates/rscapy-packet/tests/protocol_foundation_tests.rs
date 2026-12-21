@@ -34,7 +34,7 @@ fn ipv6(next: u8, payload: &[u8]) -> Vec<u8> {
 
 #[test]
 fn catalog_protocol_count() {
-    assert_eq!(Catalog::standard().unwrap().registry.len(), 17,);
+    assert_eq!(Catalog::standard().unwrap().registry.len(), 23);
 }
 
 #[test]

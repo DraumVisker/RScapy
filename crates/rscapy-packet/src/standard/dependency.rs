@@ -97,7 +97,7 @@ pub struct ResolutionReport {
     pub preserved: Vec<String>,
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub struct DependencyGraph {
     rules: BTreeMap<String, DependencyRule>,
 }
@@ -115,6 +115,50 @@ fn fits(value: u128, width: u8) -> bool {
 }
 
 impl DependencyGraph {
+    pub(crate) fn validate_for(
+        &self,
+        metadata: &rscapy_core::metadata::ProtocolMetadata,
+    ) -> Result<(), String> {
+        use rscapy_fields::value::FieldValue;
+        use rscapy_registry::schema::validate_edit;
+        let mut available = FieldState::default();
+        for rule in self.rules.values() {
+            let maximum = u128::MAX >> (128 - rule.bit_width);
+            validate_edit(metadata, &rule.target, &FieldValue::Unsigned(maximum))?;
+            for input in &rule.dependencies {
+                validate_edit(metadata, input, &FieldValue::Unsigned(0))?;
+                available.set_explicit(input, 0);
+            }
+        }
+        self.order(&available).map(|_| ())
+    }
+
+    pub(crate) fn resolve_fields(
+        &self,
+        fields: &rscapy_fields::value::Fields,
+        payload: &[u8],
+    ) -> Result<rscapy_fields::value::Fields, String> {
+        use rscapy_fields::value::FieldValue;
+        let mut state = FieldState::default();
+        for (name, value) in fields {
+            match value {
+                FieldValue::Unsigned(value) => state.set_explicit(name, *value),
+                FieldValue::Auto => (),
+                _ if self.rules.contains_key(name) => {
+                    return Err(format!("Expected unsigned dependency target: {name}"));
+                }
+                _ => (),
+            }
+        }
+        let report = self.resolve(&mut state, payload, ResolutionPolicy::PreserveExplicit)?;
+        let mut resolved = fields.clone();
+        for name in report.computed {
+            let value = state.value(&name)?;
+            resolved.insert(name, FieldValue::Unsigned(value));
+        }
+        Ok(resolved)
+    }
+
     pub fn register(&mut self, rule: DependencyRule) -> Result<(), String> {
         if self.rules.len() >= MAX_RULES {
             return Err("Dependency rule limit exceeded".into());

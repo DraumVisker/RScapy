@@ -49,7 +49,7 @@ pub fn command_palette() -> String {
         "F8       Completion",
         "F9       Clear console",
         "F10      Exit",
-        "F11      Capture collection",
+        "C-S-C    Live capture dashboard",
         "F12      One-shot network permission",
         "",
         "Ctrl+X   Cancel capture",

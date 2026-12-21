@@ -1,7 +1,7 @@
 
 # RScapy SDK Release Guide
 
-Version: 0.9.0-beta.1
+Version: 1.0.0-rc.1
 
 The public facade is the rscapy crate.
 
@@ -32,7 +32,7 @@ The prelude provides packet construction,
 typed fields, protocol registration, packet
 drafts, layer inspection and bounded byte edits.
 
-Beta APIs may still change.
+Candidate APIs may still change. See the [custom protocol walkthrough](../RSCAPY_HANDBOOK.md#extend-the-catalog) and [stable release plan](V1_RELEASE_PLAN.md).
 
 ## Publication
 

@@ -15,7 +15,7 @@ pub struct LayerSnapshot {
 }
 
 impl LayerSnapshot {
-    fn from_layer(layer: &Layer, index: usize) -> Self {
+    pub(crate) fn from_layer(layer: &Layer, index: usize) -> Self {
         let fields = layer
             .fields
             .iter()
@@ -33,8 +33,7 @@ impl LayerSnapshot {
     }
 
     pub fn field(&self, name: &str) -> Result<&FieldValue, String> {
-        self.fields
-            .get(name)
+        crate::layer::public_field(&self.protocol, &self.fields, name)
             .ok_or_else(|| "Unknown public field".into())
     }
 }
@@ -42,9 +41,9 @@ impl LayerSnapshot {
 pub fn inspect_layer(protocol: &str, bytes: &[u8], index: usize) -> Result<LayerSnapshot, String> {
     let decoded = unified::decode(protocol, bytes)?;
 
-    let layer = decoded.layers.get(index).ok_or("Unknown layer index")?;
-
-    Ok(LayerSnapshot::from_layer(layer, index))
+    decoded
+        .layer_at(index)
+        .ok_or_else(|| "Unknown layer index".into())
 }
 
 pub fn find_layer(
@@ -53,17 +52,20 @@ pub fn find_layer(
     name: &str,
     occurrence: usize,
 ) -> Result<LayerSnapshot, String> {
+    find_optional_layer(protocol, bytes, name, occurrence)?
+        .ok_or_else(|| "Protocol occurrence not found".into())
+}
+
+/// Distinguish an absent layer from an invalid packet when projecting a collection.
+pub fn find_optional_layer(
+    protocol: &str,
+    bytes: &[u8],
+    name: &str,
+    occurrence: usize,
+) -> Result<Option<LayerSnapshot>, String> {
     let decoded = unified::decode(protocol, bytes)?;
 
-    let (index, layer) = decoded
-        .layers
-        .iter()
-        .enumerate()
-        .filter(|(_, layer)| layer.protocol.as_str() == name)
-        .nth(occurrence)
-        .ok_or("Protocol occurrence not found")?;
-
-    Ok(LayerSnapshot::from_layer(layer, index))
+    Ok(decoded.getlayer_nth(name, occurrence))
 }
 
 pub fn read_field(

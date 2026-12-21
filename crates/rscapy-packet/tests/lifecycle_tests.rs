@@ -22,6 +22,30 @@ fn packet() -> Vec<u8> {
 }
 
 #[test]
+fn captured_snapshot_keeps_source_but_not_edit_history() {
+    let mut doc = PacketDocument::from_capture(vec![1, 2], 4, 17, 125000, 99, 1).unwrap();
+    doc.insert(2, &[3]).unwrap();
+    let mut snapshot = doc.snapshot_with_bytes(doc.bytes().to_vec()).unwrap();
+    assert_eq!(snapshot.metadata().time_micros, 17_125_000);
+    assert_eq!(snapshot.metadata().wirelen, Some(99));
+    assert_eq!(snapshot.metadata().link_type, Some(1));
+    assert_eq!(snapshot.original(), &[1, 2]);
+    assert!(!snapshot.undo());
+    assert!(snapshot.is_modified());
+    snapshot.reset().unwrap();
+    assert_eq!(snapshot.bytes(), &[1, 2]);
+    assert_eq!(doc.bytes(), &[1, 2, 3]);
+    assert!(doc.snapshot_with_bytes(vec![0; 5]).is_err());
+}
+
+#[test]
+fn invalid_capture_metadata_is_rejected() {
+    for (seconds, micros, wirelen) in [(0, -1, 2), (0, 1_000_000, 2), (i64::MAX, 0, 2), (0, 0, 1)] {
+        assert!(PacketDocument::from_capture(vec![1, 2], 4, seconds, micros, wirelen, 1).is_err());
+    }
+}
+
+#[test]
 fn clone_is_independent() {
     let original = document();
 

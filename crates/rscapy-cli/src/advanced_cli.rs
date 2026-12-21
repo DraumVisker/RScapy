@@ -32,23 +32,9 @@ fn mac(value: &str) -> Result<[u8; 6], String> {
         .map_err(|_| "MAC address must contain six bytes".into())
 }
 
-fn link_protocol(link: i32, data: &[u8]) -> Option<&'static str> {
-    match link {
-        1 => Some("ethernet"),
-        228 => Some("ipv4"),
-        229 => Some("ipv6"),
-
-        12 | 101 => match data.first().map(|byte| byte >> 4) {
-            Some(4) => Some("ipv4"),
-            Some(6) => Some("ipv6"),
-            _ => None,
-        },
-
-        _ => None,
-    }
-}
-
 fn browse(path: &str) -> Result<(), String> {
+    let catalog = rscapy_packet::standard::catalog::Catalog::current()?;
+    let link_protocol = |link, data: &[u8]| catalog.capture_protocol(link, data).ok();
     let packets = rscapy_pcap::reader::read_capture(Path::new(path), 1000, 32 * 1024 * 1024)
         .map_err(|error| error.to_string())?;
 

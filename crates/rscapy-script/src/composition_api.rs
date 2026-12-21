@@ -48,6 +48,9 @@ fn build(stack: &LayerStack) -> ScriptResult<NativePacket> {
 
 pub fn register(engine: &mut Engine) {
     engine.register_type_with_name::<LayerStack>("LayerStack");
+    crate::common_api::register_dumps(engine, |stack: &LayerStack| {
+        Ok(std::borrow::Cow::Owned(stack.build().map_err(error)?.bytes))
+    });
 
     engine.register_fn(
         "IP",
@@ -130,6 +133,11 @@ pub fn register(engine: &mut Engine) {
     engine.register_fn("to_debug", |stack: &mut LayerStack| stack.describe());
 
     engine.register_fn("show", |stack: &mut LayerStack| -> ScriptResult<String> {
+        build(stack)?.show().map_err(error)
+    });
+
+    engine.register_fn("show2", |stack: &mut LayerStack| -> ScriptResult<String> {
+        // Building the stack already resolves it into wire bytes for dissection.
         build(stack)?.show().map_err(error)
     });
 

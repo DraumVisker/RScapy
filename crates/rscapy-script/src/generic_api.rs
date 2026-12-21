@@ -14,8 +14,8 @@ fn error(message: impl Into<String>) -> Box<EvalAltResult> {
     message.into()
 }
 
-fn catalog() -> ScriptResult<Catalog> {
-    Catalog::standard().map_err(error)
+fn catalog() -> ScriptResult<std::sync::Arc<Catalog>> {
+    Catalog::current().map_err(error)
 }
 
 fn index(value: INT) -> ScriptResult<usize> {
@@ -79,7 +79,8 @@ pub fn register(engine: &mut Engine) {
     engine.register_fn(
         "packet_draft",
         |packet: &mut NativePacket| -> ScriptResult<PacketDraft> {
-            PacketDraft::from_wire(&catalog()?, packet.protocol(), packet.bytes()).map_err(error)
+            PacketDraft::from_wire(catalog()?.as_ref(), packet.protocol(), packet.bytes())
+                .map_err(error)
         },
     );
 
@@ -87,7 +88,7 @@ pub fn register(engine: &mut Engine) {
         "add_layer",
         |draft: &mut PacketDraft, protocol: &str, values: Map| -> ScriptResult<()> {
             draft
-                .push_layer(&catalog()?, protocol, fields(values)?)
+                .push_layer(catalog()?.as_ref(), protocol, fields(values)?)
                 .map_err(error)
         },
     );
@@ -96,7 +97,12 @@ pub fn register(engine: &mut Engine) {
         "insert_layer",
         |draft: &mut PacketDraft, position: INT, protocol: &str, values: Map| -> ScriptResult<()> {
             draft
-                .insert_layer(&catalog()?, index(position)?, protocol, fields(values)?)
+                .insert_layer(
+                    catalog()?.as_ref(),
+                    index(position)?,
+                    protocol,
+                    fields(values)?,
+                )
                 .map_err(error)
         },
     );
@@ -105,7 +111,7 @@ pub fn register(engine: &mut Engine) {
         "remove_layer",
         |draft: &mut PacketDraft, position: INT| -> ScriptResult<()> {
             draft
-                .remove_layer(&catalog()?, index(position)?)
+                .remove_layer(catalog()?.as_ref(), index(position)?)
                 .map_err(error)
         },
     );
@@ -114,7 +120,12 @@ pub fn register(engine: &mut Engine) {
         "replace_layer",
         |draft: &mut PacketDraft, position: INT, protocol: &str, values: Map| -> ScriptResult<()> {
             draft
-                .replace_layer(&catalog()?, index(position)?, protocol, fields(values)?)
+                .replace_layer(
+                    catalog()?.as_ref(),
+                    index(position)?,
+                    protocol,
+                    fields(values)?,
+                )
                 .map_err(error)
         },
     );
@@ -123,7 +134,7 @@ pub fn register(engine: &mut Engine) {
         "setfieldval",
         |draft: &mut PacketDraft, position: INT, name: &str, item: Dynamic| -> ScriptResult<()> {
             draft
-                .set_field(&catalog()?, index(position)?, name, value(item)?)
+                .set_field(catalog()?.as_ref(), index(position)?, name, value(item)?)
                 .map_err(error)
         },
     );
@@ -131,7 +142,7 @@ pub fn register(engine: &mut Engine) {
     engine.register_fn(
         "set_payload",
         |draft: &mut PacketDraft, bytes: Blob| -> ScriptResult<()> {
-            draft.set_payload(&catalog()?, bytes).map_err(error)
+            draft.set_payload(catalog()?.as_ref(), bytes).map_err(error)
         },
     );
 
@@ -139,7 +150,7 @@ pub fn register(engine: &mut Engine) {
         "set_payload",
         |draft: &mut PacketDraft, text: &str| -> ScriptResult<()> {
             draft
-                .set_payload(&catalog()?, text.as_bytes().to_vec())
+                .set_payload(catalog()?.as_ref(), text.as_bytes().to_vec())
                 .map_err(error)
         },
     );
@@ -147,7 +158,9 @@ pub fn register(engine: &mut Engine) {
     engine.register_fn(
         "remove_payload",
         |draft: &mut PacketDraft| -> ScriptResult<()> {
-            draft.set_payload(&catalog()?, Vec::new()).map_err(error)
+            draft
+                .set_payload(catalog()?.as_ref(), Vec::new())
+                .map_err(error)
         },
     );
 
@@ -155,7 +168,7 @@ pub fn register(engine: &mut Engine) {
         "build",
         |draft: &mut PacketDraft| -> ScriptResult<NativePacket> {
             let result = draft
-                .build(&catalog()?, WirePolicy::default())
+                .build(catalog()?.as_ref(), WirePolicy::default())
                 .map_err(error)?;
 
             NativePacket::from_bytes(&result.protocol, result.bytes).map_err(error)
@@ -165,7 +178,9 @@ pub fn register(engine: &mut Engine) {
     engine.register_fn(
         "build_wire",
         |draft: &mut PacketDraft, mode: &str| -> ScriptResult<Blob> {
-            let result = draft.build(&catalog()?, policy(mode)?).map_err(error)?;
+            let result = draft
+                .build(catalog()?.as_ref(), policy(mode)?)
+                .map_err(error)?;
 
             Ok(result.bytes)
         },
@@ -175,7 +190,7 @@ pub fn register(engine: &mut Engine) {
         "apply_draft",
         |packet: &mut NativePacket, draft: PacketDraft| -> ScriptResult<()> {
             let result = draft
-                .build(&catalog()?, WirePolicy::default())
+                .build(catalog()?.as_ref(), WirePolicy::default())
                 .map_err(error)?;
 
             if result.protocol != packet.protocol() {

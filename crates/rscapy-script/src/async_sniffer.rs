@@ -1,0 +1,370 @@
+use std::{
+    cell::RefCell,
+    path::Path,
+    rc::Rc,
+    thread,
+    time::{Duration, Instant},
+};
+
+use rhai::{AST, Dynamic, Engine, EvalAltResult, FnPtr, FuncArgs, INT, Map, NativeCallContext};
+use rscapy_pcap::{
+    collection::{CaptureCollection, MAX_RECORDS},
+    live::MAX_TIMEOUT_MS,
+};
+
+use crate::{
+    capture_api::get_packet, capture_jobs_api::CaptureController, network_api::LivePermission,
+};
+
+type Result<T> = std::result::Result<T, Box<EvalAltResult>>;
+
+enum Source {
+    Path(String),
+    Capture(CaptureCollection),
+    Live {
+        iface: String,
+        filter: String,
+        timeout_ms: INT,
+    },
+}
+
+struct Options {
+    source: Source,
+    count: INT,
+    store: bool,
+    functions: Option<AST>,
+    started: Option<FnPtr>,
+    lfilter: Option<FnPtr>,
+    prn: Option<FnPtr>,
+    stop_filter: Option<FnPtr>,
+}
+
+fn option<T: Clone + 'static>(map: &mut Map, key: &str) -> Result<Option<T>> {
+    map.remove(key)
+        .map(|value| {
+            value
+                .try_cast::<T>()
+                .ok_or_else(|| format!("Invalid AsyncSniffer option: {key}").into())
+        })
+        .transpose()
+}
+
+impl Options {
+    fn parse(ctx: &NativeCallContext, mut map: Map) -> Result<Self> {
+        let count = option(&mut map, "count")?.unwrap_or(MAX_RECORDS as INT);
+        let mut lfilter = option(&mut map, "lfilter")?;
+        let source = if let Some(input) = map.remove("offline") {
+            if !(1..=MAX_RECORDS as INT).contains(&count) {
+                return Err(format!("Offline count must be between 1 and {MAX_RECORDS}").into());
+            }
+            if lfilter.is_none() {
+                lfilter = option(&mut map, "filter")?;
+            }
+            if input.is::<CaptureCollection>() {
+                Source::Capture(input.cast())
+            } else {
+                Source::Path(
+                    input
+                        .into_string()
+                        .map_err(|_| "offline requires a path or CaptureCollection")?,
+                )
+            }
+        } else {
+            Source::Live {
+                iface: option(&mut map, "iface")?.ok_or("Expected offline or iface")?,
+                filter: option(&mut map, "filter")?.unwrap_or_default(),
+                timeout_ms: option(&mut map, "timeout_ms")?
+                    .ok_or("Live capture requires timeout_ms")?,
+            }
+        };
+        // A later REPL submission has a different function namespace. Keep only
+        // definitions, never executable top-level statements or an authorization.
+        let functions = if lfilter.is_some()
+            || ["started_callback", "prn", "stop_filter"]
+                .iter()
+                .any(|key| map.contains_key(*key))
+        {
+            ctx.iter_namespaces()
+                .next()
+                .cloned()
+                .map(AST::new_from_module)
+        } else {
+            None
+        };
+        let options = Self {
+            functions,
+            source,
+            count,
+            lfilter,
+            store: option(&mut map, "store")?.unwrap_or(true),
+            started: option(&mut map, "started_callback")?,
+            prn: option(&mut map, "prn")?,
+            stop_filter: option(&mut map, "stop_filter")?,
+        };
+        if let Some(key) = map.keys().next() {
+            return Err(format!("Unsupported or conflicting AsyncSniffer option: {key}").into());
+        }
+        Ok(options)
+    }
+
+    fn call<T: Clone + 'static>(
+        &self,
+        ctx: &NativeCallContext,
+        callback: &FnPtr,
+        args: impl FuncArgs,
+    ) -> Result<T> {
+        let Some(functions) = &self.functions else {
+            return callback.call_within_context(ctx, args);
+        };
+        // FnPtr::call creates a fresh Rhai call stack. Do not allow nested
+        // sniffers to bypass the engine's recursion limit through that boundary.
+        thread_local! { static IN_CALLBACK: RefCell<()> = const { RefCell::new(()) }; }
+        IN_CALLBACK.with(|guard| {
+            let _guard = guard
+                .try_borrow_mut()
+                .map_err(|_| "Nested sniffer callbacks are not supported")?;
+            callback.call(ctx.engine(), functions, args)
+        })
+    }
+
+    fn started(&self, ctx: &NativeCallContext) -> Result<()> {
+        if let Some(callback) = &self.started {
+            let _ = self.call::<Dynamic>(ctx, callback, ())?;
+        }
+        Ok(())
+    }
+
+    fn process(
+        &self,
+        ctx: &NativeCallContext,
+        input: &CaptureCollection,
+    ) -> Result<(CaptureCollection, INT)> {
+        let mut output = CaptureCollection::default();
+        let mut accepted = 0;
+        for (index, record) in input.records().iter().enumerate() {
+            // Preserve even undecodable records when no script needs a packet.
+            let mut stop = false;
+            if self.lfilter.is_some() || self.prn.is_some() || self.stop_filter.is_some() {
+                let packet = get_packet(input, index)?;
+                if let Some(predicate) = &self.lfilter
+                    && !self.call::<bool>(ctx, predicate, (packet.clone(),))?
+                {
+                    continue;
+                }
+                if let Some(callback) = &self.prn {
+                    let value = self.call::<Dynamic>(ctx, callback, (packet.clone(),))?;
+                    if !value.is_unit() {
+                        ctx.call_fn::<()>("print", (value,))?;
+                    }
+                }
+                if let Some(predicate) = &self.stop_filter {
+                    stop = self.call::<bool>(ctx, predicate, (packet,))?;
+                }
+            }
+            if self.store {
+                output.push(record.clone())?;
+            }
+            accepted += 1;
+            if stop || accepted == self.count {
+                break;
+            }
+        }
+        Ok((output, accepted))
+    }
+}
+
+enum State {
+    Idle,
+    Processing,
+    Live(CaptureController, Rc<()>),
+    Done(CaptureCollection, INT),
+    Failed,
+}
+
+#[derive(Clone)]
+struct Sniffer {
+    options: Rc<Options>,
+    state: Rc<RefCell<State>>,
+}
+
+impl Sniffer {
+    fn new(ctx: NativeCallContext, map: Map) -> Result<Self> {
+        Ok(Self {
+            options: Rc::new(Options::parse(&ctx, map)?),
+            state: Rc::new(RefCell::new(State::Idle)),
+        })
+    }
+
+    fn status(&self) -> String {
+        match &*self.state.borrow() {
+            State::Idle => "Idle",
+            State::Processing => "Running",
+            State::Live(jobs, token) if jobs.owns(token) => return jobs.status(),
+            State::Live(..) => "Collected",
+            State::Done(..) => "Completed",
+            State::Failed => "Failed",
+        }
+        .into()
+    }
+
+    fn start(
+        &mut self,
+        ctx: NativeCallContext,
+        permission: &LivePermission,
+        jobs: &CaptureController,
+    ) -> Result<()> {
+        match &*self.state.borrow() {
+            State::Processing => return Err("Sniffer is processing callbacks".into()),
+            State::Live(controller, token) if controller.owns(token) => {
+                return Err("Join the existing capture first".into());
+            }
+            _ => (),
+        }
+        let options = &self.options;
+        match &options.source {
+            Source::Live {
+                iface,
+                filter,
+                timeout_ms,
+            } => {
+                let token = jobs.start(permission, iface, filter, options.count, *timeout_ms)?;
+                self.state.replace(State::Processing);
+                let result = options.started(&ctx);
+                if result.is_err() && jobs.owns(&token) {
+                    jobs.cancel();
+                }
+                self.state.replace(State::Live(jobs.clone(), token));
+                result
+            }
+            Source::Path(path) => {
+                self.state.replace(State::Failed);
+                let limit = if options.lfilter.is_some() {
+                    MAX_RECORDS
+                } else {
+                    options.count as usize
+                };
+                let input = CaptureCollection::read_prefix(Path::new(path), limit)?;
+                self.finish(&ctx, &input)
+            }
+            Source::Capture(input) => self.finish(&ctx, input),
+        }
+    }
+
+    // Never hold a RefCell borrow while calling back into Rhai (aliases share state).
+    fn finish(&self, ctx: &NativeCallContext, input: &CaptureCollection) -> Result<()> {
+        self.state.replace(State::Processing);
+        let result = if matches!(self.options.source, Source::Live { .. }) {
+            self.options.process(ctx, input)
+        } else {
+            self.options
+                .started(ctx)
+                .and_then(|()| self.options.process(ctx, input))
+        };
+        match result {
+            Ok((output, count)) => {
+                self.state.replace(State::Done(output, count));
+                Ok(())
+            }
+            Err(err) => {
+                self.state.replace(State::Failed);
+                Err(err)
+            }
+        }
+    }
+
+    fn results(&self) -> Dynamic {
+        match &*self.state.borrow() {
+            State::Done(output, _) => Dynamic::from(output.clone()),
+            _ => Dynamic::UNIT,
+        }
+    }
+
+    fn join(&mut self, ctx: NativeCallContext, cancel: bool, wait_ms: INT) -> Result<Dynamic> {
+        if !(0..=MAX_TIMEOUT_MS as INT).contains(&wait_ms) {
+            return Err("Invalid join timeout_ms".into());
+        }
+        let jobs = match &*self.state.borrow() {
+            State::Done(..) => return Ok(self.results()),
+            State::Live(jobs, token) if jobs.owns(token) => jobs.clone(),
+            State::Live(..) => return Err("Capture already collected elsewhere".into()),
+            _ => return Err("No joinable capture".into()),
+        };
+        if cancel {
+            jobs.cancel();
+        }
+        let deadline = Instant::now() + Duration::from_millis(wait_ms as u64);
+        loop {
+            match jobs.collect() {
+                Ok(Some(input)) => {
+                    self.finish(&ctx, &input)?;
+                    return Ok(self.results());
+                }
+                Ok(None) if Instant::now() >= deadline => return Ok(Dynamic::UNIT),
+                Ok(None) => thread::sleep(Duration::from_millis(1)),
+                Err(err) => {
+                    self.state.replace(State::Failed);
+                    return Err(err);
+                }
+            }
+        }
+    }
+}
+
+pub(crate) fn register_start(
+    engine: &mut Engine,
+    permission: LivePermission,
+    jobs: CaptureController,
+) {
+    engine.register_fn("start", move |ctx: NativeCallContext, s: &mut Sniffer| {
+        s.start(ctx, &permission, &jobs)
+    });
+}
+
+pub(crate) fn register(engine: &mut Engine) {
+    engine.register_type_with_name::<Sniffer>("AsyncSniffer");
+    engine.register_fn("AsyncSniffer", Sniffer::new);
+    engine.register_fn(
+        "AsyncSniffer",
+        |ctx: NativeCallContext, iface: String, filter: String, count: INT, timeout_ms: INT| {
+            Sniffer::new(
+                ctx,
+                Map::from_iter([
+                    ("iface".into(), iface.into()),
+                    ("filter".into(), filter.into()),
+                    ("count".into(), count.into()),
+                    ("timeout_ms".into(), timeout_ms.into()),
+                ]),
+            )
+        },
+    );
+    register_start(
+        engine,
+        LivePermission::default(),
+        CaptureController::default(),
+    );
+    engine.register_get("running", |s: &mut Sniffer| {
+        matches!(s.status().as_str(), "Running" | "Cancelling")
+    });
+    engine.register_get("results", |s: &mut Sniffer| s.results());
+    engine.register_get("count", |s: &mut Sniffer| match &*s.state.borrow() {
+        State::Done(_, count) => *count,
+        _ => 0,
+    });
+    engine.register_fn("status", |s: &mut Sniffer| s.status());
+    engine.register_fn("join", |ctx: NativeCallContext, s: &mut Sniffer| {
+        s.join(ctx, false, MAX_TIMEOUT_MS as INT)
+    });
+    engine.register_fn(
+        "join",
+        |ctx: NativeCallContext, s: &mut Sniffer, ms: INT| s.join(ctx, false, ms),
+    );
+    engine.register_fn("stop", |ctx: NativeCallContext, s: &mut Sniffer| {
+        s.join(ctx, true, MAX_TIMEOUT_MS as INT)
+    });
+    engine.register_fn(
+        "stop",
+        |ctx: NativeCallContext, s: &mut Sniffer, wait: bool| {
+            s.join(ctx, true, if wait { MAX_TIMEOUT_MS as INT } else { 0 })
+        },
+    );
+}

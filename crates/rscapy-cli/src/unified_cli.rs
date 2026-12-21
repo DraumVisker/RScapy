@@ -380,3 +380,31 @@ pub fn native_script(args: &[String]) -> Result<(), String> {
 
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use rscapy_packet::standard::{catalog::Catalog, framework::Framework};
+
+    #[test]
+    fn cli_and_workspace_share_the_scoped_configuration() {
+        let mut catalog = Catalog::standard().unwrap();
+        catalog.register_alias("local_header", "udp").unwrap();
+        let args = [
+            "inspect-unified".into(),
+            "local_header".into(),
+            "0001000200080000".into(),
+        ];
+        assert!(super::execute(&args).is_err());
+        Framework::new(catalog).unwrap().run(|| {
+            super::execute(&args).unwrap();
+            let mut app = rscapy_tui::unified_runtime::UnifiedApp::new();
+            app.replace_source(
+                r#"let pkt = packet_hex("local_header", "0001000200080000"); pkt.show()"#,
+            );
+            app.execute();
+            assert!(app.output().contains("sport"), "{}", app.output());
+            assert!(app.inspector().contains("sport"));
+        });
+        assert!(super::execute(&args).is_err());
+    }
+}

@@ -2,7 +2,7 @@ use rscapy_core::error::{Error, Result};
 use rscapy_core::limits::ResourceLimits;
 use rscapy_core::types::{DecodeMode, EncodeMode, ProtocolId};
 
-use rscapy_fields::value::FieldValue;
+use rscapy_fields::value::{FieldValue, Fields};
 
 use rscapy_registry::binding::{BindingKey, LayerBindings};
 
@@ -13,6 +13,8 @@ use rscapy_registry::discovery::ProtocolRegistry;
 use crate::layer::Layer;
 use crate::payload::Packet;
 use crate::wire::{ValidationPolicy, WireMode, WirePacket, WirePolicy};
+
+type FieldResolver<'a> = dyn Fn(&Layer, &[u8]) -> Result<Option<Fields>> + 'a;
 
 pub struct PacketPipeline<'a> {
     registry: &'a ProtocolRegistry,
@@ -39,7 +41,8 @@ impl<'a> PacketPipeline<'a> {
 
         let mut packet = Packet::default();
         let mut offset = 0usize;
-        let mut total_fields = 0usize;
+        let mut end = data.len();
+        let mut budget = crate::resources::PacketBudget::default();
         let mut next = Some(first);
 
         while let Some(id) = next {
@@ -71,7 +74,7 @@ impl<'a> PacketPipeline<'a> {
                 limits: self.limits,
             };
 
-            let remaining = &data[offset..];
+            let remaining = &data[offset..end];
 
             let decoded = protocol.decode_with_context(remaining, &context)?;
 
@@ -82,11 +85,16 @@ impl<'a> PacketPipeline<'a> {
                 });
             }
 
-            total_fields = total_fields
-                .checked_add(decoded.fields.len())
-                .ok_or(Error::ArithmeticOverflow)?;
+            let trailer = protocol.trailer_len(&decoded.fields);
+            if trailer > remaining.len() - decoded.consumed {
+                return Err(Error::MalformedPacket {
+                    offset,
+                    reason: "Trailer overlaps layer header".into(),
+                });
+            }
+            end -= trailer;
 
-            self.limits.check_fields(total_fields)?;
+            budget.add_fields(&decoded.fields, self.limits)?;
 
             next = decoded.next.or_else(|| {
                 decoded.fields.iter().find_map(|(name, value)| {
@@ -114,14 +122,23 @@ impl<'a> PacketPipeline<'a> {
             offset += decoded.consumed;
         }
 
-        self.limits.check_payload_size(data.len() - offset)?;
+        budget.check_payload(end - offset, self.limits)?;
 
-        packet.payload = data[offset..].to_vec();
+        packet.payload = data[offset..end].to_vec();
 
         Ok(packet)
     }
 
     pub fn encode(&self, packet: &Packet, policy: WirePolicy) -> Result<WirePacket> {
+        self.encode_resolved(packet, policy, None)
+    }
+
+    pub(crate) fn encode_resolved(
+        &self,
+        packet: &Packet,
+        policy: WirePolicy,
+        resolve: Option<&FieldResolver<'_>>,
+    ) -> Result<WirePacket> {
         self.limits.validate()?;
         self.limits.check_layers(packet.layers.len())?;
         self.limits.check_payload_size(packet.payload.len())?;
@@ -144,12 +161,22 @@ impl<'a> PacketPipeline<'a> {
         crate::resources::validate(packet, self.limits)?;
 
         let mut output = packet.payload.clone();
+        let mut budget = crate::resources::PacketBudget::default();
 
         for (index, layer) in packet.layers.iter().enumerate().rev() {
             let protocol = self.registry.get(&layer.protocol)?;
 
+            let resolved = match resolve {
+                Some(resolve) => resolve(layer, &output)?,
+                None => None,
+            };
+            let fields = resolved.as_ref().unwrap_or(&layer.fields);
+            if resolve.is_some() {
+                budget.add_fields(fields, self.limits)?;
+                budget.check_payload(packet.payload.len(), self.limits)?;
+            }
             if policy.validation == ValidationPolicy::Strict {
-                protocol.validate_fields(&layer.fields)?;
+                protocol.validate_fields(fields)?;
             }
 
             let parents: Vec<_> = packet.layers[..index]
@@ -166,7 +193,7 @@ impl<'a> PacketPipeline<'a> {
                 limits: self.limits,
             };
 
-            output = protocol.encode_with_context(&layer.fields, &output, &context)?;
+            output = protocol.encode_with_context(fields, &output, &context)?;
 
             self.limits.check_packet_size(output.len())?;
         }

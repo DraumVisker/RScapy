@@ -44,6 +44,23 @@ fn persistent_workspace() {
 }
 
 #[test]
+fn persisted_variables_follow_insert_rules() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("session.json");
+    let mut workspace = Workspace::default();
+    workspace.variables.insert("bad/name".into(), vec![1]);
+    assert!(persistence::save(&path, &workspace).is_err());
+    assert!(!path.exists());
+
+    std::fs::write(
+        &path,
+        r#"{"version":1,"workspace":{"variables":{"bad/name":[1]},"commands":0,"errors":0}}"#,
+    )
+    .unwrap();
+    assert!(persistence::load(&path).is_err());
+}
+
+#[test]
 fn malformed_session() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("session.json");

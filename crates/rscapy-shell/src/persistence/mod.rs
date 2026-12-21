@@ -11,17 +11,19 @@ const SCHEMA_VERSION: u32 = 1;
 const MAX_FILE_SIZE: u64 = 160 * 1024 * 1024;
 
 #[derive(Serialize, Deserialize)]
-struct StoredSession {
+struct StoredSession<T> {
     version: u32,
-    workspace: Workspace,
+    workspace: T,
 }
 
 pub fn state_directory() -> io::Result<PathBuf> {
     let directory = std::env::var_os("XDG_STATE_HOME")
         .map(PathBuf::from)
+        .filter(|path| path.is_absolute())
         .or_else(|| {
             std::env::var_os("HOME")
                 .map(PathBuf::from)
+                .filter(|home| home.is_absolute())
                 .map(|home| home.join(".local/state"))
         })
         .ok_or_else(|| io::Error::other("HOME unavailable"))?
@@ -56,7 +58,8 @@ pub fn save(path: &Path, workspace: &Workspace) -> io::Result<()> {
 
     let parent = path
         .parent()
-        .ok_or_else(|| io::Error::other("Invalid path"))?;
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
 
     fs::create_dir_all(parent)?;
 
@@ -68,12 +71,13 @@ pub fn save(path: &Path, workspace: &Workspace) -> io::Result<()> {
 
     let session = StoredSession {
         version: SCHEMA_VERSION,
-        workspace: workspace.clone(),
+        workspace,
     };
 
-    serde_json::to_writer(temporary.as_file_mut(), &session).map_err(io::Error::other)?;
-
-    temporary.flush()?;
+    let mut writer = io::BufWriter::new(temporary.as_file_mut());
+    serde_json::to_writer(&mut writer, &session).map_err(io::Error::other)?;
+    writer.flush()?;
+    drop(writer);
     temporary.as_file().sync_all()?;
 
     temporary.persist(path).map_err(|error| error.error)?;
@@ -98,7 +102,8 @@ pub fn load(path: &Path) -> io::Result<Workspace> {
         return Err(io::Error::other("Session file too large"));
     }
 
-    let session: StoredSession = serde_json::from_slice(&data).map_err(io::Error::other)?;
+    let session: StoredSession<Workspace> =
+        serde_json::from_slice(&data).map_err(io::Error::other)?;
 
     if session.version != SCHEMA_VERSION {
         return Err(io::Error::other("Unsupported session version"));

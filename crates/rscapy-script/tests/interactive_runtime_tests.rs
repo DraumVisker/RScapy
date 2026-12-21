@@ -175,7 +175,9 @@ fn runtime_planned_api_excluded() {
 fn runtime_api_help() {
     let runtime = InteractiveRuntime::new();
 
-    assert!(runtime.api_help().contains("send | partial"));
+    assert!(runtime.api_help().contains("send(packet)"));
+    assert!(runtime.api_help().contains("Registered protocols:"));
+    assert!(!runtime.api_help().contains("sendpfast("));
 }
 
 #[test]

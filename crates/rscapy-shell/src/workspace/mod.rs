@@ -19,15 +19,21 @@ impl Workspace {
             .fold(0usize, |total, value| total.saturating_add(value.len()))
     }
 
-    pub fn insert(&mut self, name: String, value: Vec<u8>) -> Result<(), String> {
+    fn validate_name(name: &str) -> Result<(), String> {
         if name.is_empty()
             || name.len() > 128
             || !name
                 .bytes()
-                .all(|byte| byte.is_ascii_alphanumeric() || byte == b"_ "[0])
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
         {
             return Err("Invalid variable name".into());
         }
+
+        Ok(())
+    }
+
+    pub fn insert(&mut self, name: String, value: Vec<u8>) -> Result<(), String> {
+        Self::validate_name(&name)?;
 
         if !self.variables.contains_key(&name) && self.variables.len() >= Self::MAX_VARIABLES {
             return Err("Variable limit exceeded".into());
@@ -52,6 +58,10 @@ impl Workspace {
     pub fn validate(&self) -> Result<(), String> {
         if self.variables.len() > Self::MAX_VARIABLES {
             return Err("Variable limit exceeded".into());
+        }
+
+        for name in self.variables.keys() {
+            Self::validate_name(name)?;
         }
 
         if self.total_bytes() > Self::MAX_BYTES {

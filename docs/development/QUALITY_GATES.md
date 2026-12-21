@@ -9,6 +9,13 @@ Run:
     cargo test --workspace --doc
     cargo build --workspace --release
 
+After the workspace dependencies are cached, validate the SDK from outside the workspace and measure the offline baseline:
+
+    python3 scripts/check_downstream.py
+    cargo bench --locked --offline -p rscapy --no-default-features --bench framework
+
+See [benchmark methodology](BENCHMARKS.md). Review `cargo audit` findings separately; a successful exit can still include soundness and maintenance warnings.
+
 Do not suppress legitimate compiler or Clippy warnings.
 
 Do not run the entire application with elevated privileges.

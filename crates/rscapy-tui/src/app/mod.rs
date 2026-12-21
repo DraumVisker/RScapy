@@ -75,7 +75,7 @@ impl App {
         let history_path = directory.join("tui-history.json");
         let session_path = persistence::session_path("default")?;
 
-        let workspace = if session_path.exists() {
+        let workspace = if session_path.try_exists()? {
             persistence::load(&session_path)?
         } else {
             Workspace::default()
@@ -276,8 +276,10 @@ impl App {
                 self.selected_variable = 0;
             }
 
-            if code.starts_with("unset ") && result.is_ok() {
-                self.script = ScriptEngine::new();
+            if result.is_ok()
+                && let Some(("unset", name)) = code.split_once(char::is_whitespace)
+            {
+                self.script.unset(name.trim());
             }
 
             return result;

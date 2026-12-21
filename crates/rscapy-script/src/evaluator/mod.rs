@@ -1,7 +1,10 @@
 use rhai::{Blob, Dynamic, Engine, Scope};
 use rscapy_core::checksum::internet_checksum;
 
+use rscapy_packet::standard::framework::Framework;
+
 pub struct ScriptEngine {
+    framework: Option<Framework>,
     engine: Engine,
     scope: Scope<'static>,
 }
@@ -51,20 +54,9 @@ impl ScriptEngine {
                 .join(" ")
         });
 
-        Self {
-            engine,
-            scope: Scope::new(),
-        }
-    }
+        crate::packet_api::register(&mut engine);
 
-    pub fn set_bytes(&mut self, name: &str, data: Vec<u8>) {
-        self.scope.set_or_push(name, data);
-    }
-
-    pub fn eval(&mut self, code: &str) -> Result<Dynamic, String> {
-        crate::packet_api::register(&mut self.engine);
-
-        self.engine.register_fn(
+        engine.register_fn(
             "inspect_packet",
             |protocol: &str, data: rhai::Blob| -> String {
                 rscapy_packet::standard::workbench::inspect(protocol, &data)
@@ -72,21 +64,65 @@ impl ScriptEngine {
             },
         );
 
-        self.engine
-            .register_fn("inspect_hex", |protocol: &str, hex: &str| -> String {
-                use rscapy_packet::standard::workbench;
+        engine.register_fn("inspect_hex", |protocol: &str, hex: &str| -> String {
+            use rscapy_packet::standard::workbench;
 
-                workbench::parse_hex(hex)
-                    .and_then(|bytes| workbench::inspect(protocol, &bytes))
-                    .unwrap_or_else(|error| format!("Analysis failed: {error}"))
-            });
+            workbench::parse_hex(hex)
+                .and_then(|bytes| workbench::inspect(protocol, &bytes))
+                .unwrap_or_else(|error| format!("Analysis failed: {error}"))
+        });
 
+        Self {
+            framework: None,
+            engine,
+            scope: Scope::new(),
+        }
+    }
+
+    pub fn with_framework(framework: Framework) -> Self {
+        Self {
+            framework: Some(framework),
+            ..Self::new()
+        }
+    }
+
+    pub fn set_bytes(&mut self, name: &str, data: Vec<u8>) {
+        self.scope.set_or_push(name, data);
+    }
+
+    pub fn unset(&mut self, name: &str) {
+        // Remove shadowed bindings too, or an earlier packet can resurface.
+        while self.scope.remove::<Dynamic>(name).is_some() {}
+    }
+
+    pub fn eval(&mut self, code: &str) -> Result<Dynamic, String> {
         if code.len() > 1024 * 1024 {
             return Err("Script too large".into());
         }
 
-        self.engine
-            .eval_with_scope::<Dynamic>(&mut self.scope, code)
-            .map_err(|error| error.to_string())
+        let mut evaluate = || {
+            self.engine
+                .eval_with_scope::<Dynamic>(&mut self.scope, code)
+                .map_err(|error| error.to_string())
+        };
+        match &self.framework {
+            Some(framework) => framework.run(evaluate),
+            None => evaluate(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unset_preserves_unrelated_bindings() {
+        let mut engine = ScriptEngine::new();
+        engine.set_bytes("packet", vec![1]);
+        let _ = engine.eval("let keep = 42; let packet = 2;").unwrap();
+        engine.unset("packet");
+        assert!(engine.eval("packet").is_err());
+        assert_eq!(engine.eval("keep").unwrap().as_int().unwrap(), 42);
     }
 }

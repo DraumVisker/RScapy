@@ -1,8 +1,10 @@
-use std::{fs::OpenOptions, io::Write, path::Path};
+use rscapy_core::linktype::CaptureLinkTypes;
+use std::{io::Write, path::Path};
 
 use crate::{
     ngwriter::PcapNgWriter,
     reader::{CaptureRecord, read_capture},
+    writer::{publish, stage},
 };
 
 pub const MAX_RECORDS: usize = 32;
@@ -74,13 +76,26 @@ impl CaptureCollection {
     }
 
     pub fn read(path: &Path) -> Result<Self, String> {
+        // Read one extra record to reject oversized collections instead of silently truncating.
+        Self::read_bounded(path, MAX_RECORDS + 1)
+    }
+
+    /// Explicitly read just the first `count` records of a larger capture.
+    pub fn read_prefix(path: &Path, count: usize) -> Result<Self, String> {
+        if !(1..=MAX_RECORDS).contains(&count) {
+            return Err(format!("Capture count must be between 1 and {MAX_RECORDS}"));
+        }
+        Self::read_bounded(path, count)
+    }
+
+    fn read_bounded(path: &Path, limit: usize) -> Result<Self, String> {
         let metadata = std::fs::metadata(path).map_err(|error| error.to_string())?;
 
         if !metadata.is_file() || metadata.len() > 64 * 1024 * 1024 {
             return Err("Expected a regular capture file up to 64 MiB".into());
         }
 
-        let records = read_capture(path, MAX_RECORDS + 1, MAX_CAPTURE_BYTES + 65535)?;
+        let records = read_capture(path, limit, MAX_CAPTURE_BYTES + 65535)?;
 
         let mut collection = Self::default();
 
@@ -147,25 +162,28 @@ impl CaptureCollection {
     }
 
     pub fn write_pcap(&self, path: &Path) -> Result<(), String> {
-        let first = self.records.first().ok_or("Cannot export empty capture")?;
+        self.write_pcap_with_links(path, &CaptureLinkTypes::default())
+    }
 
-        let link_type = file_link_type(first.link_type)?;
+    /// Export with the additional link types registered by the caller.
+    pub fn write_pcap_with_links(
+        &self,
+        path: &Path,
+        links: &CaptureLinkTypes,
+    ) -> Result<(), String> {
+        let first = self.records.first().ok_or("Cannot export empty capture")?;
+        let link_type = links.file_id(first.link_type)?;
 
         for record in &self.records {
             Self::validate(record)?;
 
-            if file_link_type(record.link_type)? != link_type
-                || record.seconds > i64::from(u32::MAX)
+            if links.file_id(record.link_type)? != link_type || record.seconds > i64::from(u32::MAX)
             {
                 return Err("PCAP requires a single link type and 32-bit timestamp".into());
             }
         }
 
-        let mut file = OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(path)
-            .map_err(|error| error.to_string())?;
+        let mut file = stage(path)?;
 
         let result = (|| -> std::io::Result<()> {
             file.write_all(&0xa1b2c3d4_u32.to_le_bytes())?;
@@ -193,34 +211,37 @@ impl CaptureCollection {
                 file.write_all(&record.data)?;
             }
 
-            file.sync_all()
+            Ok(())
         })();
 
-        drop(file);
-
-        result.map_err(|error| format!("PCAP write failed; partial output may exist: {error}"))
+        result.map_err(|error| format!("PCAP write failed: {error}"))?;
+        publish(file, path)
     }
 
     pub fn write_pcapng(&self, path: &Path) -> Result<(), String> {
-        let first = self.records.first().ok_or("Cannot export empty capture")?;
+        self.write_pcapng_with_links(path, &CaptureLinkTypes::default())
+    }
 
-        let link_type = file_link_type(first.link_type)?;
+    /// Like the libpcap reader, this collection writer requires a single link type.
+    pub fn write_pcapng_with_links(
+        &self,
+        path: &Path,
+        links: &CaptureLinkTypes,
+    ) -> Result<(), String> {
+        let first = self.records.first().ok_or("Cannot export empty capture")?;
+        let link_type = links.file_id(first.link_type)?;
 
         for record in &self.records {
             Self::validate(record)?;
 
-            if file_link_type(record.link_type)? != link_type {
+            if links.file_id(record.link_type)? != link_type {
                 return Err("Mixed link types not supported yet".into());
             }
 
             timestamp_micros(record)?;
         }
 
-        let file = OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(path)
-            .map_err(|error| error.to_string())?;
+        let file = stage(path)?;
 
         let mut writer = PcapNgWriter::new(file).map_err(|error| error.to_string())?;
 
@@ -241,7 +262,7 @@ impl CaptureCollection {
 
         let file = writer.finish().map_err(|error| error.to_string())?;
 
-        file.sync_all().map_err(|error| error.to_string())
+        publish(file, path)
     }
 }
 
@@ -251,17 +272,4 @@ fn timestamp_micros(record: &CaptureRecord) -> Result<u64, String> {
         .and_then(|seconds| seconds.checked_mul(1_000_000))
         .and_then(|seconds| seconds.checked_add(record.microseconds as u64))
         .ok_or_else(|| "Capture timestamp overflow".into())
-}
-
-fn file_link_type(link_type: i32) -> Result<u16, String> {
-    // Linux DLT_RAW is 12.
-    // PCAP LINKTYPE_RAW is 101.
-
-    match link_type {
-        1 => Ok(1),
-        12 | 101 => Ok(101),
-        228 => Ok(228),
-        229 => Ok(229),
-        _ => Err("Unsupported export link type".into()),
-    }
 }

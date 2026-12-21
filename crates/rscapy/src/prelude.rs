@@ -1,5 +1,6 @@
 pub use rscapy_core::error::{Error, Result};
 pub use rscapy_core::limits::ResourceLimits;
+pub use rscapy_core::linktype::CaptureLinkTypes;
 pub use rscapy_core::types::{BitOrder, ByteOrder, DecodeMode, EncodeMode, ProtocolId};
 
 pub use rscapy_fields::value::{FieldValue, Fields};
@@ -24,6 +25,10 @@ pub use rscapy_io::memory::MemoryBackend;
 #[cfg(feature = "network-io")]
 pub use rscapy_io::transmit::TransmissionBackend;
 
+pub use rscapy_packet::analysis::charts::Chart;
+pub use rscapy_packet::analysis::graph::PacketGraph;
+pub use rscapy_packet::analysis::layout::{pdfdump, psdump};
+pub use rscapy_packet::analysis::relations::{afterglow, sequence, timeline};
 pub use rscapy_packet::analysis::{
     AnalysisReport, Finding, InspectedField, InspectedLayer, Severity, inspect,
 };
@@ -32,9 +37,16 @@ pub use rscapy_registry::inspection::FieldSpan;
 
 pub use rscapy_core::metadata::{FieldKind, FieldMetadata, ProtocolMetadata};
 
+pub use crate::FrameworkWorkerExt;
 pub use rscapy_packet::standard::catalog::{Catalog, UdpBinding};
+pub use rscapy_packet::standard::dependency::{
+    DependencyGraph, DependencyRule, FieldState, ResolutionPolicy, ResolutionReport, ResolvedValue,
+    ValueOrigin,
+};
+pub use rscapy_packet::standard::framework::Framework;
 
 pub use rscapy_packet::standard::composition::{BuiltPacket, LayerSpec, LayerStack};
+pub use rscapy_packet::standard::lifecycle::{PacketDocument, PacketMetadata};
 
 pub use rscapy_registry::protocol::DecodedLayer;
 
@@ -61,3 +73,13 @@ pub use rscapy_packet::generic_engine::{
 
 #[cfg(feature = "pcap")]
 pub use rscapy_pcap::jobs::{CaptureJob, CaptureJobStatus, CaptureJobs};
+
+#[cfg(feature = "pcap")]
+pub use rscapy_pcap::archive::{ArchivePolicy, ArchiveReader, CaptureArchive};
+#[cfg(feature = "pcap")]
+pub use rscapy_pcap::continuous::{
+    CaptureConfig, CaptureEvent, CapturePolicy, CaptureSource, CaptureState, CaptureStatistics,
+    ContinuousCapture, RecordEntry,
+};
+#[cfg(feature = "pcap")]
+pub use rscapy_pcap::metrics::{LiveMetrics, Metrics, Rate};

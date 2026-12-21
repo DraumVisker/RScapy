@@ -16,3 +16,7 @@ pub mod collection;
 pub mod live;
 
 pub mod jobs;
+
+pub mod archive;
+pub mod continuous;
+pub mod metrics;
