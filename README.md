@@ -223,6 +223,7 @@ The dashboard is designed to keep acquisition independent of the visible workspa
 - Pause or resume recent packet rows; inspect raw bytes and attempt structured packet selection.
 - Apply display-only numeric filters without modifying capture BPF or archived records.
 - Bookmark up to 64 records during the current capture session.
+- Press **h** in the [live dashboard](crates/rscapy-tui/LIVE_DASHBOARD.md#browse-saved-packets-during-recording) to browse a snapshot of saved packets beyond the recent cache, including rotated segments. **Enter** copies a supported record into the editor without modifying the archive.
 - Export metrics as CSV or JSON without exporting packet contents.
 - Configure optional archive byte quotas and file rotation by size or packet count, with an optional maximum file count. Existing capture segments are not automatically deleted or overwritten.
 

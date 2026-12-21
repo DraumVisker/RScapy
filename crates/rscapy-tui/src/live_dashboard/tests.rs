@@ -118,6 +118,119 @@ fn limits_are_optional_positive_and_checked() {
 }
 
 #[test]
+fn edit_evicted_record_while_recording_across_segments() {
+    use rscapy_pcap::{
+        archive::ArchiveReader,
+        continuous::{CaptureEvent, CaptureSource},
+        reader::CaptureRecord,
+    };
+    use std::{
+        sync::{
+            Arc,
+            atomic::{AtomicUsize, Ordering},
+        },
+        time::{Duration, Instant},
+    };
+    struct Source(Arc<AtomicUsize>);
+    impl CaptureSource for Source {
+        fn link_type(&self) -> i32 {
+            101
+        }
+        fn poll(&mut self) -> Result<CaptureEvent, String> {
+            if self
+                .0
+                .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_sub(1))
+                .is_err()
+            {
+                return Ok(CaptureEvent::Idle);
+            }
+            let data = vec![
+                0x45, 0, 0, 28, 0, 1, 0, 0, 64, 17, 0, 0, 192, 0, 2, 1, 192, 0, 2, 2, 0, 1, 0, 2,
+                0, 8, 0, 0,
+            ];
+            Ok(CaptureEvent::Record(CaptureRecord {
+                seconds: 1,
+                microseconds: 0,
+                link_type: 101,
+                original_length: 28,
+                captured_length: 28,
+                data,
+            }))
+        }
+    }
+    fn wait(d: &mut Dashboard, ready: impl Fn(&Dashboard) -> bool) {
+        let start = Instant::now();
+        while !ready(d) {
+            d.tick();
+            assert!(
+                start.elapsed() < Duration::from_secs(5),
+                "{} {}",
+                d.status(),
+                d.message
+            );
+            std::thread::sleep(Duration::from_millis(2));
+        }
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let output = dir.path().join("sample.pcapng");
+    let pending = Arc::new(AtomicUsize::new(513));
+    let mut policy = CapturePolicy::default();
+    policy.archive.rotate_packets = Some(512);
+    let mut d = dashboard();
+    d.capture = Some(
+        ContinuousCapture::from_source(
+            CaptureConfig {
+                interface: "test".into(),
+                filter: String::new(),
+                output: output.clone(),
+            },
+            policy,
+            Source(pending.clone()),
+        )
+        .unwrap(),
+    );
+    let mut rt = InteractiveRuntime::new();
+    let key = |code| KeyEvent::new(code, KeyModifiers::NONE);
+    wait(&mut d, |d| {
+        d.packets.rows.first().is_some_and(|r| r.sequence == 2)
+    });
+    d.input(key(KeyCode::Char('h')), &mut rt);
+    pending.store(512, Ordering::Relaxed);
+    wait(&mut d, |d| {
+        d.history.as_ref().is_some_and(|h| h.current.is_some())
+    });
+    assert!(screen(&d, 100, 30).contains("Packet #1 "));
+    d.input(key(KeyCode::Enter), &mut rt);
+    let result = rt
+        .submit(r#"selected_packet.setfieldval(0, "ttl", 32); selected_packet.getfieldval("ttl")"#);
+    assert!(
+        result.success && result.output.trim_end().ends_with("32"),
+        "{}",
+        result.output
+    );
+    assert!(!rt.network_armed());
+    d.input(key(KeyCode::End), &mut rt);
+    wait(&mut d, |d| {
+        d.history
+            .as_ref()
+            .and_then(|h| h.current.as_ref())
+            .is_some_and(|r| r.sequence == 513)
+    });
+    d.input(key(KeyCode::Esc), &mut rt);
+    assert!(d.history.is_none() && d.active());
+    wait(&mut d, |d| {
+        d.packets.rows.last().is_some_and(|r| r.sequence == 1025)
+    });
+    d.stop();
+    d.capture.as_mut().unwrap().join().unwrap();
+    let mut archive = ArchiveReader::open(&output, 3).unwrap();
+    assert_eq!(archive.len(), 1025);
+    assert_eq!(archive.read(0).unwrap().data[8], 64);
+    assert!(ArchiveReader::snapshot(&output, 3, 1026, || false).is_err());
+    assert!(ArchiveReader::snapshot(&output, 3, 1025, || true).is_err());
+}
+
+#[test]
 fn navigation_clamps_to_available_rows() {
     assert_eq!(navigate(KeyCode::Up, 0, 0), 0);
     assert_eq!(navigate(KeyCode::PageDown, 0, 5), 5);

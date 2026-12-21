@@ -1,4 +1,5 @@
 mod charts;
+mod history;
 mod packets;
 #[cfg(test)]
 mod tests;
@@ -53,6 +54,7 @@ pub struct Dashboard {
     field: usize,
     limits: [String; 4],
     packets: Packets,
+    history: Option<history::History>,
     editing: Option<String>,
     metrics: Option<LiveMetrics>,
     window: usize,
@@ -75,6 +77,7 @@ impl Dashboard {
             return;
         }
 
+        self.history = None;
         self.settings = true;
         self.field = 0;
         self.editing = None;
@@ -128,6 +131,19 @@ impl Dashboard {
 
             if !self.visible || self.settings {
                 return;
+            }
+            if let Some(history) = &mut self.history {
+                match history.poll() {
+                    Ok(true) => {
+                        self.message = format!("Archive snapshot: {} packets", history.total)
+                    }
+                    Ok(false) => {}
+                    Err(e) => {
+                        self.history = None;
+                        self.raw = false;
+                        self.message = e;
+                    }
+                }
             }
             if !self.frozen {
                 match capture.metrics() {
@@ -301,6 +317,7 @@ impl Dashboard {
                 if self.editing.take().is_some() {
                     return true;
                 } else if self.raw {
+                    self.history = None;
                     self.raw = false;
                 } else if self.settings {
                     self.settings = false;
@@ -391,6 +408,48 @@ impl Dashboard {
             },
 
             KeyCode::Char('s' | 'S') => self.configure(),
+            KeyCode::Char('h') if !self.raw => {
+                match self
+                    .capture
+                    .as_ref()
+                    .ok_or_else(|| "No recording".to_string())
+                    .and_then(history::History::open)
+                {
+                    Ok(history) => {
+                        self.history = Some(history);
+                        self.raw = true;
+                        self.raw_offset = 0;
+                        self.message = "Indexing saved packets…".into();
+                    }
+                    Err(e) => self.message = e,
+                }
+            }
+            _ if self.history.is_some() => {
+                let history = self.history.as_mut().unwrap();
+                if let Some(row) = &history.current
+                    && key.code == KeyCode::Enter
+                {
+                    self.message = match runtime.inspect_live_record(&row.record) {
+                        Ok(()) => format!("Packet #{} copied to selected_packet", row.sequence),
+                        Err(e) => format!("Selection unchanged: {e}"),
+                    };
+                } else if matches!(key.code, KeyCode::Up | KeyCode::Down) {
+                    let last = history
+                        .current
+                        .as_ref()
+                        .map_or(0, |r| r.record.data.len().saturating_sub(1) / 16);
+                    self.raw_offset = navigate(key.code, self.raw_offset, last);
+                } else {
+                    match history.navigate(key.code) {
+                        Ok(true) => {
+                            self.raw_offset = 0;
+                            self.message = "Reading archive…".into();
+                        }
+                        Ok(false) => {}
+                        Err(e) => self.message = e,
+                    }
+                }
+            }
             _ if self.raw => {
                 let last = self
                     .packets
@@ -529,7 +588,11 @@ impl Dashboard {
                 .into(),
             );
         } else if self.raw {
-            if let Some(entry) = self.packets.current() {
+            let entry = match &self.history {
+                Some(history) => history.current.as_ref(),
+                None => self.packets.current(),
+            };
+            if let Some(entry) = entry {
                 let record = &entry.record;
 
                 lines.push(format!(
@@ -710,6 +773,11 @@ impl Dashboard {
                 "{}\nTab/BackTab field | Up/Down interface | F12 arm | Enter start | Esc back",
                 self.message
             )
+        } else if self.history.is_some() {
+            format!(
+                "{}\nHistory: ←/→ packet | PgUp/Dn ±100 | Home/End | ↑↓ bytes | Enter copy | Esc back",
+                self.message
+            )
         } else if self.raw {
             format!(
                 "{}\nUp/Down PgUp/PgDn Home/End scroll | Esc back | Ctrl+X stop",
@@ -717,7 +785,7 @@ impl Dashboard {
             )
         } else {
             format!(
-                "{}\ns settings | Space pause rows | Enter raw/inspect | Ctrl+X stop | Esc background\n↑↓ PgUp/Dn Home/End select | / filter | b mark | B bookmarks\n-/+ window | f freeze charts | j JSON / c CSV (full metrics)",
+                "{}\nh history | s settings | Space pause rows | Enter inspect | Ctrl+X stop | Esc background\n↑↓ PgUp/Dn Home/End select | / filter | b mark | B bookmarks\n-/+ window | f freeze charts | j JSON / c CSV (full metrics)",
                 self.message
             )
         };

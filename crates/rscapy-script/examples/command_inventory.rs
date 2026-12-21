@@ -36,7 +36,9 @@ fn main() -> Result<(), String> {
                 signature
             );
         }
-        println!();
+        if status != ApiStatus::Planned {
+            println!();
+        }
     }
     Ok(())
 }

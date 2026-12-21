@@ -16,4 +16,12 @@ Optional positive integers: maximum archive bytes, rotation bytes per file, rota
 - **b** toggles a bookmark on the selected packet. **B** switches between recent rows and bookmarks. Up to 64 bookmarks retain packet data in memory beyond recent-buffer eviction. They are cleared on a new capture or exit.
 - **/** edits a display-only filter on recent rows or bookmarks. **Enter** applies, **Esc** cancels, **Ctrl+U** then **Enter** clears. Combine terms with spaces (AND), e.g. `len>=128 cap<512 dlt=1 seq!=7 truncated`. `len` is original bytes, `cap` captured bytes, `dlt` numeric link type, `seq` packet number, `truncated` means `cap<len`. Operators: `=`, `==`, `!=`, `<`, `<=`, `>`, `>=`. No spaces inside a term. This is not BPF or an archive search. It never changes recording, metrics or exports.
 
+## Browse saved packets during recording
+
+Press **h** from the packet list to index the saved records across all current segments. This background operation uses temporary disk space (12 bytes per saved packet, outside the capture quota). It does not stop recording. The history snapshot covers the whole archive at the time you press **h**, independent of display filters, bookmarks and the recent 512 rows. Leave the archive files in place.
+
+- **Left/Right** move one packet; **PageUp/PageDown** move 100; **Home/End** jump to the first/last packet in the snapshot. **Up/Down** scroll the selected bytes.
+- **Enter** attempts to copy the displayed record into `selected_packet`. Check the confirmation: a failed import leaves the previous selection unchanged. **Esc** exits history or cancels indexing. Reopen with **h** to include newly saved packets.
+- Example: after recording 600 packets, press **h**, **Home**, then **Enter** to inspect packet 1 even though it has left the recent cache. After confirmation, return to the editor and run `print(selected_packet.summary());`. Editing this copy does not change the original recording. This is not inline interception or forwarding.
+
 For the full set of hints and charts use at least 80×24. Smaller terminals may hide details.

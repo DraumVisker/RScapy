@@ -331,17 +331,37 @@ fn packet(
 impl ArchiveReader {
     /// Validate exactly `files` segments (including the base file) and index them.
     pub fn open(path: &Path, files: u32) -> Result<Self, String> {
-        Self::scan(path, files, false).map_err(storage)
+        Self::scan(path, files, false, None, || false).map_err(storage)
     }
 
     /// As `open`, but ignore a torn final packet or a partially written
     /// header of a rotated file matching the first segment's configuration.
     /// Never truncate, rewrite or skip past a malformed complete block.
     pub fn recover(path: &Path, files: u32) -> Result<Self, String> {
-        Self::scan(path, files, true).map_err(storage)
+        Self::scan(path, files, true, None, || false).map_err(storage)
     }
 
-    fn scan(path: &Path, files: u32, recover: bool) -> io::Result<Self> {
+    /// Index only the completed prefix reported by one capture statistics snapshot.
+    /// Later appends and rotation are allowed, but existing blocks must not change.
+    pub fn snapshot(
+        path: &Path,
+        files: u32,
+        saved: u64,
+        cancelled: impl Fn() -> bool,
+    ) -> Result<Self, String> {
+        if saved == 0 {
+            return Err("No saved packets yet".into());
+        }
+        Self::scan(path, files, false, Some(saved), cancelled).map_err(storage)
+    }
+
+    fn scan(
+        path: &Path,
+        files: u32,
+        recover: bool,
+        limit: Option<u64>,
+        cancelled: impl Fn() -> bool,
+    ) -> io::Result<Self> {
         if files == 0 {
             return Err(invalid());
         }
@@ -351,6 +371,9 @@ impl ArchiveReader {
         let mut records = 0u64;
         let mut ignored = 0;
         for number in 1..=files {
+            if cancelled() {
+                return Err(io::Error::other("Archive indexing cancelled"));
+            }
             let mut input = open_segment(&segment(&base, number))?;
             let end = input.get_ref().metadata()?.len();
             if recover
@@ -371,7 +394,10 @@ impl ArchiveReader {
                 return Err(invalid());
             }
             let mut offset = HEADER;
-            while offset < end {
+            while offset < end && limit != Some(records) {
+                if cancelled() {
+                    return Err(io::Error::other("Archive indexing cancelled"));
+                }
                 let record = match packet(&mut input, link, snaplen, false) {
                     Ok(record) => record,
                     Err(e)
@@ -391,6 +417,9 @@ impl ArchiveReader {
                     .checked_add(packet_bytes(record.captured_length))
                     .ok_or_else(invalid)?;
             }
+        }
+        if limit.is_some_and(|n| records != n) {
+            return Err(io::Error::other("Archive shorter than saved count"));
         }
         let (link, snaplen) = interface.ok_or_else(invalid)?;
         Ok(Self {
