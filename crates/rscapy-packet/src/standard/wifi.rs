@@ -333,6 +333,10 @@ fn element(data: &[u8]) -> Result<DecodedLayer> {
 }
 
 impl Protocol for Wifi {
+    fn capabilities(&self) -> rscapy_registry::protocol::CodecCapabilities {
+        rscapy_registry::protocol::CodecCapabilities::new(false, true)
+    }
+
     fn metadata(&self) -> &ProtocolMetadata {
         &self.0
     }

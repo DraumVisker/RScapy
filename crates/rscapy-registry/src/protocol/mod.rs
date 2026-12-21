@@ -14,6 +14,24 @@ pub struct DecodedLayer {
 /// Source contract accepted by this registry, independent of the crate version.
 pub const PROTOCOL_CONTRACT_VERSION: u32 = 1;
 
+/// Codec declarations, not inferred from sample packets. `None` means unknown,
+/// not unsupported. A declaration does not guarantee every input is encodable.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct CodecCapabilities {
+    pub encoding: Option<bool>,
+    pub field_spans: Option<bool>,
+}
+
+impl CodecCapabilities {
+    pub const fn new(encoding: bool, field_spans: bool) -> Self {
+        Self {
+            encoding: Some(encoding),
+            field_spans: Some(field_spans),
+        }
+    }
+}
+
 /// Offline codec shared by registries and framework snapshots. Metadata must
 /// remain stable after registration. Implementations must respect the supplied
 /// limits, check input lengths and never initiate network or file operations.
@@ -23,6 +41,11 @@ pub trait Protocol: Send + Sync {
     fn contract_version(&self) -> u32 {
         1
     }
+    /// Existing codecs need not declare capabilities to remain usable.
+    fn capabilities(&self) -> CodecCapabilities {
+        CodecCapabilities::default()
+    }
+
     /// Optional location of a decoded field.
     ///
     /// Offsets are relative to the beginning

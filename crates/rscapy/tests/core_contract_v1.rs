@@ -175,3 +175,9 @@ fn typed_errors_and_string_adapters_coexist() {
         Err(Error::InvalidConfiguration { .. })
     ));
 }
+
+#[test]
+fn legacy_capabilities_are_undeclared() {
+    assert_eq!(Marker::new().capabilities().encoding, None);
+    assert_eq!(Marker::new().capabilities().field_spans, None);
+}

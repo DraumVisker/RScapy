@@ -97,3 +97,7 @@ protocol_info(name) exposes standard metadata inside the TUI.
 The SDK integration test registers an external test protocol and round-trips an edited field through the same Catalog.
 
 Runtime loading of external Rust plugins is not implemented.
+
+## Discovery under contract 1
+
+`Protocol::capabilities()` defaults to undeclared (`None`) for each capability. `Some(false)` explicitly means unsupported. Encoding and field spans can cover selected forms or fields; neither guarantees full protocol coverage. `Catalog::protocol_info` resolves aliases and reports explicit mappings, not implicit routing shortcuts. `ProtocolInfo::describe()` generates a reference from metadata without probing the decoder. See [atomic installation and profile examples](../development/PROTOCOL_DEVELOPMENT.md#atomic-extensions-and-profiles).

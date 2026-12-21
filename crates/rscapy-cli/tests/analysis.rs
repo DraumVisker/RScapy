@@ -75,3 +75,33 @@ fn layout_exports_validate_input_and_do_not_overwrite_files() {
         fs::remove_file(path).unwrap();
     }
 }
+
+#[test]
+fn explicit_profile_is_bounded_and_process_local() {
+    let path = std::env::temp_dir().join(format!("rscapy-profile-{}", std::process::id()));
+    let file = path.to_str().unwrap();
+    let args = ["--profile", file, "protocol-info", "local_udp"];
+    run(&["--profile"], false);
+    run(&args, false);
+    fs::File::create_new(&path).unwrap();
+    fs::write(&path, "rscapy-profile\t1\nalias\tlocal_udp\tudp\n").unwrap();
+    assert!(run(&args, true).contains("Alias: local_udp"));
+    assert!(
+        run(
+            &[
+                "--profile",
+                file,
+                "script-eval",
+                "protocol_info(\"local_udp\")"
+            ],
+            true
+        )
+        .contains("Encoding: yes")
+    );
+    run(&args[2..], false);
+    for invalid in ["rscapy-profile\t2\n".to_owned(), "x".repeat(1_048_577)] {
+        fs::write(&path, invalid).unwrap();
+        run(&["--profile", file, "protocol-list"], false);
+    }
+    fs::remove_file(path).unwrap();
+}

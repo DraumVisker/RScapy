@@ -253,6 +253,10 @@ impl DhcpProtocol {
 }
 
 impl Protocol for DhcpProtocol {
+    fn capabilities(&self) -> rscapy_registry::protocol::CodecCapabilities {
+        rscapy_registry::protocol::CodecCapabilities::new(true, true)
+    }
+
     fn metadata(&self) -> &ProtocolMetadata {
         &self.metadata
     }

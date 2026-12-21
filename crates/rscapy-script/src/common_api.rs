@@ -89,26 +89,14 @@ pub fn register(engine: &mut Engine) {
     let describe = |name: &str| -> ScriptResult<String> {
         let catalog = rscapy_packet::standard::catalog::Catalog::current().map_err(error)?;
 
-        let id = rscapy_packet::payload::protocol_id(name);
-        let metadata = catalog.protocol_metadata(&id).map_err(error)?;
-
-        let mut lines = vec![
-            format!("{} | {}", metadata.id, metadata.name),
-            metadata.description,
-        ];
-
-        lines.extend(metadata.fields.iter().map(|field| {
-            let bits = field
-                .bit_width
-                .map_or_else(|| "variable".into(), |bits| bits.to_string());
-
-            format!(
-                "{} | {:?} | bits: {} | required: {} | {}",
-                field.name, field.kind, bits, field.required, field.description,
-            )
-        }));
-
-        Ok(lines.join("\n"))
+        let info = catalog
+            .protocol_info(name)
+            .map_err(|e| error(e.to_string()))?;
+        let text = info.describe();
+        if text.len() > crate::interactive_runtime::MAX_OUTPUT {
+            return Err("Protocol reference exceeds output limit".into());
+        }
+        Ok(text)
     };
     engine.register_fn("protocol_info", describe);
     engine.register_fn("ls", describe);

@@ -18,6 +18,11 @@ impl CaptureLinkTypes {
         Ok(())
     }
 
+    /// Explicit non-standard roots, in link-number order.
+    pub fn custom(&self) -> impl Iterator<Item = (u16, &ProtocolId)> {
+        self.custom.iter().map(|(&link, id)| (link, id))
+    }
+
     pub fn targets(&self) -> impl Iterator<Item = &ProtocolId> {
         self.custom.values()
     }

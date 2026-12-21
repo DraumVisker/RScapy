@@ -94,6 +94,10 @@ impl ExtensionProtocol {
 }
 
 impl Protocol for ExtensionProtocol {
+    fn capabilities(&self) -> rscapy_registry::protocol::CodecCapabilities {
+        rscapy_registry::protocol::CodecCapabilities::new(true, false)
+    }
+
     fn metadata(&self) -> &ProtocolMetadata {
         &self.metadata
     }

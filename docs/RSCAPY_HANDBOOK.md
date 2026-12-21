@@ -26,6 +26,7 @@ The Cargo package is `rscapy-cli`; the installed command is `rscapy`. Run `rscap
 ```sh
 cargo install --locked --path crates/rscapy-cli --bin rscapy
 rscapy protocol-list
+rscapy protocol-info udp
 rscapy inspect-pcap fixtures/pcap/analysis-arp.pcap
 ```
 

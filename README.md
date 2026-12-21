@@ -274,7 +274,7 @@ Run `rscapy` followed by a command. The CLI, shell, workbench, and Rhai runtime 
 
 | Task | CLI commands |
 | --- | --- |
-| Help and discovery | `help`, `version`, `protocol-list`, `analysis-help`, `builder-help`, `advanced-help`, `unified-help` |
+| Help and discovery | `help`, `version`, `protocol-list`, `protocol-info NAME`, `analysis-help`, `builder-help`, `advanced-help`, `unified-help` |
 | Interactive tools and scripts | `shell`, `tui`, `workbench`, `workbench-command`, `script-eval` |
 | Draw diagrams and export layouts | `graph-packet`, `graph-pcap`, `chart-pcap`, `pdfdump`, `psdump` |
 | Inspect and browse | `inspect`, `inspect-unified`, `inspect-json`, `inspect-pcap`, `browse`, `field`, `decode-options`, `inspect-ipv6-ext` |
@@ -339,6 +339,7 @@ All four named features are enabled by default. Enabling a feature does not gran
 
 - **Shared configuration:** `Framework::new` validates and shares an immutable catalog. `Framework::run` selects it for synchronous operations, supports nested scopes, and restores the previous configuration on return or panic. `ScriptEngine::with_framework` selects a configuration per engine. `FrameworkWorkerExt::spawn_worker` hands a snapshot to a cancellable worker. Scopes do not follow arbitrary threads, futures, or independent CLI processes.
 - **[Core extension contract 1](docs/architecture/PROTOCOL_CONTRACT.md):** validate metadata with `ProtocolMetadata::validate()`. Use `Catalog::try_register`, `try_decode`, and `try_encode` for typed SDK errors. Existing string-returning methods remain available. Nested budget violations now report the configured limit and attempted count.
+- **[Atomic extensions and profiles](docs/development/PROTOCOL_DEVELOPMENT.md#atomic-extensions-and-profiles):** install a fixed layout or custom codec with its mappings. Run `rscapy protocol-info udp` or `rscapy --profile local.tsv protocol-info local_udp` to inspect the active catalog.
 - **Protocol extensions:** implement `Protocol` and register it with `Catalog`. Define metadata, field schemas and constraints, decoding and encoding, optional context-aware methods, field spans, layer explanations, and trailer lengths. Register aliases and capture link types without replacing reserved names or standard mappings.
 - **Bindings:** checked layer selectors, UDP source/destination port bindings, and separate TCP segment bindings. Automatic drafts infer an unambiguous selector on a working copy. Conflicts and ambiguous choices return errors; manual builds skip inference.
 - **Dependency rules:** `Catalog::register_dependencies` attaches an unsigned field graph to a protocol. Automatic encoding resolves same-layer dependencies using encoded child bytes, preserves explicit numeric targets, and detects cycles, missing inputs, and overflow. Manual and raw policies bypass graph evaluation. This is not universal cross-layer repair.

@@ -8,6 +8,7 @@ Build a packet, inspect its fields, and compare it with a saved capture. All exa
 2. [Build your first packet](Cookbook.md#build-and-inspect) in the Dracula workspace or use the terminal example below.
 3. [Read a capture](../RSCAPY_HANDBOOK.md#read-and-write-captures) and [draw the relationships](../VISUALIZATION.md).
 4. [Use the Rust SDK](../RSCAPY_HANDBOOK.md#use-the-rust-sdk) or [implement a protocol](../development/PROTOCOL_DEVELOPMENT.md).
+5. [Define a fixed header and load a registry profile](../development/PROTOCOL_DEVELOPMENT.md#atomic-extensions-and-profiles).
 
 ## First packet, no capture device required
 

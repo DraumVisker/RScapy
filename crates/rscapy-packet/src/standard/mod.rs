@@ -359,6 +359,10 @@ impl StandardProtocol {
 }
 
 impl Protocol for StandardProtocol {
+    fn capabilities(&self) -> rscapy_registry::protocol::CodecCapabilities {
+        rscapy_registry::protocol::CodecCapabilities::new(true, true)
+    }
+
     fn metadata(&self) -> &ProtocolMetadata {
         &self.metadata
     }
@@ -714,8 +718,11 @@ pub mod ipv6_extensions;
 
 pub mod catalog;
 pub mod dhcp_codec;
+pub mod extension;
 pub mod extension_protocol;
+pub mod fixed;
 pub mod manipulation;
+pub mod profile;
 
 pub mod extension_checks;
 

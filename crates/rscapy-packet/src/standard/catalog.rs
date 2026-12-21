@@ -88,6 +88,16 @@ impl Catalog {
         Ok(())
     }
 
+    /// Explicit aliases only; canonical names and standard shortcuts are excluded.
+    pub fn aliases(&self) -> impl Iterator<Item = (&ProtocolId, &ProtocolId)> {
+        self.aliases.iter()
+    }
+
+    /// Application probes in dispatch order after the standard candidates.
+    pub fn udp_bindings(&self) -> &[UdpBinding] {
+        &self.udp_bindings
+    }
+
     pub fn register_alias(&mut self, alias: &str, target: &str) -> Result<(), String> {
         let id = ProtocolId::new(alias).map_err(|e| e.to_string())?;
         self.check_name(&id)?;
@@ -436,6 +446,11 @@ impl Catalog {
         }
 
         Ok(())
+    }
+
+    /// Number of automatic computations installed for a canonical protocol ID.
+    pub fn dependency_count(&self, id: &ProtocolId) -> usize {
+        self.dependencies.get(id).map_or(0, |graph| graph.len())
     }
 
     /// Attach one graph of unsigned field rules to a protocol. The computation

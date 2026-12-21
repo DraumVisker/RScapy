@@ -5,6 +5,20 @@ use rscapy_packet::{
 
 pub fn execute(args: &[String]) -> Result<(), String> {
     match args.first().map(String::as_str) {
+        Some("protocol-info") => {
+            let [_, name] = args else {
+                return Err("Usage: protocol-info NAME".into());
+            };
+            let catalog = rscapy_packet::standard::catalog::Catalog::current()?;
+            println!(
+                "{}",
+                catalog
+                    .protocol_info(name)
+                    .map_err(|e| e.to_string())?
+                    .describe()
+            );
+            Ok(())
+        }
         Some("protocol-list") => {
             let registry = unified::registry()?;
 
@@ -57,6 +71,7 @@ pub fn execute(args: &[String]) -> Result<(), String> {
 
         Some("unified-help") => {
             println!("protocol-list");
+            println!("protocol-info NAME");
             println!("inspect-unified PROTOCOL HEX");
             println!("decode-options tcp HEX");
             println!("decode-options ipv4 HEX");

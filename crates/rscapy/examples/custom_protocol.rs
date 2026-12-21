@@ -25,6 +25,10 @@ impl Sample {
 }
 
 impl Protocol for Sample {
+    fn capabilities(&self) -> CodecCapabilities {
+        CodecCapabilities::new(true, false)
+    }
+
     fn metadata(&self) -> &ProtocolMetadata {
         &self.0
     }
@@ -77,7 +81,10 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
     let codec = Sample::new()?;
     assert_eq!(codec.contract_version(), PROTOCOL_CONTRACT_VERSION);
     codec.metadata().validate()?;
-    catalog.try_register(codec)?;
+    catalog.install(ProtocolExtension::new(codec).alias("demo").link_type(147))?;
+    let info = catalog.protocol_info("demo")?;
+    assert_eq!(info.capabilities.encoding, Some(true));
+    assert_eq!(info.link_types, [147]);
     let packet = catalog.try_decode("sample", &[1, 42])?;
     assert_eq!(packet.getfieldval("value"), Some(FieldValue::Unsigned(42)));
     assert_eq!(
@@ -87,8 +94,11 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
     assert!(catalog.decode("sample", &[1]).is_err());
     assert!(catalog.register(Sample::new()?).is_err());
     assert!(Catalog::standard()?.protocol_metadata("sample").is_err());
-    catalog.register_alias("demo", "sample")?;
-    catalog.bind_link_type(147, "demo")?;
+    let profile = catalog.export_profile()?;
+    let mut restored = Catalog::standard()?;
+    restored.try_register(Sample::new()?)?;
+    restored.apply_profile(&profile)?;
+    assert_eq!(restored.capture_protocol(147, &[1, 42])?, "sample");
     let framework = Framework::new(catalog)?;
     framework.run(|| -> std::result::Result<(), String> {
         let decoded = Packet::from_bytes("demo", &[1, 42])?;
@@ -108,7 +118,7 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
     #[cfg(feature = "scripting")]
     {
         let mut engine = rscapy::script::evaluator::ScriptEngine::with_framework(framework);
-        let result = engine.eval(r#"let p = packet_hex("demo", "012a"); ls().contains("sample") && help("demo").contains("value") && p.getfieldval("value") == 42"#)?;
+        let result = engine.eval(r#"let p = packet_hex("demo", "012a"); ls().contains("sample") && protocol_info("demo").contains("Encoding: yes") && help("demo").contains("value") && p.getfieldval("value") == 42"#)?;
         assert_eq!(result.as_bool(), Ok(true));
     }
     println!("sample: round trip OK, value=42");
