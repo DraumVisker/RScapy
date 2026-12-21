@@ -1,0 +1,33 @@
+# RScapy documentation
+
+Build a packet, inspect its fields, and compare it with a saved capture. All examples below run offline. RScapy is a Rust framework with an embedded Rhai editor, not a Python Scapy interpreter. The 1.0 release candidate still has partial protocol and API coverage.
+
+## Start here
+
+1. [Install with Cargo](../RSCAPY_HANDBOOK.md#install-and-run) and check `rscapy --version`.
+2. [Build your first packet](Cookbook.md#build-and-inspect) in the Dracula workspace or use the terminal example below.
+3. [Read a capture](../RSCAPY_HANDBOOK.md#read-and-write-captures) and [draw the relationships](../VISUALIZATION.md).
+4. [Use the Rust SDK](../RSCAPY_HANDBOOK.md#use-the-rust-sdk) or [implement a protocol](../development/PROTOCOL_DEVELOPMENT.md).
+
+## First packet, no capture device required
+
+```sh
+rscapy script-eval 'let pkt = (IP("192.0.2.1", "192.0.2.2") / UDP(49152, 9000) / Raw("Hello")).build(); pkt.graph()'
+```
+
+Find IPv4 at offset 0, UDP at 20 and Raw at 28. The payload adds five bytes for a total of 33. If you see `command not found`, check the [installation instructions](../RSCAPY_HANDBOOK.md#install-and-run).
+
+## Choose a path
+
+| I want to… | Read next |
+| --- | --- |
+| Learn the editor, shell and workbench | [User guide](../USER_GUIDE.md) · [Keyboard shortcuts](../KEYBOARD_SHORTCUTS.md) |
+| Edit fields and check wire bytes | [Cookbook](Cookbook.md) · [Packet lifecycle](../architecture/PACKET_LIFECYCLE.md) |
+| Understand capture modes | [AsyncSniffer](../ASYNC_SNIFFER.md) · [Dashboard](../../crates/rscapy-tui/LIVE_DASHBOARD.md) |
+| Inspect Wi-Fi frames | [Offline 802.11 walkthrough](../RSCAPY_HANDBOOK.md#inspect-wi-fi-offline) |
+| Look up a method | [Scripting reference](../development/COMMANDS.md) · [CLI reference](../../README.md#cli-command-index) |
+| Migrate from Scapy | [Compatibility](../development/SCAPY_COMPATIBILITY.md) · [Feature status](../development/FEATURES.md) |
+| Debug a problem | [Troubleshooting](../RSCAPY_HANDBOOK.md#troubleshooting-and-safety) |
+| Contribute | [Contribution guide](../../CONTRIBUTING.md) · [Quality gates](../development/QUALITY_GATES.md) · [Security](../../SECURITY.md) |
+
+Use the current command reference to check availability. Older architecture notes and milestone reports document earlier versions, not promises about the current release.

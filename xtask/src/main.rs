@@ -1,3 +1,5 @@
+mod wiki;
+
 use std::{env, fs, io, path::Path, process::Command};
 
 fn protocol_name(name: &str) -> io::Result<String> {
@@ -96,13 +98,14 @@ scripting = ["rscapy/scripting"]
 fn main() -> io::Result<()> {
     let args: Vec<_> = env::args().skip(1).collect();
     match args.as_slice() {
+        [cmd] if cmd == "wiki" => wiki::build(),
         [cmd] if cmd == "check-downstream" => downstream(),
         [cmd, name] if cmd == "new-protocol" => scaffold(name, Path::new(".local/protocol-drafts")),
         [cmd, name, flag, path] if cmd == "new-protocol" && flag == "--output" => {
             scaffold(name, Path::new(path))
         }
         _ => Err(io::Error::other(
-            "Usage: cargo xtask check-downstream | new-protocol NAME [--output DIR]",
+            "Usage: cargo xtask wiki | check-downstream | new-protocol NAME [--output DIR]",
         )),
     }
 }

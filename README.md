@@ -20,6 +20,10 @@ Packet manipulation is the central purpose of RScapy. Packet capture, protocol i
 
 [Screenshots](#screenshots) · [Quick start](#quick-start) · [Why RScapy?](#why-rscapy) · [Features](#features) · [Protocols](#protocols) · [CLI](#cli-command-index) · [API](#scripting-api-index) · [SDK](#rust-sdk-and-extensions) · [Contributing](#contributing)
 
+## Documentation
+
+Start with the [Wiki home](docs/wiki/Home.md) or the [worked examples](docs/wiki/Cookbook.md). The [GitHub Wiki](https://github.com/DraumVisker/RScapy/wiki) is the publication destination. Run `cargo xtask wiki` to prepare all pages locally; see [maintaining the Wiki](docs/development/WIKI.md). No documentation website is required.
+
 ## Why RScapy?
 
 RScapy is designed for network engineers, security researchers, protocol developers, students and Rust applications that need controlled, repeatable packet analysis and manipulation. Its design emphasizes explicit ownership, inspectable packet revisions, composable protocol components and a unified interactive workflow.

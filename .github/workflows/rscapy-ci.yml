@@ -63,6 +63,16 @@ jobs:
           cargo +stable run --locked --quiet -p rscapy-script --example command_inventory > /tmp/rscapy-commands.md
           diff -u docs/development/COMMANDS.md /tmp/rscapy-commands.md
 
+      - name: Prepare GitHub Wiki pages
+        run: cargo +stable run --locked --offline -p xtask -- wiki
+
+      - name: Upload Wiki Markdown for maintainer review
+        uses: actions/upload-artifact@v4
+        with:
+          name: rscapy-wiki
+          path: target/wiki/*.md
+          if-no-files-found: error
+
       - name: Public facade documentation
         run: cargo +stable doc --locked -p rscapy --no-deps --all-features
 
