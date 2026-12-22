@@ -55,3 +55,21 @@ Run a script with **F5**, then press **Alt+G**. This read-only panel uses the [w
 | Esc or Alt+G | Return to the workspace |
 
 Changing views resets navigation and zoom. **Ctrl+X** still stops an active capture; **F10** exits.
+
+## Packet Dissection
+
+| Shortcut | Action |
+|---|---|
+| Alt+D | Open or close packet dissection |
+| Left-click field | Highlight its captured bytes in hex and ASCII |
+| Left-click hex or ASCII byte | Select the mapped field; click again to cycle through shared fields |
+| Up / Down | Select protocol field |
+| Left / Right | Scroll hex rows |
+| PageUp / PageDown | Navigate fields |
+| Home / End | First or last field |
+| + / - | Change hex zoom |
+| s | Export SVG |
+| p | Export PNG |
+| Esc | Close panel |
+
+Graphical exports contain captured packet bytes.

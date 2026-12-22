@@ -1,0 +1,158 @@
+use rscapy_packet::analysis::dissection::{Dissection, DissectionField, MAX_EXPORT_BYTES};
+
+#[test]
+fn shared_byte_bit_fields_map_to_the_same_byte() {
+    let a = DissectionField {
+        layer: "ipv4".into(),
+        name: "version".into(),
+        bit_offset: Some(0),
+        bit_length: Some(4),
+        color: 0,
+    };
+
+    let b = DissectionField {
+        name: "ihl".into(),
+        bit_offset: Some(4),
+        ..a.clone()
+    };
+
+    assert_eq!(a.byte_range(), Some(0..1));
+    assert_eq!(b.byte_range(), Some(0..1));
+
+    assert!(a.contains_byte(0));
+    assert!(b.contains_byte(0));
+
+    assert!(!a.contains_byte(1));
+}
+
+#[test]
+fn unknown_location_has_no_invented_span() {
+    let field = DissectionField {
+        layer: "unknown".into(),
+        name: "unknown".into(),
+        bit_offset: None,
+        bit_length: None,
+        color: 0,
+    };
+
+    assert_eq!(field.byte_range(), None);
+    assert!(!field.contains_byte(0));
+}
+
+#[test]
+fn crossing_byte_boundary_uses_inclusive_byte_coverage() {
+    let field = DissectionField {
+        layer: "example".into(),
+        name: "crossing".into(),
+        bit_offset: Some(6),
+        bit_length: Some(5),
+        color: 0,
+    };
+
+    assert_eq!(field.byte_range(), Some(0..2));
+}
+
+#[test]
+fn malformed_packet_preserves_every_byte() {
+    let raw = vec![0xff, 0x01, 0x02, 0x03];
+
+    let diagram = Dissection::inspect("invalid_protocol", &raw);
+
+    assert_eq!(diagram.bytes, raw);
+    assert!(diagram.warning.is_some());
+
+    let svg = diagram.svg().unwrap();
+
+    assert!(svg.contains(">ff</text>"));
+    assert!(svg.contains(">01</text>"));
+    assert!(svg.contains(">02</text>"));
+    assert!(svg.contains(">03</text>"));
+}
+
+#[test]
+fn svg_contains_real_connector_paths() {
+    let mut diagram = Dissection::raw(&[0x45], "example".into());
+
+    diagram.fields.push(DissectionField {
+        layer: "ipv4".into(),
+        name: "version".into(),
+        bit_offset: Some(0),
+        bit_length: Some(4),
+        color: 0,
+    });
+
+    let svg = diagram.svg().unwrap();
+
+    assert!(svg.starts_with("<svg"));
+    assert!(svg.contains("<path"));
+    assert!(svg.contains("ipv4.version"));
+    assert!(svg.contains(">45</text>"));
+    assert!(svg.contains("#bd93f9"));
+}
+
+#[test]
+fn markup_is_escaped() {
+    let diagram = Dissection::raw(&[1], "<script>bad</script>".into());
+
+    let svg = diagram.svg().unwrap();
+
+    assert!(!svg.contains("<script>"));
+    assert!(svg.contains("&lt;script&gt;"));
+}
+
+#[test]
+fn oversized_export_is_rejected_without_losing_data() {
+    let bytes = vec![0; MAX_EXPORT_BYTES + 1];
+
+    let diagram = Dissection::raw(&bytes, "large packet".into());
+
+    assert!(diagram.svg().is_err());
+    assert_eq!(diagram.bytes, bytes);
+}
+
+#[test]
+fn png_has_valid_signature() {
+    let diagram = Dissection::raw(&[0x45, 0x00], "test".into());
+
+    let png = diagram.png().unwrap();
+
+    assert!(png.starts_with(&[137, 80, 78, 71, 13, 10, 26, 10]));
+}
+
+#[test]
+fn empty_packet_can_be_rendered_as_raw() {
+    let diagram = Dissection::raw(&[], "empty".into());
+
+    assert!(diagram.svg().is_ok());
+}
+
+#[test]
+fn direct_diagrams_enforce_field_and_span_limits_before_export() {
+    use rscapy_packet::analysis::dissection::MAX_FIELDS;
+    let mut diagram = Dissection::raw(&[0x45], String::new());
+    let mut field = DissectionField {
+        layer: "example".into(),
+        name: "value".into(),
+        bit_offset: None,
+        bit_length: None,
+        color: 0,
+    };
+    diagram.fields = vec![field.clone(); MAX_FIELDS + 1];
+    assert!(diagram.svg().is_err());
+    diagram.fields.truncate(MAX_FIELDS);
+    assert!(diagram.svg().is_ok());
+    for (start, width) in [
+        (Some(0), None),
+        (None, Some(1)),
+        (Some(0), Some(0)),
+        (Some(7), Some(2)),
+        (Some(1), Some(usize::MAX)),
+        (Some(0), Some(usize::MAX)),
+    ] {
+        field.bit_offset = start;
+        field.bit_length = width;
+        diagram.fields = vec![field.clone()];
+        assert!(diagram.svg().is_err());
+        assert!(diagram.png().is_err());
+    }
+}

@@ -1,6 +1,6 @@
 # RScapy 1.0.0-rc.1 command inventory
 
-159 registered entries: 69 implemented, 67 partial, 23 planned.
+162 registered entries: 70 implemented, 69 partial, 23 planned.
 
 Generated with `cargo run --locked -q -p rscapy-script --example command_inventory`. These are local registry declarations, not a count of upstream Scapy features. Runtime availability depends on the interface, platform and permissions. Planned entries are not callable. See [feature inventory](FEATURES.md).
 
@@ -13,6 +13,7 @@ Generated with `cargo run --locked -q -p rscapy-script --example command_invento
 | `AsyncSniffer.running` | capture | offline | `sniffer.running` |
 | `AsyncSniffer.status` | capture | offline | `sniffer.status()` |
 | `CaptureCollection.summary` | capture | offline | `capture.summary()` |
+| `Packet.dissection` | inspection | offline | `packet.dissection()` |
 | `Packet.graph` | inspection | offline | `packet.graph([format])` |
 | `Packet.link_type` | inspection | offline | `packet.link_type` |
 | `Packet.original` | inspection | offline | `packet.original` |
@@ -93,7 +94,9 @@ Generated with `cargo run --locked -q -p rscapy-script --example command_invento
 | `IPv6` | construction | offline | `IPv6(src, dst)` |
 | `Packet.payload` | inspection | offline | `packet.payload` |
 | `Packet.pdfdump` | inspection | writes-files | `packet.pdfdump(path)` |
+| `Packet.pngdump` | inspection | writes-files | `packet.pngdump(path)` |
 | `Packet.psdump` | inspection | writes-files | `packet.psdump(path)` |
+| `Packet.svgdump` | inspection | writes-files | `packet.svgdump(path)` |
 | `PacketList` | packet-list | offline | `PacketList()` |
 | `PacketList.afterglow` | packet-list | offline | `list.afterglow([format])` |
 | `PacketList.conversations` | packet-list | offline | `list.conversations([format])` |

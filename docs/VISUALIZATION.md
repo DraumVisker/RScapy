@@ -120,3 +120,72 @@ Reports are limited to **22 rows per page** including layer headings, **32 pages
 In the default workspace, **F5** populates the Rhai scope. **Alt+G** opens a read-only snapshot, not a live dashboard. Layers use the inspection target (`pkt` by default, or the variable named by `inspect_target`), otherwise the first list packet. Other views prefer a `PacketList` named `packets`, then a capture named `capture`, then the inspection target as a single packet. An existing `packets` takes precedence even after loading another `capture`.
 
 Use **Tab / Shift+Tab** to cycle or **1–9** for layers, conversations, timeline, sequence, Afterglow, protocols, histogram, bandwidth and length, respectively. **Up/Down** select a row, **Left/Right** pan, **+/-** zoom and **0** resets zoom and pan. **Esc** or **Alt+G** closes the panel. Zoom changes spacing, not the data or bins. Close the panel and use Rhai for custom fields, widths or intervals. See [all keyboard and mouse controls](KEYBOARD_SHORTCUTS.md#graph-panel).
+
+## Graphical packet dissection
+
+Build or select a packet and press Alt+D.
+
+The left pane lists decoded protocol fields with
+validated absolute bit offsets and lengths.
+
+Click a field or press **Up/Down** to highlight its captured bytes in both hex and ASCII. Nonprintable bytes appear as dots. The pane reduces the row width on smaller terminals.
+
+Click either hex digit or the corresponding ASCII character to select its field. Click the same byte again to cycle through overlapping fields. For example, the first IPv4 byte `45` (ASCII `E`) contains both the version and header length. A click on an unmapped byte highlights only that byte and reports `No mapped field`. Offsets, separators and blank padding are not selectable.
+
+Left and Right scroll the hexadecimal view.
+
+Plus and minus change the bytes displayed per row.
+
+The s key exports an SVG.
+
+The p key exports a PNG.
+
+Exports are created under .local/dissection.
+
+The existing file is never overwritten.
+
+Esc or Alt+D closes the panel.
+
+A live-captured packet can be selected using Enter
+in the existing capture dashboard before opening
+the dissection panel.
+
+Example:
+
+    let pkt = (
+        IP("192.0.2.10","192.0.2.20")
+        / UDP(51000,9000)
+        / Raw("RScapy")
+    ).build();
+
+    print(pkt.dissection());
+
+    pkt.svgdump("packet.svg");
+
+    pkt.pngdump("packet.png");
+
+SVG contains colored connectors from protocol
+fields to captured byte ranges.
+
+Bit ranges are zero-based. Shared-byte bit fields
+can overlap the same hexadecimal cell.
+
+Unknown field locations are not inferred.
+
+If protocol decoding fails, raw bytes are retained.
+
+Single graphical exports are limited to 4096 bytes
+and 512 displayed field definitions.
+
+Oversized exports return a clear error without
+changing the packet.
+
+PNG rendering uses the Rust resvg library.
+
+SVG and PNG include actual captured bytes and
+may expose confidential packet contents.
+
+The existing metadata-only PDF and PostScript
+exports retain their existing behavior.
+
+The graphical view is an offline analysis tool.

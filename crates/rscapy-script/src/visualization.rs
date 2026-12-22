@@ -162,6 +162,21 @@ pub(crate) fn register(engine: &mut Engine) {
         "multiplot",
         |list: &mut NativePacketList, fields: Array, format: &str| multiple(list, fields, format),
     );
+    engine.register_fn("dissection", |packet: &mut NativePacket| {
+        packet.dissection().summary()
+    });
+
+    for (method, format) in [("svgdump", "svg"), ("pngdump", "png")] {
+        engine.register_fn(
+            method,
+            move |packet: &mut NativePacket, path: &str| -> ScriptResult<()> {
+                packet.export_dissection(format, Path::new(path))?;
+
+                Ok(())
+            },
+        );
+    }
+
     for kind in ["pdfdump", "psdump"] {
         engine.register_fn(
             kind,
@@ -170,5 +185,23 @@ pub(crate) fn register(engine: &mut Engine) {
                 Ok(())
             },
         );
+    }
+}
+
+impl NativePacket {
+    pub fn dissection(&self) -> rscapy_packet::analysis::dissection::Dissection {
+        rscapy_packet::analysis::dissection::Dissection::inspect(self.protocol(), self.bytes())
+    }
+
+    pub fn export_dissection(&self, format: &str, path: &Path) -> Result<(), String> {
+        let diagram = self.dissection();
+
+        let bytes = match format {
+            "svg" => diagram.svg()?.into_bytes(),
+            "png" => diagram.png()?,
+            _ => return Err("Expected svg or png".into()),
+        };
+
+        rscapy_pcap::writer::write_report(path, &bytes)
     }
 }

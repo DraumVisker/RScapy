@@ -19,6 +19,7 @@ use ratatui::{
     widgets::Block,
 };
 
+use crate::dissection_panel::DissectionPanel;
 use crate::dracula;
 use crate::graph_panel::GraphPanel;
 use crate::professional_ui::{self, Navigation, TabRegion};
@@ -716,12 +717,18 @@ pub fn launch() -> Result<(), String> {
 
     let mut live = crate::live_dashboard::Dashboard::default();
     let mut graph: Option<GraphPanel> = None;
+    let mut dissection: Option<DissectionPanel> = None;
 
     loop {
         live.tick();
         terminal
             .draw(|frame| {
                 let area = frame.area();
+
+                if let Some(panel) = &mut dissection {
+                    panel.render(frame);
+                    return;
+                }
 
                 if let Some(panel) = &mut graph {
                     panel.render(frame);
@@ -893,10 +900,10 @@ pub fn launch() -> Result<(), String> {
                 );
 
                 let [graphs, shortcuts] =
-                    Layout::horizontal([Constraint::Length(14), Constraint::Min(0)])
+                    Layout::horizontal([Constraint::Length(29), Constraint::Min(0)])
                         .areas(sections[4]);
                 frame.render_widget(
-                    ratatui::widgets::Paragraph::new(" Alt+G Graphs ")
+                    ratatui::widgets::Paragraph::new(" Alt+G Graphs | Alt+D Fields ")
                         .style(dracula::chrome().fg(dracula::CYAN)),
                     graphs,
                 );
@@ -923,6 +930,11 @@ pub fn launch() -> Result<(), String> {
         let input = event::read().map_err(|error| error.to_string())?;
 
         if let Event::Mouse(mouse) = &input {
+            if let Some(panel) = &mut dissection {
+                panel.mouse(*mouse);
+                continue;
+            }
+
             if let Some(panel) = &mut graph {
                 panel.mouse(*mouse);
                 continue;
@@ -1025,14 +1037,39 @@ pub fn launch() -> Result<(), String> {
                 continue;
             }
 
-            if let Some(panel) = &mut graph {
-                if key.code == KeyCode::Char('x')
-                    && key.modifiers.contains(KeyModifiers::CONTROL)
-                    && live.active()
-                {
-                    live.stop();
+            if key.code == KeyCode::Char(char::from(120))
+                && key.modifiers.contains(KeyModifiers::CONTROL)
+                && live.active()
+            {
+                live.stop();
+                continue;
+            }
+
+            if DissectionPanel::toggle(key) {
+                if dissection.is_some() {
+                    dissection = None;
+                } else {
+                    graph = None;
+
+                    dissection = Some(DissectionPanel::new(app.runtime.dissection_snapshot()));
+                }
+
+                continue;
+            }
+
+            if let Some(panel) = &mut dissection {
+                if key.code == KeyCode::Esc {
+                    dissection = None;
                     continue;
                 }
+
+                if key.code != KeyCode::F(10) {
+                    panel.key(key);
+                    continue;
+                }
+            }
+
+            if let Some(panel) = &mut graph {
                 if key.code == KeyCode::Esc || GraphPanel::toggle(key) {
                     graph = None;
                     continue;
@@ -1064,11 +1101,6 @@ pub fn launch() -> Result<(), String> {
 
                     _ => {}
                 }
-            }
-
-            if control && key.code == KeyCode::Char(char::from(120)) && live.active() {
-                live.stop();
-                continue;
             }
 
             if live.input(key, &mut app.runtime) {

@@ -260,6 +260,17 @@ impl InteractiveRuntime {
     }
 
     /// Render a snapshot without evaluating source or changing the selected packet.
+    pub fn dissection_snapshot(
+        &self,
+    ) -> Result<rscapy_packet::analysis::dissection::Dissection, String> {
+        let packet = self
+            .scope
+            .get_value::<NativePacket>(&self.inspection_target())
+            .ok_or("No selected packet. Assign a packet to pkt.")?;
+
+        Ok(packet.dissection())
+    }
+
     pub fn graph_preview(&self, mode: &str) -> Result<String, String> {
         use crate::packet_list::NativePacketList;
         use rscapy_pcap::collection::CaptureCollection;

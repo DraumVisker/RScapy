@@ -16,6 +16,33 @@ type Entry = (
 
 const APIS: &[Entry] = &[
     (
+        "Packet.dissection",
+        Inspection,
+        Implemented,
+        Offline,
+        "packet.dissection()",
+        "String",
+        "Summarize decoded fields and captured bytes.",
+    ),
+    (
+        "Packet.svgdump",
+        Inspection,
+        Partial,
+        WritesFiles,
+        "packet.svgdump(path)",
+        "()",
+        "Export colored field-to-byte dissection to SVG. Contains captured bytes. No overwrite. 4096-byte limit.",
+    ),
+    (
+        "Packet.pngdump",
+        Inspection,
+        Partial,
+        WritesFiles,
+        "packet.pngdump(path)",
+        "()",
+        "Render a graphical dissection as PNG. Contains captured bytes. No overwrite. Export limits apply.",
+    ),
+    (
         "sniff_start",
         Capture,
         Partial,

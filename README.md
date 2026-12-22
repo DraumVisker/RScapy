@@ -378,7 +378,7 @@ cargo doc --locked -p rscapy --all-features --no-deps
 - Live request-response, complete stream reconstruction and general asynchronous scripting are not yet available.
 - Offline capture collections and chart inputs have explicit resource limits; the continuous recorder has a separate storage model.
 - Raw edits do not guarantee automatic repair of every dependent field.
-- The graphical field-to-hex panel and dissection summary have been demonstrated with a synthetic IPv4/UDP packet. Full-content graphical exports, reverse byte selection and direct malformed live-capture integration still require verification. The existing metadata-only PDF/PS APIs are distinct from full-content exports.
+- **Experimental dissection:** press **Alt+D** to explore [linked fields, hex and ASCII](docs/VISUALIZATION.md#graphical-packet-dissection). SVG and PNG exports include captured bytes, unlike metadata-only PDF/PS layouts. Use synthetic data for shared examples. Manual UI and malformed live-capture acceptance remain pending.
 - Interactive and live capture acceptance, dependency and release-security review, full fuzzing and stable API review remain necessary before production readiness or public package distribution.
 
 ## Contributing

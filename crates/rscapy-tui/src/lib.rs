@@ -77,3 +77,5 @@ pub mod advanced_workspace;
 pub mod live_dashboard;
 
 mod graph_panel;
+
+mod dissection_panel;
