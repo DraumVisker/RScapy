@@ -38,7 +38,7 @@
 - Network operation permission behavior.
 - Authorized local live network test.
 
-## Remaining feature decisions
+## Features outside the first stable contract
 
 - Live request-response.
 - Complete asynchronous scripting.
@@ -46,16 +46,14 @@
 - Persistent custom TUI registry.
 - Broader protocol ecosystem.
 
-These items must either be completed or explicitly
-excluded from the first stable release scope.
+See the [selected release scope](RELEASE_SCOPE.md). These exclusions do not remove the need to test the safety of experimental features included in the executable.
 
 ## Distribution gates
 
 - Project license approval.
 - License text and package metadata.
-- Crate name availability.
-- Cargo package validation.
-- Crate dependency publication order.
+- GitHub distribution: install the candidate binary in a clean environment, check runtime dependencies, verify source and binary checksums, and include third-party notices.
+- Only for separately approved crates.io publication: check crate names, normalized packages and dependency publication order.
 - Successful intended-platform CI.
 - Security reporting channel.
 - Explicit maintainer publication approval.

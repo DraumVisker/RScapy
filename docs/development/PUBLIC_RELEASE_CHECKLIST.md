@@ -1,21 +1,19 @@
 
 # Public release readiness
 
-RScapy remains private and pre-release.
-
-No publishing is automated.
+RScapy remains pre-release. The [first release scope](RELEASE_SCOPE.md) targets GitHub source and a Linux CLI binary. Use this checklist with the [stable release gates](STABLE_RELEASE_GATES.md). Neither a development push nor a Wiki update qualifies a stable release.
 
 ## Required before publication
 
-- Complete live request/response, capture and timeout handling.
-- Complete generic composition and typed packet editing.
-- Complete TUI access and manual terminal acceptance.
+- Verify capture, permission denial, cancellation, timeout and shutdown behavior on the release candidate. Keep unsupported live request/response outside the stable contract.
+- Verify documented composition and typed edits, including errors and preservation of original bytes. Identify partial operations explicitly.
+- Complete manual terminal acceptance for the supported workflows.
 - Stabilize public SDK API and package dependency versions.
 - Choose project license and check dependency compatibility.
 - Audit full Git history for secrets and private packet data.
 - Review dependency advisories and run fuzzing and benchmarks.
 - Verify CI on the intended platforms.
-- Verify cargo package for publishable crates and reserve the crate name.
+- Test the release archive and binary, verify checksums and include license notices. If crates.io distribution is later approved, separately verify package contents, dependency order and name availability.
 - Obtain explicit approval before GitHub visibility or crates.io changes.
 
 A successful local foundation build is not public-release approval.

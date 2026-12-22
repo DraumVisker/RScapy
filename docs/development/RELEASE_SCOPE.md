@@ -1,7 +1,15 @@
 
 # RScapy 1.0 Release Candidate Scope
 
-## Supported foundation
+## First stable release target
+
+The selected distribution is GitHub source and a Linux `x86_64-unknown-linux-gnu` CLI binary, not crates.io. The workspace remains `publish = false`. This is a scope decision, not a release announcement. No stable tag or binary is available from this checkpoint.
+
+Build from the locked workspace with current stable Rust (edition 2024), a C linker, pkg-config and libpcap development files. The local qualification environment used Rust 1.100.1 and libpcap 1.11.1. These are tested versions, not minimum versions. The CLI links to glibc and `libpcap.so.1`; do not assume a fully static executable or compatibility with every Linux distribution. Other platforms are not part of this qualification.
+
+The target is the documented offline subset: [CLI operations](../README.md#cli-command-index), implemented offline [Rhai entries](COMMANDS.md), and tested [SDK workflows](SDK_RELEASE_GUIDE.md). A partial entry covers only documented cases and is not a general stability promise. The interactive workspace requires final terminal acceptance. The feature list below describes candidate functionality, not a guarantee for every interface.
+
+## Candidate foundation
 
 - Offline packet construction and manipulation.
 - Registered protocol metadata.
@@ -37,6 +45,12 @@ disabled.
 - Standard and contrib protocol extension crates
   do not represent complete protocol ecosystems.
 - Full fuzzing and live network acceptance are pending.
+
+## Exclusions and acceptance
+
+The first stable contract excludes raw transmission, live request/response, general asynchronous scripting, arbitrary typed edits and dependency inference, persistent TUI registries, full Wi-Fi support and upstream Scapy parity. Live capture is experimental pending acceptance on the exact candidate. Exclusion from the stable contract does not waive permission, cancellation, timeout, data preservation or resource-limit tests for shipped code.
+
+Before distributing a binary, review its third-party notices, test installation on the intended platform, publish the matching source revision and checksums, and verify the [release gates](STABLE_RELEASE_GATES.md). Registry name reservation and crate publication order apply only if a separate crates.io distribution is approved.
 
 ## Stability
 

@@ -2,7 +2,13 @@
 
 **Decision: keep the current tree at release candidate status.** There is no evidence-based release date yet. Release when the gates below are met on a specific reviewed commit, not when a particular test count is reached. This plan proposes a sequence; it does not waive [stable gates](STABLE_RELEASE_GATES.md) or the [public checklist](PUBLIC_RELEASE_CHECKLIST.md).
 
-## What the current evidence covers
+## Qualification checkpoint
+
+The [selected scope](RELEASE_SCOPE.md) is GitHub source plus a Linux x86-64 binary. This decision does not authorize promotion of an unqualified build. At `16c0d1e`, an isolated source export passed 1,106 workspace tests, all six SDK configurations, the downstream consumer checks, strict Clippy and the release build. Documentation tests ran zero examples. The installed CLI reported 23 protocols and 162 registry entries (70 implemented, 69 partial, 23 planned).
+
+A previous build recorded six filtered loopback frames. The `16c0d1e` executable could read the archive, but its own live acquisition attempt failed when Linux denied packet-socket creation. The previous run does not qualify this binary. Remote CI, live acceptance, advisory freshness, third-party notices, private reporting and fuzzing evidence still require review.
+
+## Historical visualization snapshot
 
 Local working tree, 2026-12-20: `1.0.0-rc.1`, 23 unified protocol entries. The [generated inventory](COMMANDS.md) including [offline visualization](../VISUALIZATION.md) contains **149 declarations**: 64 implemented, 61 partial, 24 planned.
 
@@ -11,8 +17,8 @@ The visualization run passed 1,004 workspace all-targets tests, none failed or i
 ## 1. Agree on the contract
 
 - [ ] Name the supported Linux targets, Rust toolchain policy, libpcap requirements, CLI commands, script interfaces and SDK exports. Mark experimental capabilities explicitly in release notes and generated help.
-- [ ] Resolve the difference between the public checklist (completion required) and stable gates (some exclusions allowed). Record maintainer decisions for live request/response, capture timeouts, asynchronous scripting, generic composition, typed edits, dependency inference, persistent custom registries, TUI coverage and protocol breadth. Until reconciled, treat outstanding requirements as blocking public release.
-- [ ] Proposed scope: stabilize bounded offline packets, capture files, editing/history, extension interfaces and the documented command subset. Keep partial Wi-Fi explicitly decode-only. Full upstream Scapy parity is a separate roadmap, not a useful definition of API stability. This proposal is **not** scope approval.
+- [x] Align the public checklist and stable gates with the offline-first contract. Experimental exclusions do not waive safety testing.
+- [x] Select bounded offline packets, capture files, editing/history, extension interfaces and the documented command subset. Keep partial Wi-Fi explicitly decode-only.
 
 ## 2. Prove a new protocol does not require core changes
 
@@ -37,7 +43,7 @@ The visualization run passed 1,004 workspace all-targets tests, none failed or i
 - [ ] Run the [handbook checks](../RSCAPY_HANDBOOK.md#validate-a-change) and the [CI workflow](../../.github/workflows/rscapy-ci.yml) on a clean checkout of the reviewed revision. Archive platform, toolchain, commit, test output and build artifacts. Confirm remote Actions success on each supported platform.
 - [ ] Run the [visualization examples](../VISUALIZATION.md) against the candidate. Check prefix selection, timestamp ordering, missing fields, bin limits, SVG and DOT output, and PDF/PostScript no-overwrite behavior. Compare `api_counts()` and help with the generated inventory.
 - [ ] Manually test palette, completion, history, packet selection, tree expansion, hex colors, Alt+G view selection, pan and zoom, scrolling, resize, permission denial, cancellation and clean shutdown. Record authorized local backend acceptance separately. Automated offline tests do not establish live behavior.
-- [ ] Resolve distribution gates including name availability, packaging and dependency order or explicitly approve a separate GitHub-only policy. Record publication approval. No automated publication is implied.
+- [x] Select GitHub-only distribution. A stable release still needs qualification and final approval. Crate name availability, packaging and dependency publication order are deferred with crates.io distribution.
 
 ## 4. Publish deliberately
 
