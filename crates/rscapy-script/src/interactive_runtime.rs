@@ -259,16 +259,45 @@ impl InteractiveRuntime {
         "pkt".into()
     }
 
+    /// Return a working copy, including the packet's existing edit history.
+    pub fn inspection_copy(&self) -> Result<NativePacket, String> {
+        self.scope
+            .get_value::<NativePacket>(&self.inspection_target())
+            .ok_or_else(|| "No selected packet. Assign a packet to pkt.".into())
+    }
+
+    /// Publish an explicit panel edit without evaluating script source or changing the archive.
+    pub fn apply_inspection_copy(
+        &mut self,
+        packet: NativePacket,
+        from_capture: bool,
+    ) -> Result<(), String> {
+        let target = if from_capture {
+            "selected_packet".to_owned()
+        } else {
+            self.inspection_target()
+        };
+        if self.scope.is_constant(&target) == Some(true)
+            || (from_capture && self.scope.is_constant("inspect_target") == Some(true))
+        {
+            return Err("The inspection target is read-only".into());
+        }
+        if self.scope.contains(&target) && self.scope.get_value::<NativePacket>(&target).is_none() {
+            return Err("The inspection target is not a packet".into());
+        }
+        self.scope.set_value(target.clone(), packet);
+        if from_capture {
+            self.scope
+                .set_value("inspect_target", rhai::ImmutableString::from(target));
+        }
+        Ok(())
+    }
+
     /// Render a snapshot without evaluating source or changing the selected packet.
     pub fn dissection_snapshot(
         &self,
     ) -> Result<rscapy_packet::analysis::dissection::Dissection, String> {
-        let packet = self
-            .scope
-            .get_value::<NativePacket>(&self.inspection_target())
-            .ok_or("No selected packet. Assign a packet to pkt.")?;
-
-        Ok(packet.dissection())
+        Ok(self.inspection_copy()?.dissection())
     }
 
     pub fn graph_preview(&self, mode: &str) -> Result<String, String> {
@@ -321,16 +350,7 @@ impl InteractiveRuntime {
         &mut self,
         record: &rscapy_pcap::reader::CaptureRecord,
     ) -> Result<(), String> {
-        let packet = NativePacket::from_capture(record)?;
-
-        self.scope.set_value("selected_packet", packet);
-
-        self.scope.set_value(
-            "inspect_target",
-            rhai::ImmutableString::from("selected_packet"),
-        );
-
-        Ok(())
+        self.apply_inspection_copy(NativePacket::from_capture(record)?, true)
     }
 
     pub fn capture_count(&self) -> usize {

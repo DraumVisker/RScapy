@@ -73,7 +73,7 @@ The read-only graph panel provides nine views: layers, conversations, timeline, 
 
 ### Graphical packet dissection
 
-The interactive dissection panel displays protocol fields, absolute byte/bit locations and captured hexadecimal bytes. Selecting the IPv4 version field highlights its containing byte. The example contains 17 decoded fields. Open the panel with **Alt+D** after constructing or selecting a packet.
+The interactive dissection panel groups decoded values by layer and links verified bit locations to hex and ASCII. Press **Enter** to fold a layer, **e** to edit a supported unsigned raw IP field, **d** to compare bytes, **u/r** for undo/redo and **w** to apply the working copy to the workspace. Saved capture records are never overwritten. Selecting the IPv4 version field highlights its containing byte. The example contains 17 decoded fields. Open the panel with **Alt+D** after constructing or selecting a packet.
 
 ![Graphical packet dissection highlighting the IPv4 version field and its corresponding hexadecimal byte](assets/screenshots/graphical-dissection.png)
 

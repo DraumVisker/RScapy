@@ -12,10 +12,16 @@ use rscapy_packet::analysis::dissection::Dissection;
 
 use crate::dracula as d;
 
+mod editor;
+
 const OFFSET_WIDTH: usize = 10;
 
 pub(crate) struct DissectionPanel {
     data: Dissection,
+    editor: editor::Editor,
+    details: Vec<(usize, String)>,
+    folded: std::collections::BTreeSet<usize>,
+    rows: Vec<usize>,
     selected: usize,
     top: usize,
     hex_top: usize,
@@ -38,6 +44,10 @@ impl DissectionPanel {
         let data = snapshot.unwrap_or_else(|error| Dissection::raw(&[], error));
 
         Self {
+            rows: (0..data.fields.len()).collect(),
+            details: Vec::new(),
+            folded: Default::default(),
+            editor: Default::default(),
             data,
             selected: 0,
             top: 0,
@@ -53,15 +63,58 @@ impl DissectionPanel {
         }
     }
 
+    fn layer(&self, index: usize) -> usize {
+        self.details.get(index).map_or(0, |item| item.0)
+    }
+
+    fn rebuild_rows(&mut self) {
+        let mut rows: Vec<_> = (0..self.data.fields.len()).collect();
+        rows.sort_by_key(|&i| self.layer(i));
+        let mut last = None;
+        rows.retain(|&i| {
+            let layer = self.layer(i);
+            let first = last.replace(layer) != Some(layer);
+            first || !self.folded.contains(&layer)
+        });
+        self.rows = rows;
+    }
+
+    fn row(&self) -> usize {
+        self.rows
+            .iter()
+            .position(|&i| i == self.selected)
+            .unwrap_or(0)
+    }
+
+    fn select_row(&mut self, row: usize) {
+        if let Some(&index) = self.rows.get(row).or_else(|| self.rows.last()) {
+            self.select(index);
+        }
+    }
+
+    fn toggle_layer(&mut self) {
+        if self.rows.is_empty() {
+            return;
+        }
+        let layer = self.layer(self.selected);
+        if !self.folded.remove(&layer) {
+            self.folded.insert(layer);
+        }
+        self.rebuild_rows();
+        if let Some(&index) = self.rows.iter().find(|&&i| self.layer(i) == layer) {
+            self.select(index);
+        }
+    }
+
     fn select(&mut self, index: usize) {
         self.clicked = None;
         self.message.clear();
         self.selected = index.min(self.data.fields.len().saturating_sub(1));
 
-        self.top = self.top.clamp(
-            (self.selected + 1).saturating_sub(self.field_height.max(1)),
-            self.selected,
-        );
+        let row = self.row();
+        self.top = self
+            .top
+            .clamp((row + 1).saturating_sub(self.field_height.max(1)), row);
 
         if let Some(range) = self
             .data
@@ -120,24 +173,24 @@ impl DissectionPanel {
 
         match key.code {
             KeyCode::Up => {
-                self.select(self.selected.saturating_sub(1));
+                self.select_row(self.row().saturating_sub(1));
             }
 
             KeyCode::Down => {
-                self.select(self.selected.saturating_add(1));
+                self.select_row(self.row().saturating_add(1));
             }
 
             KeyCode::PageUp => {
-                self.select(self.selected.saturating_sub(self.field_height));
+                self.select_row(self.row().saturating_sub(self.field_height));
             }
 
             KeyCode::PageDown => {
-                self.select(self.selected.saturating_add(self.field_height));
+                self.select_row(self.row().saturating_add(self.field_height));
             }
 
-            KeyCode::Home => self.select(0),
-
-            KeyCode::End => self.select(usize::MAX),
+            KeyCode::Home => self.select_row(0),
+            KeyCode::End => self.select_row(usize::MAX),
+            KeyCode::Enter => self.toggle_layer(),
 
             KeyCode::Left => {
                 self.hex_top = self.hex_top.saturating_sub(1);
@@ -174,8 +227,11 @@ impl DissectionPanel {
     fn click(&mut self, pos: Position) {
         if self.field_area.contains(pos) {
             let index = self.top + usize::from(pos.y - self.field_area.y);
-            if index < self.data.fields.len() {
-                self.select(index);
+            if index < self.rows.len() {
+                self.select_row(index);
+                if pos.x == self.field_area.x + 2 {
+                    self.toggle_layer();
+                }
             }
             return;
         }
@@ -206,6 +262,9 @@ impl DissectionPanel {
             .find(|&index| self.data.fields[index].contains_byte(offset));
         if let Some(index) = field {
             let top = self.hex_top;
+            if self.folded.remove(&self.layer(index)) {
+                self.rebuild_rows();
+            }
             self.select(index);
             self.hex_top = top;
             self.message = format!("Byte {offset} | Click again to cycle shared fields");
@@ -216,16 +275,19 @@ impl DissectionPanel {
     }
 
     pub fn mouse(&mut self, mouse: MouseEvent) {
+        if self.editor.input.is_some() || self.editor.comparing {
+            return;
+        }
         match mouse.kind {
             MouseEventKind::Down(MouseButton::Left) => {
                 self.click(Position::new(mouse.column, mouse.row))
             }
             MouseEventKind::ScrollUp => {
-                self.select(self.selected.saturating_sub(3));
+                self.select_row(self.row().saturating_sub(3));
             }
 
             MouseEventKind::ScrollDown => {
-                self.select(self.selected.saturating_add(3));
+                self.select_row(self.row().saturating_add(3));
             }
 
             MouseEventKind::ScrollLeft => {
@@ -272,6 +334,16 @@ impl DissectionPanel {
             regions[0],
         );
 
+        if self.editor.comparing {
+            self.draw_diff(frame, regions[1]);
+            frame.render_widget(
+                Paragraph::new(
+                    "Original document vs current copy. -- means absent. Archive unchanged.",
+                ),
+                regions[2],
+            );
+            return;
+        }
         let columns = Layout::default()
             .direction(Direction::Horizontal)
             .constraints([Constraint::Percentage(45), Constraint::Percentage(55)])
@@ -283,7 +355,7 @@ impl DissectionPanel {
         self.hex_height = usize::from(self.byte_area.height).max(1);
         self.top = self
             .top
-            .max((self.selected + 1).saturating_sub(self.field_height));
+            .max((self.row() + 1).saturating_sub(self.field_height));
         let width = usize::from(self.byte_area.width);
         let fit = [16, 8, 4, 2, 1]
             .into_iter()
@@ -318,27 +390,34 @@ impl DissectionPanel {
         });
         let mut field_lines = Vec::new();
 
-        for (index, field) in self
-            .data
-            .fields
+        for (row, &index) in self
+            .rows
             .iter()
             .enumerate()
             .skip(self.top)
             .take(self.field_height)
         {
+            let field = &self.data.fields[index];
+            let layer = self.layer(index);
+            let first = row == 0 || self.layer(self.rows[row - 1]) != layer;
             let range = field.bit_offset.zip(field.bit_length).map_or_else(
                 || "unknown".into(),
                 |(offset, bits)| format!("{}.{} +{}b", offset / 8, offset % 8, bits,),
             );
 
             let active = index == self.selected && selected.is_some();
-            let value = format!(
-                "{} {}.{} [{}]",
-                if active { ">" } else { " " },
-                field.layer,
-                field.name,
-                range,
-            );
+            let marker = if active { ">" } else { " " };
+            let decoded = self.details.get(index).map_or("", |item| item.1.as_str());
+            let value = if self.folded.contains(&layer) {
+                format!("{marker} + {} #{layer}", field.layer)
+            } else {
+                let branch = if first {
+                    format!("- {} #{layer} ", field.layer)
+                } else {
+                    "  └ ".into()
+                };
+                format!("{marker} {branch}{} = {decoded} [{range}]", field.name)
+            };
 
             let style = if active {
                 Style::default()
@@ -424,11 +503,18 @@ impl DissectionPanel {
         );
 
         let warning = self.data.warning.as_deref().unwrap_or("");
+        let status = if let Some(input) = &self.editor.input {
+            format!("Unsigned decimal: {input}_ | Enter: edit copy | Esc: cancel")
+        } else if !self.message.is_empty() {
+            self.message.clone()
+        } else {
+            "Enter: fold | e: edit | u/r: undo/redo | d: compare | w: apply".into()
+        };
 
         frame.render_widget(
             Paragraph::new(format!(
                 "{}{}{}{}Up/Down: field | Left/Right: hex | +/-: zoom | s: SVG | p: PNG | Esc: close",
-                self.message,
+                status,
                 char::from(10),
                 warning,
                 char::from(10),

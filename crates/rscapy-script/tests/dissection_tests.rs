@@ -45,6 +45,17 @@ fn script_exports_graphical_dissection() {
 }
 
 #[test]
+fn applying_to_a_constant_is_rejected_without_changing_the_workspace() {
+    let mut runtime = InteractiveRuntime::new();
+    let setup = runtime.submit(r#"let pkt = (IP("192.0.2.1","192.0.2.2") / UDP(1000,2000)).build(); const inspect_target = "pkt";"#);
+    assert!(setup.success, "{}", setup.output);
+    let packet = runtime.inspection_copy().unwrap();
+    assert!(runtime.apply_inspection_copy(packet, true).is_err());
+    assert_eq!(runtime.inspection_target(), "pkt");
+    assert!(runtime.hex("selected_packet").is_err());
+}
+
+#[test]
 fn dissection_does_not_change_packet() {
     let mut runtime = InteractiveRuntime::new();
 

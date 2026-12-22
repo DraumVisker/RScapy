@@ -200,6 +200,11 @@ fn edit_evicted_record_while_recording_across_segments() {
         d.history.as_ref().is_some_and(|h| h.current.is_some())
     });
     assert!(screen(&d, 100, 30).contains("Packet #1 "));
+    let mut panel = crate::dissection_panel::DissectionPanel::open(&rt, &d);
+    panel.handle_key(key(KeyCode::Char('w')), &mut rt);
+    assert_eq!(rt.inspection_target(), "selected_packet");
+    assert_eq!(rt.inspection_copy().unwrap().bytes()[8], 64);
+    assert!(d.active());
     d.input(key(KeyCode::Enter), &mut rt);
     let result = rt
         .submit(r#"selected_packet.setfieldval(0, "ttl", 32); selected_packet.getfieldval("ttl")"#);
@@ -237,4 +242,45 @@ fn navigation_clamps_to_available_rows() {
     assert_eq!(navigate(KeyCode::PageUp, 5, 5), 0);
     assert_eq!(navigate(KeyCode::Home, 3, 5), 0);
     assert_eq!(navigate(KeyCode::End, 3, 5), 5);
+}
+
+#[test]
+fn raw_dissection_never_substitutes_a_stale_packet() {
+    use crate::dissection_panel::DissectionPanel;
+    use rscapy_pcap::{continuous::RecordEntry, reader::CaptureRecord};
+    let mut d = dashboard();
+    let mut rt = InteractiveRuntime::new();
+    assert!(
+        rt.submit(r#"let pkt=(IP("192.0.2.1","192.0.2.2")/UDP(1,2)).build();"#)
+            .success
+    );
+    let before = rt.hex("pkt").unwrap();
+    for (link_type, original_length) in [(101, 40), (101, 3), (65535, 3)] {
+        d.packets.refresh(vec![RecordEntry {
+            sequence: 1,
+            record: std::sync::Arc::new(CaptureRecord {
+                seconds: 1,
+                microseconds: 0,
+                original_length,
+                captured_length: 3,
+                link_type,
+                data: vec![0xff, 0xee, 0xdd],
+            }),
+        }]);
+        let mut panel = DissectionPanel::open(&rt, &d);
+        let mut term = Terminal::new(TestBackend::new(120, 24)).unwrap();
+        term.draw(|frame| panel.render(frame)).unwrap();
+        let text: String = term
+            .backend()
+            .buffer()
+            .content
+            .iter()
+            .map(|cell| cell.symbol())
+            .collect();
+        assert!(text.contains("ff ee dd"));
+        assert!(text.contains("No decoded fields"));
+        panel.handle_key(KeyEvent::from(KeyCode::Char('w')), &mut rt);
+        assert_eq!(rt.inspection_target(), "pkt");
+        assert_eq!(rt.hex("pkt").unwrap(), before);
+    }
 }

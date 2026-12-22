@@ -1051,22 +1051,19 @@ pub fn launch() -> Result<(), String> {
                 } else {
                     graph = None;
 
-                    dissection = Some(DissectionPanel::new(app.runtime.dissection_snapshot()));
+                    dissection = Some(DissectionPanel::open(&app.runtime, &live));
                 }
 
                 continue;
             }
 
-            if let Some(panel) = &mut dissection {
-                if key.code == KeyCode::Esc {
+            if let Some(panel) = &mut dissection
+                && key.code != KeyCode::F(10)
+            {
+                if !panel.handle_key(key, &mut app.runtime) {
                     dissection = None;
-                    continue;
                 }
-
-                if key.code != KeyCode::F(10) {
-                    panel.key(key);
-                    continue;
-                }
+                continue;
             }
 
             if let Some(panel) = &mut graph {

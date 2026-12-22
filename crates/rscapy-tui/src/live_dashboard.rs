@@ -65,6 +65,17 @@ pub struct Dashboard {
 }
 
 impl Dashboard {
+    pub(crate) fn inspection_record(&self) -> Option<&rscapy_pcap::reader::CaptureRecord> {
+        if self.settings || self.editing.is_some() {
+            return None;
+        }
+        let row = match &self.history {
+            Some(history) => history.current.as_ref(),
+            None => self.packets.current(),
+        }?;
+        Some(row.record.as_ref())
+    }
+
     pub fn toggle(&mut self) {
         self.visible = !self.visible;
     }

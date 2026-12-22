@@ -63,13 +63,18 @@ Changing views resets navigation and zoom. **Ctrl+X** still stops an active capt
 | Alt+D | Open or close packet dissection |
 | Left-click field | Highlight its captured bytes in hex and ASCII |
 | Left-click hex or ASCII byte | Select the mapped field; click again to cycle through shared fields |
-| Up / Down | Select protocol field |
+| Up / Down | Select a visible field or collapsed layer |
+| Enter | Collapse or expand the selected layer |
+| e | Enter a supported unsigned raw IP field value in decimal; Enter validates, Esc cancels |
+| u / r | Undo or redo in the working copy |
+| d | Compare original and current bytes; arrows, PageUp/PageDown and Home/End navigate |
+| w | Apply the working copy to the workspace, never to the capture archive |
 | Left / Right | Scroll hex rows |
 | PageUp / PageDown | Navigate fields |
 | Home / End | First or last field |
 | + / - | Change hex zoom |
 | s | Export SVG |
 | p | Export PNG |
-| Esc | Close panel |
+| Esc | Leave input or comparison, then close and discard unapplied edits |
 
 Graphical exports contain captured packet bytes.

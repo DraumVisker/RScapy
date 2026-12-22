@@ -125,8 +125,23 @@ Use **Tab / Shift+Tab** to cycle or **1–9** for layers, conversations, timelin
 
 Build or select a packet and press Alt+D.
 
-The left pane lists decoded protocol fields with
-validated absolute bit offsets and lengths.
+The left pane groups decoded values by zero-based layer index. Press **Enter** to collapse or expand the selected layer. A byte click reopens its layer. Positions are shown as `byte.bit +length`; fields without a verified location show `unknown`.
+
+### Edit a working copy
+
+Run this offline example with **F5**, then press **Alt+D**:
+
+```rhai
+let pkt = (IP("192.0.2.1", "192.0.2.2") / UDP(51000, 9000) / Raw("demo")).build();
+```
+
+Select `dport`, press **e**, type `9001`, and press **Enter**. Use **d** to compare the original document with the working copy. Changed checksum bytes can appear alongside the port change. The comparison lists up to 4,096 changed positions, reports omitted positions and uses `--` for absent bytes. Press **Esc** to return, **u** to undo or **r** to redo. These actions use the document's bounded history, including edits made before opening the panel.
+
+**w** applies the copy to the inspected variable. Closing without applying discards panel edits. Only unsigned fields supported by the existing raw IPv4/IPv6 structured editor can be changed. Unsupported edits leave the packet intact. Editing does not send packets.
+
+With the dashboard visible, **Alt+D** opens the current recent, bookmarked or history record directly. Applying creates or replaces the workspace `selected_packet`, not the saved record. Truncated and undecodable records retain their captured bytes for read-only inspection. If no row is available, the panel does not substitute a previous workspace packet.
+
+### Browse and export
 
 Click a field or press **Up/Down** to highlight its captured bytes in both hex and ASCII. Nonprintable bytes appear as dots. The pane reduces the row width on smaller terminals.
 

@@ -65,6 +65,15 @@ impl Dissection {
     }
 
     pub fn from_report(bytes: &[u8], report: &AnalysisReport) -> Self {
+        Self::from_report_with_sources(bytes, report).0
+    }
+
+    /// Return the original (layer, field) indices in diagram order. Protocol names
+    /// alone cannot identify repeated layers, especially for unspanned fields.
+    pub fn from_report_with_sources(
+        bytes: &[u8],
+        report: &AnalysisReport,
+    ) -> (Self, Vec<(usize, usize)>) {
         let mut fields = Vec::new();
         let mut limited = false;
 
@@ -75,7 +84,7 @@ impl Dissection {
                 .checked_add(layer.length)
                 .and_then(|value| value.checked_mul(8));
 
-            for field in &layer.fields {
+            for (field_index, field) in layer.fields.iter().enumerate() {
                 if field.name.starts_with("_") {
                     continue;
                 }
@@ -87,7 +96,7 @@ impl Dissection {
 
                 let span = field.span.filter(|span| {
                     span.bit_length > 0
-                        && span.fits(bytes.len())
+                        && span.fits(bytes.len().min(report.captured_length))
                         && layer_start.is_some_and(|start| span.bit_offset >= start)
                         && span
                             .bit_offset
@@ -96,13 +105,16 @@ impl Dissection {
                             .is_some_and(|(end, limit)| end <= limit)
                 });
 
-                fields.push(DissectionField {
-                    layer: layer.protocol.clone(),
-                    name: field.name.clone(),
-                    bit_offset: span.map(|value| value.bit_offset),
-                    bit_length: span.map(|value| value.bit_length),
-                    color: index % COLORS.len(),
-                });
+                fields.push((
+                    DissectionField {
+                        layer: layer.protocol.clone(),
+                        name: field.name.clone(),
+                        bit_offset: span.map(|value| value.bit_offset),
+                        bit_length: span.map(|value| value.bit_length),
+                        color: index % COLORS.len(),
+                    },
+                    (index, field_index),
+                ));
             }
 
             if limited {
@@ -110,13 +122,16 @@ impl Dissection {
             }
         }
 
-        fields.sort_by_key(|field| field.bit_offset.unwrap_or(usize::MAX));
-
-        Self {
-            bytes: bytes.to_vec(),
-            fields,
-            warning: limited.then(|| "Field display limit reached; raw bytes preserved".into()),
-        }
+        fields.sort_by_key(|(field, _)| field.bit_offset.unwrap_or(usize::MAX));
+        let (fields, sources) = fields.into_iter().unzip();
+        (
+            Self {
+                bytes: bytes.to_vec(),
+                fields,
+                warning: limited.then(|| "Field display limit reached; raw bytes preserved".into()),
+            },
+            sources,
+        )
     }
 
     pub fn summary(&self) -> String {

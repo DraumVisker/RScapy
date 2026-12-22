@@ -156,3 +156,33 @@ fn direct_diagrams_enforce_field_and_span_limits_before_export() {
         assert!(diagram.png().is_err());
     }
 }
+
+#[test]
+fn repeated_layers_keep_sources_after_span_sort_and_truncation() {
+    use rscapy_fields::value::FieldValue;
+    use rscapy_packet::analysis::{AnalysisReport, InspectedField, InspectedLayer};
+    use rscapy_registry::inspection::FieldSpan;
+    let layer = |offset: usize| InspectedLayer {
+        protocol: "repeat".into(),
+        name: "demo".into(),
+        description: String::new(),
+        offset,
+        length: 1,
+        fields: vec![InspectedField {
+            name: "value".into(),
+            value: FieldValue::Unsigned(offset as u128),
+            description: String::new(),
+            span: Some(FieldSpan::new(offset * 8, 8).unwrap()),
+        }],
+    };
+    let report = AnalysisReport {
+        captured_length: 1,
+        layers: vec![layer(1), layer(0)],
+        ..Default::default()
+    };
+    let (data, sources) = Dissection::from_report_with_sources(&[0, 1], &report);
+    assert_eq!(sources, [(1, 0), (0, 0)]);
+    assert_eq!(data.fields[0].byte_range(), Some(0..1));
+    assert_eq!(data.fields[1].byte_range(), None);
+    assert_eq!(data.bytes, [0, 1]);
+}
