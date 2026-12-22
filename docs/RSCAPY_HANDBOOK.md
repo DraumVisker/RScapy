@@ -34,26 +34,26 @@ The fixture contains a 42-byte Ethernet/ARP record. This check needs no live cap
 
 ## Choose an interface
 
-Within this repository `cargo rscapy` is a development alias. Replace it with `rscapy` to use the optimized build.
+Use the installed `rscapy` command below. Commands that reference fixtures assume the repository root as the working directory.
 
 | Command | Use it for |
 |---|---|
-| `cargo rscapy` | Dracula workspace: editor, console, history, help, inspector and hex view |
-| `cargo rscapy tui` | Separate terminal UI, not the default editor |
-| `cargo rscapy shell` | Named byte buffers, checksums, edits and saved shell sessions |
-| `cargo rscapy workbench` | Interactive offline analysis and edits with history |
-| `cargo rscapy script-eval 'api_counts()'` | One Rhai evaluation; separate processes do not share variables |
-| `cargo rscapy protocol-list` | Current unified protocol IDs and names |
-| `cargo rscapy analysis-help` | Inspection and reporting commands |
-| `cargo rscapy builder-help` | Supported construction commands |
-| `cargo rscapy advanced-help` / `cargo rscapy unified-help` | Additional CLI operations and syntax |
+| `rscapy` | Dracula workspace: editor, console, history, help, inspector and hex view |
+| `rscapy tui` | Separate terminal UI, not the default editor |
+| `rscapy shell` | Named byte buffers, checksums, edits and saved shell sessions |
+| `rscapy workbench` | Interactive offline analysis and edits with history |
+| `rscapy script-eval 'api_counts()'` | One Rhai evaluation; separate processes do not share variables |
+| `rscapy protocol-list` | Current unified protocol IDs and names |
+| `rscapy analysis-help` | Inspection and reporting commands |
+| `rscapy builder-help` | Supported construction commands |
+| `rscapy advanced-help` / `rscapy unified-help` | Additional CLI operations and syntax |
 
 CLI subcommands, shell commands and Rhai functions are different interfaces. Use `--help` for the CLI and the following for Rhai:
 
 ```sh
-cargo rscapy script-eval 'ls()'
-cargo rscapy script-eval 'ls("Dot11")'
-cargo rscapy script-eval 'help("RadioTap")'
+rscapy script-eval 'ls()'
+rscapy script-eval 'ls("Dot11")'
+rscapy script-eval 'help("RadioTap")'
 ```
 
 `ls(packet)` describes the outer protocol's fields, not every layer's current values. Use `packet.show()` for values. `api_counts()` describes the local registry, including incomplete and planned entries. The [command reference](development/COMMANDS.md) lists primary signatures, effects and status; planned entries cannot be called.
@@ -137,9 +137,9 @@ print(packets.conversations());
 Both methods accept `"text"` (default), `"svg"` or `"dot"` and return a string. In Rust, import `rscapy::prelude::*` and use `PacketGraph::layers(&packet)?.svg()` or `PacketGraph::conversations(&packets)?.dot()` with a slice of decoded `Packet` values. In the CLI, redirect output to a new file:
 
 ```sh
-cargo rscapy graph-packet udp 1388232800080000 svg > layers.svg
-cargo rscapy graph-pcap fixtures/pcap/analysis-arp.pcap svg 1 > endpoints.svg
-cargo rscapy graph-pcap fixtures/pcap/analysis-arp.pcap dot > endpoints.dot
+rscapy graph-packet udp 1388232800080000 svg > layers.svg
+rscapy graph-pcap fixtures/pcap/analysis-arp.pcap svg 1 > endpoints.svg
+rscapy graph-pcap fixtures/pcap/analysis-arp.pcap dot > endpoints.dot
 dot -Tpng endpoints.dot -o endpoints.png
 ```
 
@@ -152,8 +152,8 @@ Conversation endpoints prefer IPv4/IPv6 addresses, then IPv4 ARP sender/target a
 With `packets` from the graph example, press **Alt+G** in Dracula and choose **4** for a bidirectional sequence or **9** for packet lengths. **Esc** returns to the editor. For a numeric comparison, run `print(packets.multiplot(["length", "udp.sport"]));`. For rates, use a capture in timestamp order: the example above reuses `a` after `b`, so timestamps can go backwards.
 
 ```sh
-cargo rscapy chart-pcap fixtures/pcap/analysis-arp.pcap timeline text - 1
-cargo rscapy pdfdump udp 1388232800080000 udp-layout.pdf
+rscapy chart-pcap fixtures/pcap/analysis-arp.pcap timeline text - 1
+rscapy pdfdump udp 1388232800080000 udp-layout.pdf
 ```
 
 The `-` skips the chart parameter before the record count. The PDF shows field locations, not field values, and requires a new filename. See [offline packet visualization](VISUALIZATION.md) for all views, formats, limits and panel controls.
@@ -163,8 +163,8 @@ The `-` skips the chart parameter before the record count. The PDF shows field l
 Start with a synthetic ten-byte ACK control frame, then the same frame prefixed with a minimal eight-byte RadioTap header:
 
 ```sh
-cargo rscapy inspect-unified dot11 d4000000020000000001
-cargo rscapy inspect-unified radiotap 0000080000000000d4000000020000000001
+rscapy inspect-unified dot11 d4000000020000000001
+rscapy inspect-unified radiotap 0000080000000000d4000000020000000001
 ```
 
 Expect Dot11 type `1`, subtype `13`, receiver `02:00:00:00:00:01`. In the second example the MAC header starts at byte 8. For an authorized saved capture, substitute its actual path:

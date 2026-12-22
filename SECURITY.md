@@ -3,7 +3,7 @@
 
 RScapy is a packet manipulation framework.
 
-The project is currently private and pre-release.
+RScapy is a release candidate, not a production-ready monitoring or enforcement tool.
 
 ## Supported versions
 
@@ -18,8 +18,7 @@ Do not publish working exploitation details,
 private packet captures, credentials or sensitive
 network information in public issues.
 
-A private vulnerability reporting channel must
-be configured before public publication.
+If the repository's **Security** tab offers **Report a vulnerability**, use that private form. Otherwise, request a private reporting channel from the maintainers without disclosing technical details publicly. Do not attach real traffic or credentials.
 
 Reports should include:
 
@@ -39,7 +38,9 @@ Reports should include:
 - Credentials and private captures must not enter Git.
 - Dependencies require regular security review.
 
-Use RScapy only on authorized systems and networks.
+Use RScapy only on authorized systems and networks. Run offline examples as a regular user without raw-socket privileges. Review Rhai scripts before execution: one-shot network permission is not a sandbox for local files.
+
+Pausing the dashboard does not stop recording. Stop capture explicitly and protect the archive. Dissection SVG and PNG exports contain packet bytes. Charts and screenshots can disclose endpoints, timestamps and identifiers even when payloads are absent. Reproduce issues with synthetic data before sharing any output.
 
 A successful build or dependency scan is not a
 guarantee that the framework is free from vulnerabilities.

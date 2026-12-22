@@ -4,7 +4,7 @@ Use `graph()` to inspect one packet, `conversations()` to count directed flows, 
 
 ## Try it in Rhai
 
-From the repository root, run `cargo rscapy`, paste this block into the Dracula editor and press **F5**. Press **Alt+G** to explore the same data without rerunning the script.
+From the repository root, run `rscapy`, paste this block into the Dracula editor and press **F5**. Press **Alt+G** to explore the same data without rerunning the script.
 
 ```rhai
 let pkt = (IP("192.0.2.10", "192.0.2.20") / UDP(51000, 9000) / Raw("demo")).build();
@@ -39,7 +39,7 @@ With one packet in a 250 ms interval, the rate is **4 packets/s**, not 1. This i
 
 ## CLI examples
 
-Run from the repository root. `cargo rscapy` is the development alias; substitute the built `rscapy` executable if preferred.
+Run these examples from the repository root with the installed `rscapy` command. Use a fresh output directory for exports or check that the destination paths are unused.
 
 ```text
 graph-packet PROTOCOL HEX [FORMAT]
@@ -52,18 +52,18 @@ psdump PROTOCOL HEX OUTPUT
 `FORMAT` defaults to `text`. With `chart-pcap`, supply the format before a parameter. To specify a count without a parameter, put `-` in the parameter slot. `graph-pcap` has no parameter slot. Quote spaced hex so it stays one argument.
 
 ```sh
-cargo rscapy graph-packet udp 1388232800080000 svg > layers.svg
-cargo rscapy graph-pcap fixtures/pcap/analysis-arp.pcap dot 1 > flows.dot
-cargo rscapy chart-pcap fixtures/pcap/analysis-arp.pcap protocols
-cargo rscapy chart-pcap fixtures/pcap/analysis-arp.pcap timeline text - 1
-cargo rscapy chart-pcap fixtures/pcap/analysis-arp.pcap sequence svg - 1 > sequence.svg
-cargo rscapy chart-pcap fixtures/pcap/analysis-arp.pcap afterglow dot > events.dot
-cargo rscapy chart-pcap fixtures/pcap/analysis-arp.pcap plot text length
-cargo rscapy chart-pcap fixtures/pcap/analysis-arp.pcap multiplot svg length,arp.ptype > fields.svg
-cargo rscapy chart-pcap fixtures/pcap/analysis-arp.pcap histogram text 16 1
-cargo rscapy chart-pcap fixtures/pcap/analysis-arp.pcap bandwidth text 250
-cargo rscapy pdfdump udp 1388232800080000 udp.pdf
-cargo rscapy psdump udp 1388232800080000 udp.ps
+rscapy graph-packet udp 1388232800080000 svg > layers.svg
+rscapy graph-pcap fixtures/pcap/analysis-arp.pcap dot 1 > flows.dot
+rscapy chart-pcap fixtures/pcap/analysis-arp.pcap protocols
+rscapy chart-pcap fixtures/pcap/analysis-arp.pcap timeline text - 1
+rscapy chart-pcap fixtures/pcap/analysis-arp.pcap sequence svg - 1 > sequence.svg
+rscapy chart-pcap fixtures/pcap/analysis-arp.pcap afterglow dot > events.dot
+rscapy chart-pcap fixtures/pcap/analysis-arp.pcap plot text length
+rscapy chart-pcap fixtures/pcap/analysis-arp.pcap multiplot svg length,arp.ptype > fields.svg
+rscapy chart-pcap fixtures/pcap/analysis-arp.pcap histogram text 16 1
+rscapy chart-pcap fixtures/pcap/analysis-arp.pcap bandwidth text 250
+rscapy pdfdump udp 1388232800080000 udp.pdf
+rscapy psdump udp 1388232800080000 udp.ps
 ```
 
 Graphs and charts return strings in Rhai and print to standard output in the CLI. SVG is standalone. Only `graph`, `conversations` and `afterglow` also support `dot`; Graphviz is optional for converting DOT, for example `dot -Tsvg events.dot -o events.svg`. Shell redirection with `>` can overwrite files, unlike the document exports below.

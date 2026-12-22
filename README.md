@@ -16,13 +16,13 @@ Packet manipulation is the central purpose of RScapy. Packet capture, protocol i
 > [!WARNING]
 > **Under active development — not production-ready.** RScapy is currently a release candidate (`1.0.0-rc.1`). APIs, protocol implementations, architecture and user interfaces may change before the first stable release. Some capabilities are experimental or partial. Live-network behavior and interactive workflows still require acceptance testing. Do not rely on this release for production-critical monitoring, security enforcement or other safety-critical operations.
 
-**Current development snapshot:** 23 registered protocol entries, including six decode-only Wi-Fi entries. The December 21, 2026 visualization checkpoint recorded 1,032 discovered tests after successful workspace validation, strict Clippy and release compilation. This is historical checkpoint evidence, not a guarantee about every subsequent change or real-world capture reliability.
+**Current development snapshot:** 23 registered protocol entries, including six decode-only Wi-Fi entries. At `93bb6dd`, 1,106 workspace tests passed. The [offline benchmark report](docs/development/BENCHMARKS.md) covers packet processing, rendering and synthetic recording. It does not establish live-network capacity or loss-free acquisition.
 
 [Screenshots](#screenshots) · [Quick start](#quick-start) · [Why RScapy?](#why-rscapy) · [Features](#features) · [Protocols](#protocols) · [CLI](#cli-command-index) · [API](#scripting-api-index) · [SDK](#rust-sdk-and-extensions) · [Contributing](#contributing)
 
 ## Documentation
 
-Start with the [Wiki home](docs/wiki/Home.md) or the [worked examples](docs/wiki/Cookbook.md). The [GitHub Wiki](https://github.com/DraumVisker/RScapy/wiki) is the publication destination. Run `cargo xtask wiki` to prepare all pages locally; see [maintaining the Wiki](docs/development/WIKI.md). No documentation website is required.
+Start with the [handbook](docs/RSCAPY_HANDBOOK.md#install-and-run) or the [offline cookbook](docs/wiki/Cookbook.md). The [documentation index](docs/wiki/Home.md) works directly in this repository. The [GitHub Wiki](https://github.com/DraumVisker/RScapy/wiki) is the publication destination. Run `cargo xtask wiki` to prepare all pages locally; see [maintaining the Wiki](docs/development/WIKI.md). No documentation website is required.
 
 ## Why RScapy?
 

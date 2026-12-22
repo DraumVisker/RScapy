@@ -11,31 +11,18 @@ hexadecimal viewer and live capture dashboard.
 
 ## Installation
 
-Build the release workspace:
+From the workspace root, install the CLI with Cargo. See the [handbook](RSCAPY_HANDBOOK.md#install-and-run) for dependencies and installation without a checkout. Add Cargo's binary directory (normally `~/.cargo/bin`) to `PATH`.
 
-    cargo build --locked --workspace --release
+    cargo install --locked --path crates/rscapy-cli --bin rscapy
+    rscapy --version
+    rscapy inspect-pcap fixtures/pcap/analysis-arp.pcap
+    rscapy
 
-Launch the application:
-
-    ./target/release/rscapy
+The fixture contains one 42-byte Ethernet/ARP record. These steps require no live network permission.
 
 ## Capture permissions on Linux
 
-Only grant capabilities to a trusted release binary.
-
-    sudo setcap cap_net_raw=ep ./target/release/rscapy
-    getcap ./target/release/rscapy
-
-Run the application as a regular user.
-
-Rebuilding the executable can remove capabilities.
-
-CAP_NET_RAW permits raw socket operations, including
-capture and raw transmission.
-
-Remove the capability when no longer needed:
-
-    sudo setcap -r ./target/release/rscapy
+Use a regular account. Only grant capabilities to a trusted executable for explicitly authorized live work. `CAP_NET_RAW` also permits transmission. See [Linux live-capture permissions](../README.md#linux-live-capture-permissions) for verification and removal. Replacing the executable may remove its capabilities. F12 does not change OS permissions.
 
 ## Script editor
 
@@ -82,7 +69,7 @@ Ctrl+G toggles selected-layer hexadecimal output.
 1. Open settings using Ctrl+Shift+S.
 2. Select an interface using Up and Down.
 3. Press Tab to select the BPF filter field.
-4. Leave the filter empty to accept all delivered frames.
+4. Enter a BPF filter restricted to the authorized traffic. An empty filter accepts all delivered frames.
 5. Press Tab to select the output PCAPNG filename.
 6. Press F12 to grant one-shot network permission.
 7. Press Enter to start capture.
@@ -119,7 +106,7 @@ LIVE BG: Background capture.
 
 ## Retention and privacy
 
-The complete capture is stored in PCAPNG format.
+The recorder writes saved records to PCAPNG. Compare received and saved counts, and check drops and errors before relying on an archive.
 
 Only the latest 512 records are cached for display.
 
@@ -215,7 +202,7 @@ The offline SDK does not require the terminal UI.
     print(api_inventory());
     print(api_counts());
 
-See RSCAPY_COMMANDS.md for scripting examples.
+See the [cookbook](wiki/Cookbook.md) for offline scripts and the [command inventory](development/COMMANDS.md) for availability.
 
 ## Troubleshooting
 

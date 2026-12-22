@@ -1,5 +1,9 @@
 
 
+# Changelog
+
+All notable changes to RScapy are documented here.
+
 ## 1.0.0-rc.1 - Unreleased
 
 ### Added
@@ -10,6 +14,10 @@
 - Bounded malformed-input parser regression tests.
 - Release verification and distribution artifacts.
 - Security and contribution documentation.
+- Interactive dissection with linked field, hex and ASCII selection, supported field edits, undo/redo and explicit application to a workspace copy.
+- Independent SDK extension tests and registry-wide checks for help and completion.
+- Offline editing and SVG benchmarks, recorder backpressure and recovery checks, and deterministic packet and capture mutations.
+- Offline cookbook and generated Wiki navigation. Generation does not publish pages.
 
 ### Release status
 
@@ -17,10 +25,6 @@
 - Public publication is disabled.
 - Live request-response remains pending.
 - License and security acceptance remain required.
-
-# Changelog
-
-All notable changes to RScapy are documented here.
 
 ## 0.9.0-beta.1 - Unreleased
 

@@ -1,6 +1,6 @@
 # RScapy cookbook
 
-Run each Rhai block independently: launch `rscapy`, press **F1**, paste the block and press **F5**. Commands starting with `cargo` run in a terminal from the repository root. No example sends packets or needs elevated privileges.
+Run each Rhai block independently: launch `rscapy`, press **F1**, paste the block and press **F5**. Run shell blocks from the repository root with the installed `rscapy` command on `PATH`. The Rust examples also require Cargo. No example sends packets or needs elevated privileges.
 
 ## Build and inspect
 
@@ -58,7 +58,7 @@ The conversation view has two directional edges. The sequence view groups them i
 ## Inspect Wi-Fi metadata
 
 ```sh
-cargo rscapy inspect-unified radiotap 0000080000000000d4000000020000000001
+rscapy inspect-unified radiotap 0000080000000000d4000000020000000001
 ```
 
 The eight-byte RadioTap header precedes an ACK control frame. Look for receiver `02:00:00:00:00:01`. For an input beginning directly with the MAC header use `dot11`, not `radiotap`. [Wi-Fi coverage and limitations](../RSCAPY_HANDBOOK.md#inspect-wi-fi-offline).
@@ -66,8 +66,8 @@ The eight-byte RadioTap header precedes an ACK control frame. Look for receiver 
 ## Export a diagram
 
 ```sh
-cargo rscapy chart-pcap fixtures/pcap/analysis-arp.pcap sequence svg > sequence.svg
-cargo rscapy pdfdump udp 1388232800080000 udp.pdf
+rscapy chart-pcap fixtures/pcap/analysis-arp.pcap sequence svg > sequence.svg
+rscapy pdfdump udp 1388232800080000 udp.pdf
 ```
 
 Open the SVG to see direction and the PDF to see field widths. Use fresh paths: shell redirection replaces existing output, whereas `pdfdump` rejects an existing path. See [visualization formats](../VISUALIZATION.md).

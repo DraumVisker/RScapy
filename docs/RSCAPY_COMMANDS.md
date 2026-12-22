@@ -1,5 +1,7 @@
 # RScapy Command Reference
 
+Use `rscapy shell` for the named byte buffers below. Rhai examples belong in the default `rscapy` workspace, not the shell. See the [handbook](RSCAPY_HANDBOOK.md#choose-an-interface), [current scripting inventory](development/COMMANDS.md) and [keyboard shortcuts](KEYBOARD_SHORTCUTS.md).
+
 ## Workspace
 
 - raw NAME HEX
@@ -316,8 +318,7 @@ TUI permission.
 F12 arms or revokes permission.
 F5 executes the current submission.
 
-The send API for raw Layer 3 transmission
-remains planned.
+`send` has partial raw IPv4 support. It is not a general Layer 3 backend. Network operations require an authorized environment and appropriate OS permissions.
 
 The default TUI theme is Dracula.
 
@@ -357,7 +358,7 @@ Do not arm the network for offline tests.
 
     wrpcapng("/tmp/new-output.pcapng",capture);
 
-F11 opens Capture Collection.
+F11 is reserved. Use `print(capture.summary());` to inspect the collection.
 
 F12 authorizes one live network operation.
 
@@ -365,7 +366,7 @@ Live capture:
 
     sniff(iface,filter,count,timeout_ms)
 
-Live capture is bounded to 32 records and 2000 ms.
+The bounded `sniff` operation accepts at most 32 records and 2000 ms. The [continuous recorder](USER_GUIDE.md#continuous-live-capture) uses a separate storage model.
 
 ## Byte manipulation
 
@@ -457,7 +458,7 @@ after capture setup.
 
 Ctrl+X requests cancellation.
 
-F11 displays the collected capture collection.
+After collection, use `print(capture.summary());` to inspect the result.
 
 ## Professional workspace controls
 
