@@ -62,6 +62,14 @@ Run the resulting `recording_pipeline` test executable with `--exact bounded_rec
 - Both workloads used monotonic wall time, child user/system CPU deltas and Linux `/proc/<pid>/status` `VmHWM` sampled every 2 ms. Sampling can miss the final peak. Review repeated runs above 16 MiB observed RSS per process or 150 ms full-session p95 on this host. These short runs do not establish long-term memory stability or live capture capacity.
 - `stalled_writer_drains_in_order_after_backpressure` holds the first write until queue pressure is observed and checks all 64 records in order. This models a blocked writer, not a physical disk failure. The archive suite also checks torn rotation and recovery of complete records in a partial final segment.
 
+### Reproducible decoder stress test
+
+`seeded_wire_inputs_respect_catalog_limits_and_layer_bounds` replays 1,024 seeded inputs per registered root through the public SDK. It cycles through lengths 0–129 bytes with a 128-byte packet and payload budget and an eight-layer limit. Oversized inputs must fail with a resource-limit error before decoding. For accepted inputs it checks layer count, payload length and checked layer ends against the supplied slice. A decoder may reject malformed input. This is bounded randomized regression coverage, not a coverage-guided fuzzing run.
+
+```sh
+cargo test --locked --offline -p rscapy --no-default-features --test foundation_tests seeded_wire_inputs_respect_catalog_limits_and_layer_bounds
+```
+
 ### Deterministic mutation corpus
 
 ```sh

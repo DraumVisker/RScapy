@@ -44,6 +44,52 @@ fn unknown_payload_is_preserved() {
 }
 
 #[test]
+fn seeded_wire_inputs_respect_catalog_limits_and_layer_bounds() {
+    let mut catalog = Catalog::standard().unwrap();
+    catalog.limits.max_packet_size = 128;
+    catalog.limits.max_payload_size = 128;
+    catalog.limits.max_layers = 8;
+    catalog.limits.validate().unwrap();
+
+    // Replay the same stream for every registered root, independent of registry order.
+    for metadata in catalog.registry.list() {
+        let root = metadata.id.as_str();
+        let mut state = 0x5253_6361_7079_u64;
+        let mut input = [0_u8; 129];
+        for case in 0..1024 {
+            for chunk in input.chunks_mut(8) {
+                state = state.wrapping_mul(6364136223846793005).wrapping_add(1);
+                chunk.copy_from_slice(&state.to_be_bytes()[..chunk.len()]);
+            }
+            let len = case % (input.len() + 1);
+            let result = catalog.try_decode(root, &input[..len]);
+            if len > catalog.limits.max_packet_size {
+                assert!(
+                    matches!(result, Err(Error::ResourceLimitExceeded { .. })),
+                    "{root} case {case}"
+                );
+            } else if let Ok(packet) = result {
+                assert!(
+                    packet.layers.len() <= catalog.limits.max_layers,
+                    "{root} case {case}"
+                );
+                assert!(packet.payload.len() <= len, "{root} case {case}");
+                for layer in packet.layers {
+                    assert!(
+                        layer
+                            .offset
+                            .checked_add(layer.length)
+                            .is_some_and(|end| end <= len),
+                        "{root} case {case}: {}",
+                        layer.protocol
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
 fn bounded_header_mutations_and_repeated_values() {
     let catalog = Catalog::standard().unwrap();
     let seed = [
