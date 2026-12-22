@@ -12,6 +12,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Keep project tooling Python-free
+        run: |
+          git --no-pager ls-files -- ':(icase)*.py' ':(icase)*.pyw' ':(icase)*.pyi' ':(icase)*.pyc' ':(icase)*.pyo' ':(icase)*.pyz' ':(icase)*.ipynb' > "$RUNNER_TEMP/rscapy-files"
+          if test -s "$RUNNER_TEMP/rscapy-files"; then
+            cat "$RUNNER_TEMP/rscapy-files"
+            echo 'Use Rust xtask for project tooling.' >&2
+            exit 1
+          fi
+
       - name: System dependencies
         run: sudo apt-get update && sudo apt-get install -y libpcap-dev pkg-config
 
