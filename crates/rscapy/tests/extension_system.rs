@@ -98,7 +98,17 @@ fn packed_inspection_and_automatic_size() {
     assert!(c.try_decode("demo", &[]).is_err());
     let mut packet = c.try_decode("demo", &bytes).unwrap();
     let report = inspect(&packet, bytes.len(), &c.registry, &c.limits).unwrap();
-    assert!(report.field(0, "enabled").unwrap().span.is_some());
+    // 0xba = 101 | 1 | 1010, independent of the encoder's layout calculations.
+    for (name, offset, width) in [("kind", 0, 3), ("enabled", 3, 1), ("size", 4, 4)] {
+        let span = report.field(0, name).unwrap().span.as_ref().unwrap();
+        assert_eq!(
+            (span.bit_offset, span.bit_length),
+            (offset, width),
+            "{name}"
+        );
+    }
+    assert_eq!(packet.getfieldval("kind"), Some(FieldValue::Unsigned(5)));
+    assert_eq!(packet.getfieldval("size"), Some(FieldValue::Unsigned(10)));
     assert_eq!(
         c.try_encode(&packet, WirePolicy::default())
             .unwrap()

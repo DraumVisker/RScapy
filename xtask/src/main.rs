@@ -61,6 +61,11 @@ fn downstream() -> io::Result<()> {
             root.join("crates/rscapy/examples/custom_protocol.rs"),
             dir.join("src/main.rs"),
         )?;
+        fs::create_dir(dir.join("tests"))?;
+        fs::copy(
+            root.join("crates/rscapy/tests/extension_system.rs"),
+            dir.join("tests/extension_system.rs"),
+        )?;
         fs::copy(root.join("Cargo.lock"), dir.join("Cargo.lock"))?;
         fs::write(
             dir.join("Cargo.toml"),
@@ -77,16 +82,20 @@ scripting = ["rscapy/scripting"]
 "#,
         )?;
         for scripting in [false, true] {
-            let mut cargo = Command::new(env!("CARGO"));
-            cargo
-                .current_dir(&dir)
-                .args(["run", "--offline", "--target-dir"])
-                .arg(&target);
-            if scripting {
-                cargo.args(["--features", "scripting"]);
-            }
-            if !cargo.status()?.success() {
-                return Err(io::Error::other("Independent SDK consumer failed"));
+            for action in ["run", "test"] {
+                let mut cargo = Command::new(env!("CARGO"));
+                cargo
+                    .current_dir(&dir)
+                    .args([action, "--offline", "--target-dir"])
+                    .arg(&target);
+                if scripting {
+                    cargo.args(["--features", "scripting"]);
+                }
+                if !cargo.status()?.success() {
+                    return Err(io::Error::other(format!(
+                        "Independent SDK consumer failed: {action}, scripting={scripting}"
+                    )));
+                }
             }
         }
         Ok(())

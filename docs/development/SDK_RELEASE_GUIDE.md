@@ -34,6 +34,10 @@ drafts, layer inspection and bounded byte edits.
 
 Candidate APIs may still change. See the [custom protocol walkthrough](../RSCAPY_HANDBOOK.md#extend-the-catalog) and [stable release plan](V1_RELEASE_PLAN.md).
 
+## Offline compatibility checks
+
+Run `cargo xtask check-downstream` from the repository root with dependencies cached. It builds a separate consumer with only the public `rscapy` dependency, first without default features and then with scripting enabled. Both configurations run the two-byte custom codec example and the packed-field extension tests, including profile restoration, invalid registration, bit offsets and wire round trips. This checks local path compatibility, not installation from a package registry.
+
 ## Publication
 
 Internal path dependencies include exact
