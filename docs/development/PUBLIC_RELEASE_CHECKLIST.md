@@ -12,8 +12,12 @@ RScapy remains pre-release. The [first release scope](RELEASE_SCOPE.md) targets 
 - Choose project license and check dependency compatibility.
 - Audit full Git history for secrets and private packet data.
 - Review dependency advisories and run fuzzing and benchmarks.
-- Verify CI on the intended platforms. The Linux job installs the release build outside the checkout, checks its SHA-256 and version, and inspects a synthetic ARP capture. This tests the runner-built executable, not an independently packaged release archive.
+- Verify CI on the intended platforms. Pushes to `main` and the `v1.0.0` tag package the tested Linux binary and source. A separate Ubuntu runner verifies the checksums, installs the archived executable without rebuilding it, and inspects a synthetic ARP capture. The temporary CI artifact expires after one day.
 - Test the release archive and binary, verify checksums and include license notices. If crates.io distribution is later approved, separately verify package contents, dependency order and name availability.
 - Obtain explicit approval before GitHub visibility or crates.io changes.
 
-A successful local foundation build is not public-release approval.
+## GitHub publication
+
+A successful local foundation build is not public-release approval. To rehearse packaging locally, run `cargo build --locked --workspace --release` followed by `bash scripts/package-linux.sh target/linux-review` on Linux x86-64. The output directory must not already exist. The script requires Bash, jq, GNU tar, coreutils and the locked Cargo registry cache.
+
+Only after completing the gates, approving the release and validating version `1.0.0` on `main`, push the approved `v1.0.0` tag. The tag starts the same checks. Only the final job can publish: it requires the tag and `main` to resolve to the tested commit, and uses the verified archives without rebuilding. It does not create tags or publish crates. Verify the release assets and their checksums after publication; never move a published tag.

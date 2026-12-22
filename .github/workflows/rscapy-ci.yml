@@ -108,3 +108,79 @@ jobs:
           rscapy inspect-pcap fixture.pcap > inspection.txt
           grep -F 'Captured: 42 | Original: 42' inspection.txt
           grep -F 'ARP_REQUEST' inspection.txt
+
+      - name: Package the exact tested revision
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/tags/v1.0.0')
+        shell: bash
+        run: |
+          set -euo pipefail
+          export RUSTUP_TOOLCHAIN=stable
+          bash scripts/package-linux.sh dist
+          git archive --format=tar.gz --prefix=rscapy/ -o dist/rscapy-source.tar.gz "$GITHUB_SHA"
+          cd dist
+          sha256sum ./*.tar.gz > SHA256SUMS
+
+      - name: Transfer the archives to a clean runner
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/tags/v1.0.0')
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-qualification
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
+
+  verify-archive:
+    needs: quality
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/tags/v1.0.0')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-qualification
+      - name: Check both archives and run the installed binary without rebuilding
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum --check SHA256SUMS
+          tar xzf rscapy-source.tar.gz
+          version=$(cargo metadata --manifest-path rscapy/Cargo.toml --locked --offline --no-deps --format-version 1 |
+            jq -er '.packages[] | select(.name == "rscapy-cli") | .version')
+          if [[ $GITHUB_REF == refs/tags/* ]]; then
+            test "$GITHUB_REF_NAME" = "v$version"
+          fi
+          app="rscapy-$version-x86_64-unknown-linux-gnu"
+          tar xzf "$app.tar.gz"
+          test -s "$app/DEPENDENCIES.tsv"
+          test -s "$app/NOTICE.txt"
+          cmp rscapy/LICENSE-MIT "$app/LICENSE-MIT"
+          cmp rscapy/LICENSE-APACHE "$app/LICENSE-APACHE"
+          sudo apt-get update
+          sudo apt-get install -y libpcap0.8t64
+          install -Dm755 "$app/bin/rscapy" "$RUNNER_TEMP/bin/rscapy"
+          test "$("$RUNNER_TEMP/bin/rscapy" --version)" = "RScapy $version"
+          "$RUNNER_TEMP/bin/rscapy" inspect-pcap rscapy/fixtures/pcap/analysis-arp.pcap > inspection.txt
+          grep -F 'ARP_REQUEST' inspection.txt
+
+  publish-stable:
+    needs: verify-archive
+    if: github.repository == 'DraumVisker/RScapy' && github.event_name == 'push' && github.ref == 'refs/tags/v1.0.0'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-qualification
+      - name: Publish only the previously verified 1.0.0 archives
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sha256sum --check SHA256SUMS
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/v1.0.0" --jq .sha)" = "$GITHUB_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          gh release create v1.0.0 --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title 'RScapy 1.0.0' --generate-notes \
+            --notes 'Linux x86-64 with glibc and libpcap. The stable contract covers the documented offline subset. Live capture is experimental. Verify SHA256SUMS before installation.' \
+            rscapy-1.0.0-x86_64-unknown-linux-gnu.tar.gz rscapy-source.tar.gz SHA256SUMS
