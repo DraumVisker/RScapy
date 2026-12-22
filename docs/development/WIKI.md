@@ -1,6 +1,6 @@
 # Maintaining the GitHub Wiki
 
-The Markdown in the main repository is the source of truth. Edit the source document, not a generated copy. Use relative Markdown links between pages, including `.md` and optional heading fragments. Use unique filenames across directories. The build includes the project README, changelog, contribution and security policies, dashboard guide, and documentation under `docs/`. Local agent instructions are not public documentation.
+The Markdown in the main repository is the source of truth. Edit the source document, not a generated copy. Use relative Markdown links between pages, including `.md` and optional heading fragments. Use unique filenames across directories. The build collects `docs/` (including the README, changelog and policies) and the dashboard guide. Start with [Home](../wiki/Home.md) and the [packet course](../wiki/Packet-Course.md). Local agent instructions are not public documentation.
 
 ## Build and review
 

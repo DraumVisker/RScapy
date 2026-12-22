@@ -40,11 +40,11 @@ network operations during ordinary offline tests.
 
 ## Documentation and examples
 
-Use the installed `rscapy` command for user-facing examples. Test offline examples with synthetic inputs and check expected output, including error cases. For command changes, compare `cargo run --locked -q -p rscapy-script --example command_inventory` with the [command inventory](docs/development/COMMANDS.md) and update help, completion and shortcuts together.
+Use the installed `rscapy` command for user-facing examples. Test offline examples with synthetic inputs and check expected output, including error cases. For command changes, compare `cargo run --locked -q -p rscapy-script --example command_inventory` with the [command inventory](development/COMMANDS.md) and update help, completion and shortcuts together.
 
-Run `cargo xtask wiki` and review links and images in `target/wiki/`. Edit the [source guides](docs/wiki/Home.md), not generated pages. See [Wiki maintenance](docs/development/WIKI.md) for the separate publication process.
+Run `cargo xtask wiki` and review links and images in `target/wiki/`. Edit the [source guides](wiki/Home.md), not generated pages. See [Wiki maintenance](development/WIKI.md) for the separate publication process.
 
-For SDK changes, run `cargo xtask check-downstream` with cached dependencies. For performance claims, include the [benchmark workload and environment](docs/development/BENCHMARKS.md), not just a throughput number.
+For SDK changes, run `cargo xtask check-downstream` with cached dependencies. For performance claims, include the [benchmark workload and environment](development/BENCHMARKS.md), not just a throughput number.
 
 ## Dependency policy
 

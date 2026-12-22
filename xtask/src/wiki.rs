@@ -90,16 +90,7 @@ fn rewrite(
 }
 
 fn generate(root: &Path) -> io::Result<BTreeMap<String, String>> {
-    let mut sources: Vec<_> = [
-        "README.md",
-        "CHANGELOG.md",
-        "SECURITY.md",
-        "CONTRIBUTING.md",
-        "crates/rscapy-tui/LIVE_DASHBOARD.md",
-    ]
-    .iter()
-    .map(|p| root.join(p))
-    .collect();
+    let mut sources = vec![root.join("crates/rscapy-tui/LIVE_DASHBOARD.md")];
     collect(&root.join("docs"), &mut sources)?;
     let mut pages = BTreeMap::new();
     let mut names = std::collections::BTreeSet::from([
@@ -122,10 +113,13 @@ fn generate(root: &Path) -> io::Result<BTreeMap<String, String>> {
             "Architecture and design notes"
         } else if path.starts_with(root.join("docs/development")) {
             "Development and release reference"
-        } else if path.starts_with(root.join("docs")) || name == "LIVE-DASHBOARD" {
-            "Guides and tutorials"
-        } else {
+        } else if matches!(
+            name.as_str(),
+            "README" | "CHANGELOG" | "CONTRIBUTING" | "SECURITY"
+        ) {
             "Project and policies"
+        } else {
+            "Guides and tutorials"
         };
         let title = raw
             .lines()
@@ -143,7 +137,7 @@ fn generate(root: &Path) -> io::Result<BTreeMap<String, String>> {
         output.insert(name.clone(), body);
     }
     let mut contents = String::from(
-        "# Documentation index\n\nFor runnable examples start with [[Cookbook]]. Earlier design notes may describe historical interfaces.\n",
+        "# Documentation index\n\nStart with [[Packet course|Packet-Course]] or look up a task in [[Cookbook]]. Earlier design notes may describe historical interfaces.\n",
     );
     for group in [
         "Guides and tutorials",
@@ -157,7 +151,7 @@ fn generate(root: &Path) -> io::Result<BTreeMap<String, String>> {
         contents.extend(rows.iter().map(String::as_str));
     }
     output.insert("Contents".into(), contents);
-    output.insert("_Sidebar".into(),format!("**[[Home]] · [[Contents]]**\n\n### Learn\n- [Installation]({WIKI}/RSCAPY-HANDBOOK#install-and-run)\n- [[Cookbook]]\n- [[User guide|USER-GUIDE]]\n- [[Keyboard map|KEYBOARD-SHORTCUTS]]\n\n### Analyze\n- [[Capture dashboard|LIVE-DASHBOARD]]\n- [[AsyncSniffer|ASYNC-SNIFFER]]\n- [[Visualization|VISUALIZATION]]\n\n### Reference\n- [[API|COMMANDS]]\n- [[Protocols|PROTOCOL-DEVELOPMENT]]\n- [[Rust SDK|SDK-RELEASE-GUIDE]]\n- [[Scapy differences|SCAPY-COMPATIBILITY]]\n- [[Contributing|CONTRIBUTING]]\n"));
+    output.insert("_Sidebar".into(),format!("**[[Home]] · [[Contents]]**\n\n### Learn\n- [[Packet course|Packet-Course]]\n- [Installation]({WIKI}/RSCAPY-HANDBOOK#install-and-run)\n- [[Cookbook]]\n- [[User guide|USER-GUIDE]]\n- [[Keyboard map|KEYBOARD-SHORTCUTS]]\n\n### Analyze\n- [[Capture dashboard|LIVE-DASHBOARD]]\n- [[AsyncSniffer|ASYNC-SNIFFER]]\n- [[Visualization|VISUALIZATION]]\n\n### Reference\n- [[API|COMMANDS]]\n- [[Protocols|PROTOCOL-DEVELOPMENT]]\n- [[Rust SDK|SDK-RELEASE-GUIDE]]\n- [[Scapy differences|SCAPY-COMPATIBILITY]]\n- [[Contributing|CONTRIBUTING]]\n"));
     output.insert(
         "_Footer".into(),
         format!(
@@ -213,5 +207,15 @@ mod tests {
         }
         assert!(pages["Home"].contains("/RSCAPY-HANDBOOK#install-and-run"));
         assert!(pages["README"].contains("raw.githubusercontent.com/"));
+        assert!(pages["Home"].contains(&format!("{WIKI}/Packet-Course")));
+        for name in [
+            "README",
+            "CHANGELOG",
+            "SECURITY",
+            "CONTRIBUTING",
+            "Packet-Course",
+        ] {
+            assert!(pages.contains_key(name), "missing page: {name}");
+        }
     }
 }

@@ -22,7 +22,7 @@ The fixture contains one 42-byte Ethernet/ARP record. These steps require no liv
 
 ## Capture permissions on Linux
 
-Use a regular account. Only grant capabilities to a trusted executable for explicitly authorized live work. `CAP_NET_RAW` also permits transmission. See [Linux live-capture permissions](../README.md#linux-live-capture-permissions) for verification and removal. Replacing the executable may remove its capabilities. F12 does not change OS permissions.
+Use a regular account. Only grant capabilities to a trusted executable for explicitly authorized live work. `CAP_NET_RAW` also permits transmission. See [Linux live-capture permissions](README.md#linux-live-capture-permissions) for verification and removal. Replacing the executable may remove its capabilities. F12 does not change OS permissions.
 
 ## Script editor
 

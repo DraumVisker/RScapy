@@ -326,6 +326,6 @@ cargo run --locked --quiet -p rscapy-script --example command_inventory > target
 | Unexpected edited bytes | Compare original and current bytes, inspect the wire policy, undo and retry using a structured draft. |
 | Terminal shortcuts intercepted | Check terminal key bindings. Ctrl+Shift+B is an alternative to Ctrl+Shift+C for the dashboard. |
 
-Work as a regular user. Offline analysis does not require network authorization. Use only authorized data, treat captures as sensitive, review scripts before running them and never commit private traffic or credentials. Resource limits do not make untrusted scripts safe. Live backends have separate OS and application permissions. Hiding or pausing a dashboard does **not** stop capture; Ctrl+X stops it. See [workspace and capture operations](USER_GUIDE.md) and [security reporting](../SECURITY.md).
+Work as a regular user. Offline analysis does not require network authorization. Use only authorized data, treat captures as sensitive, review scripts before running them and never commit private traffic or credentials. Resource limits do not make untrusted scripts safe. Live backends have separate OS and application permissions. Hiding or pausing a dashboard does **not** stop capture; Ctrl+X stops it. See [workspace and capture operations](USER_GUIDE.md) and [security reporting](SECURITY.md).
 
 For releases, follow the [1.0 plan](development/V1_RELEASE_PLAN.md). A successful build, a GitHub prerelease, a stable API promise and crates.io distribution are four different decisions.

@@ -1,8 +1,10 @@
-# RScapy documentation
+# Learning RScapy: a practical handbook
 
 Build a packet, inspect its fields, and compare it with a saved capture. All examples below run offline. RScapy is a Rust framework with an embedded Rhai editor, not a Python Scapy interpreter. The 1.0 release candidate still has partial protocol and API coverage.
 
 ## Start here
+
+New to packet analysis? Follow the [eight-chapter packet course](Packet-Course.md) from installation through a final offline lab. Each chapter includes a result you can check. For individual tasks, use the [cookbook](Cookbook.md).
 
 1. [Install with Cargo](../RSCAPY_HANDBOOK.md#install-and-run) and check `rscapy --version`.
 2. [Build your first packet](Cookbook.md#build-and-inspect) in the Dracula workspace or use the terminal example below.
@@ -26,9 +28,9 @@ Find IPv4 at offset 0, UDP at 20 and Raw at 28. The payload adds five bytes for 
 | Edit fields and check wire bytes | [Cookbook](Cookbook.md) · [Packet lifecycle](../architecture/PACKET_LIFECYCLE.md) |
 | Understand capture modes | [AsyncSniffer](../ASYNC_SNIFFER.md) · [Dashboard](../../crates/rscapy-tui/LIVE_DASHBOARD.md) |
 | Inspect Wi-Fi frames | [Offline 802.11 walkthrough](../RSCAPY_HANDBOOK.md#inspect-wi-fi-offline) |
-| Look up a method | [Scripting reference](../development/COMMANDS.md) · [CLI reference](../../README.md#cli-command-index) |
+| Look up a method | [Scripting reference](../development/COMMANDS.md) · [CLI reference](../README.md#cli-command-index) |
 | Migrate from Scapy | [Compatibility](../development/SCAPY_COMPATIBILITY.md) · [Feature status](../development/FEATURES.md) |
 | Debug a problem | [Troubleshooting](../RSCAPY_HANDBOOK.md#troubleshooting-and-safety) |
-| Contribute | [Contribution guide](../../CONTRIBUTING.md) · [Quality gates](../development/QUALITY_GATES.md) · [Security](../../SECURITY.md) |
+| Contribute | [Contribution guide](../CONTRIBUTING.md) · [Quality gates](../development/QUALITY_GATES.md) · [Security](../SECURITY.md) |
 
 Use the current command reference to check availability. Older architecture notes and milestone reports document earlier versions, not promises about the current release.
