@@ -2,21 +2,25 @@
 
 **Native Rust Packet Manipulation, Dissection & Network Analysis Framework**
 
-![Version](https://img.shields.io/badge/version-1.0.0-blue)
+[![Latest release](https://img.shields.io/github/v/release/DraumVisker/RScapy?label=release)](https://github.com/DraumVisker/RScapy/releases/latest)
 ![Language](https://img.shields.io/badge/language-Rust-orange)
-![Development](https://img.shields.io/badge/status-active%20development-orange)
-![Production ready](https://img.shields.io/badge/production%20ready-no-red)
+[![Status: stable offline](https://img.shields.io/badge/status-stable%20%28offline%29-brightgreen)](development/RELEASE_SCOPE.md)
+![Live networking: experimental](https://img.shields.io/badge/live%20networking-experimental-orange)
 ![Contributions](https://img.shields.io/badge/contributions-welcome-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)
+
+**[Download RScapy 1.0.0](https://github.com/DraumVisker/RScapy/releases/tag/v1.0.0)** · [Release notes](CHANGELOG.md) · [Install from source](#install-with-cargo)
+
+The Linux x86-64 binary requires `libpcap.so.0.8`. On Arch Linux with `libpcap.so.1`, use the source installation below.
 
 RScapy is a native Rust framework for constructing, dissecting, inspecting, editing, comparing, capturing and visualizing network packets. Inspired by Scapy, it combines a modular packet-processing SDK, an embedded Rhai scripting runtime and an integrated terminal workspace called **Dracula**.
 
 Packet manipulation is the central purpose of RScapy. Packet capture, protocol inspection, visualization and network I/O complement that foundation rather than replace it.
 
 > [!WARNING]
-> **Under active development — not production-ready.** Version 1.0.0 covers the documented offline workflows. Live capture and transmission remain experimental. Some protocols and scripting entries have partial support. Do not rely on this release for production-critical monitoring, security enforcement or other safety-critical operations.
+> **Stable for documented offline workflows.** Live capture and transmission are under active development and are not production-ready. Some protocols and scripting entries have partial support. Do not rely on RScapy for production-critical monitoring, security enforcement or other safety-critical operations.
 
-**Current development snapshot:** 23 registered protocol entries, including six decode-only Wi-Fi entries. At `93bb6dd`, 1,106 workspace tests passed. The [offline benchmark report](development/BENCHMARKS.md) covers packet processing, rendering and synthetic recording. It does not establish live-network capacity or loss-free acquisition.
+**Version 1.0.0:** 23 registered protocol entries, including six decode-only Wi-Fi entries. [Release validation](https://github.com/DraumVisker/RScapy/actions/runs/51157858880) passed, including 1,109 workspace tests. The [offline benchmark report](development/BENCHMARKS.md) covers packet processing, rendering and synthetic recording. It does not establish live-network capacity or loss-free acquisition.
 
 [Screenshots](#screenshots) · [Quick start](#quick-start) · [Why RScapy?](#why-rscapy) · [Features](#features) · [Protocols](#protocols) · [CLI](#cli-command-index) · [API](#scripting-api-index) · [SDK](#rust-sdk-and-extensions) · [Contributing](#contributing)
 

@@ -5,7 +5,7 @@
 
 The selected distribution is GitHub source and a Linux `x86_64-unknown-linux-gnu` CLI binary, not crates.io. The workspace remains `publish = false`. The release assets are the source archive, a Linux CLI archive and `SHA256SUMS`. Verify both archives with `sha256sum --check SHA256SUMS` before extracting them.
 
-Build from the locked workspace with current stable Rust (edition 2024), a C linker, pkg-config and libpcap development files. The local qualification environment used Rust 1.100.1 and libpcap 1.11.1. These are tested versions, not minimum versions. The CLI links to glibc and `libpcap.so.1`; do not assume a fully static executable or compatibility with every Linux distribution. Other platforms are not part of this qualification.
+Build from the locked workspace with current stable Rust (edition 2024), a C linker, pkg-config and libpcap development files. The local qualification environment used Rust 1.100.1 and libpcap 1.11.1. These are tested versions, not minimum versions. The [published Linux binary](https://github.com/DraumVisker/RScapy/releases/tag/v1.0.0) links to glibc and `libpcap.so.0.8`. The separate Arch Linux build links to `libpcap.so.1`. On Arch, [install from source](../README.md#install-with-cargo) rather than creating a compatibility symlink. Other platforms are not part of this qualification.
 
 The target is the documented offline subset: [CLI operations](../README.md#cli-command-index), implemented offline [Rhai entries](COMMANDS.md), and tested [SDK workflows](SDK_RELEASE_GUIDE.md). A partial entry covers only documented cases and is not a general stability promise. The interactive workspace requires final terminal acceptance. The list below includes experimental functionality; not every interface is covered.
 
@@ -54,7 +54,7 @@ Before distributing a binary, review its third-party notices, test installation 
 
 ## Stability
 
-Version 1.0.0 establishes the documented offline subset as the compatibility baseline. Partial and planned interfaces, live operations and platform-specific rendering are not stability guarantees. The project remains under active development and is not production-ready.
+Version 1.0.0 establishes the documented offline subset as the compatibility baseline. Partial and planned interfaces, live operations and platform-specific rendering are not stability guarantees. Live networking remains under active development and is not production-ready. This release is not intended for production-critical monitoring or enforcement.
 
 ## Offline SDK example
 
