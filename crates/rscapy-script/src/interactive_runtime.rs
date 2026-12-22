@@ -156,6 +156,16 @@ impl InteractiveRuntime {
         self.permission.arm();
     }
 
+    /// Narrow an existing one-shot grant without arming an offline runtime.
+    pub fn restrict_to_background_send(&self) {
+        self.permission.restrict_to_background();
+    }
+
+    /// Consume a general one-shot grant, never a background-only grant.
+    pub fn consume_capture_permission(&self) -> bool {
+        self.permission.consume()
+    }
+
     pub fn revoke_network(&self) {
         self.permission.revoke();
     }

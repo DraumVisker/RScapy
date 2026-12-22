@@ -183,7 +183,7 @@ impl Dashboard {
         let mode = if self.visible { "FG" } else { "BG" };
 
         format!(
-            "{label} {mode} | {} | RX:{} | Saved:{} | Truncated:{} | Drops:{}",
+            "{label} {mode} | {} | RX:{} | Saved:{} | Truncated:{} | Drops:{} | Stalls:{}",
             capture.config().interface,
             stats.packets,
             stats.saved_packets,
@@ -191,6 +191,7 @@ impl Dashboard {
             stats
                 .kernel_dropped
                 .map_or_else(|| "?".into(), |n| n.to_string()),
+            stats.queue_stalls,
         )
     }
 
@@ -222,7 +223,9 @@ impl Dashboard {
             std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
         }
 
-        runtime.revoke_network();
+        if !runtime.consume_capture_permission() {
+            return Err("Press F12 again to authorize a new capture".into());
+        }
         let capture = ContinuousCapture::start_with(
             CaptureConfig {
                 interface,
@@ -309,6 +312,9 @@ impl Dashboard {
                     runtime.revoke_network();
                 } else {
                     runtime.arm_network();
+                    if self.active() {
+                        runtime.restrict_to_background_send();
+                    }
                 }
             }
 

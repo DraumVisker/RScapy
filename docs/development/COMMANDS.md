@@ -1,6 +1,6 @@
 # RScapy 1.0.0-rc.1 command inventory
 
-156 registered entries: 68 implemented, 65 partial, 23 planned.
+159 registered entries: 69 implemented, 67 partial, 23 planned.
 
 Generated with `cargo run --locked -q -p rscapy-script --example command_inventory`. These are local registry declarations, not a count of upstream Scapy features. Runtime availability depends on the interface, platform and permissions. Planned entries are not callable. See [feature inventory](FEATURES.md).
 
@@ -67,6 +67,7 @@ Generated with `cargo run --locked -q -p rscapy-script --example command_invento
 | `reset` | manipulation | offline | `reset(packet)` |
 | `send_memory` | network-io | offline | `send_memory(packet)` |
 | `send_preview` | network-io | offline | `send_preview(packet)` |
+| `send_status` | network-io | offline | `send_status()` |
 | `set_payload` | manipulation | offline | `set_payload(draft, bytes_or_text)` |
 | `show` | inspection | offline | `show(packet)` |
 | `slice_bytes` | manipulation | offline | `slice_bytes(packet, offset, length)` |
@@ -133,7 +134,9 @@ Generated with `cargo run --locked -q -p rscapy-script --example command_invento
 | `replace_layer` | manipulation | offline | `replace_layer(draft, index, protocol, fields)` |
 | `resolve` | manipulation | offline | `resolve(packet)` |
 | `send` | network-io | network-transmit | `send(packet)` |
+| `send_async` | network-io | network-transmit | `send_async(packet)` |
 | `sendp` | network-io | network-transmit | `sendp(packet, iface)` |
+| `sendp_async` | network-io | network-transmit | `sendp_async(packet, iface)` |
 | `set` | manipulation | offline | `set(packet, layer, field, value)` |
 | `setfieldval` | manipulation | offline | `setfieldval(packet, index, field, value)` |
 | `show2` | inspection | offline | `show2(packet_or_stack)` |

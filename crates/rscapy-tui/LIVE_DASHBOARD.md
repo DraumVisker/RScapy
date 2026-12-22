@@ -25,3 +25,21 @@ Press **h** from the packet list to index the saved records across all current s
 - Example: after recording 600 packets, press **h**, **Home**, then **Enter** to inspect packet 1 even though it has left the recent cache. After confirmation, return to the editor and run `print(selected_packet.summary());`. Editing this copy does not change the original recording. This is not inline interception or forwarding.
 
 For the full set of hints and charts use at least 80×24. Smaller terminals may hide details.
+
+## Edit a copy during recording
+
+Select a supported record with **Enter**, then return to the editor. `selected_packet` is a copy, not a reference into the archive. For a complete raw IPv4/UDP record with UDP at layer 1, this offline example changes the destination port and checks the result without sending traffic:
+
+```rhai
+selected_packet.setfieldval(1, "dport", 9001);
+selected_packet.normalize();
+send_memory(selected_packet)
+```
+
+Expect a `MEMORY` report. Check the layer layout first. Raw IP normalization is not an Ethernet repair operation. Never assume a truncated capture can be reconstructed. The send functions use the current bytes, not a preview or an implicit rebuild.
+
+Experimental background transmission (live acceptance pending): for authorized live work only, `send_async(packet)` uses the Linux raw IPv4 backend and `sendp_async(packet, iface)` uses the Ethernet backend. The existing `send` and `sendp` remain synchronous. Each live attempt requires a separate **F12** authorization, consumed even on validation or busy-slot errors. Capture authorization does not authorize a send. While recording, a fresh F12 grant permits only one background send. Synchronous live sends and additional live capture calls remain blocked and consume the grant if attempted.
+
+One background submission per runtime can be outstanding, including an unread result. A submission copies at most 65,535 bytes. Poll `send_status()` for `Pending`, a backend report or `Failed: ...`. Reading a terminal result frees the slot; the next poll returns `Idle`. Submission is not backend acceptance, and acceptance is not delivery. There are no retries. An accepted job cannot be recalled by disarming or stopping capture. Closing the runtime waits for the worker, which may take as long as the OS backend call.
+
+`Stalls` counts full recorder-queue events, not lost frames. `Drops` reports the last available kernel count or `?` when unavailable. Compare RX and Saved after shutdown and check any storage errors. A full queue applies backpressure; the kernel can still drop traffic.

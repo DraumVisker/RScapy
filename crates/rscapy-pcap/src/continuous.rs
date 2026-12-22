@@ -366,7 +366,7 @@ impl ContinuousCapture {
     }
     pub fn join(&mut self) -> Result<CaptureStatistics, String> {
         if let Some(worker) = self.worker.take() {
-            worker.join().map_err(|_| "Capture worker panicked")?;
+            self.finish_worker(worker)?;
         }
         let stats = self.statistics()?;
         if let Some(error) = stats.error.clone() {
@@ -381,21 +381,25 @@ impl ContinuousCapture {
             .map_err(|_| "Capture state poisoned".into())
     }
 
+    fn finish_worker(&self, worker: thread::JoinHandle<()>) -> Result<(), String> {
+        if worker.join().is_err() {
+            let mut state = self.shared.lock().map_err(|_| "Capture state poisoned")?;
+            state.state = CaptureState::Failed;
+            state.error = Some("Capture worker panicked".into());
+            state.ended = Some(Instant::now());
+            return Err("Capture worker panicked".into());
+        }
+        Ok(())
+    }
+
     pub fn reap(&mut self) -> Result<bool, String> {
         if self
             .worker
             .as_ref()
             .is_some_and(|worker| worker.is_finished())
             && let Some(worker) = self.worker.take()
-            && worker.join().is_err()
         {
-            if let Ok(mut state) = self.shared.lock() {
-                state.state = CaptureState::Failed;
-                state.error = Some("Capture worker panicked".into());
-                state.ended = Some(Instant::now());
-            }
-
-            return Err("Capture worker panicked".into());
+            self.finish_worker(worker)?;
         }
 
         Ok(self.worker.is_none())
@@ -483,7 +487,7 @@ fn capture_loop(
         let mut last_stats = started;
         let mut received = 0u64;
         let consumer = &recorder;
-        let ingest = (move || -> Result<(), String> {
+        let ingest = (|| -> Result<(), String> {
             while !cancel.load(Ordering::Acquire)
                 && !policy.max_duration.is_some_and(|d| started.elapsed() >= d)
                 && !policy.max_packets.is_some_and(|n| received >= n)
@@ -520,10 +524,11 @@ fn capture_loop(
                     }
                 }
             }
-            let drops = source.dropped();
-            lock()?.kernel_dropped = drops;
             Ok(())
         })();
+        drop(tx);
+        let drops = source.dropped();
+        lock()?.kernel_dropped = drops;
         recorder.join().map_err(|_| "Recorder panicked")??;
         ingest
     })

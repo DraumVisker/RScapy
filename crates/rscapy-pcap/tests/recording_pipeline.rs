@@ -114,3 +114,61 @@ fn invalid_policy_does_not_create_archive() {
     assert!(ContinuousCapture::from_source(cfg.clone(), policy, Synthetic(0)).is_err());
     assert!(!cfg.output.exists());
 }
+
+struct FaultySource {
+    remaining: u32,
+    panic: bool,
+}
+impl CaptureSource for FaultySource {
+    fn link_type(&self) -> i32 {
+        1
+    }
+    fn poll(&mut self) -> Result<CaptureEvent, String> {
+        if self.remaining > 0 {
+            self.remaining -= 1;
+            return Synthetic(self.remaining).poll();
+        }
+        assert!(!self.panic, "synthetic backend panic");
+        Err("synthetic read error".into())
+    }
+    fn dropped(&mut self) -> Option<u32> {
+        Some(12)
+    }
+}
+
+#[test]
+fn read_error_drains_queue_and_preserves_final_drops() {
+    let dir = tempfile::tempdir().unwrap();
+    let cfg = config(&dir);
+    let mut worker = ContinuousCapture::from_source(
+        cfg.clone(),
+        CapturePolicy::default(),
+        FaultySource {
+            remaining: 64,
+            panic: false,
+        },
+    )
+    .unwrap();
+    assert!(worker.join().unwrap_err().contains("synthetic read error"));
+    let stats = worker.statistics().unwrap();
+    assert_eq!(stats.kernel_dropped, Some(12));
+    assert_eq!(stats.saved_packets, 64);
+    assert_eq!(ArchiveReader::open(&cfg.output, 1).unwrap().len(), 64);
+}
+#[test]
+fn joining_a_panicked_source_records_a_terminal_failure() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut worker = ContinuousCapture::from_source(
+        config(&dir),
+        CapturePolicy::default(),
+        FaultySource {
+            remaining: 0,
+            panic: true,
+        },
+    )
+    .unwrap();
+    for _ in 0..2 {
+        assert!(worker.join().unwrap_err().contains("panicked"));
+        assert_eq!(worker.statistics().unwrap().state, CaptureState::Failed);
+    }
+}

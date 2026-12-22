@@ -229,6 +229,8 @@ The dashboard is designed to keep acquisition independent of the visible workspa
 
 Use **Ctrl+Shift+S** for configuration, **Ctrl+Shift+C** or **Ctrl+Shift+B** to open or hide the dashboard, **F12** to authorize starting, and **Ctrl+X** to request a stop. Terminal shortcuts may intercept some combinations. See the [dashboard guide](crates/rscapy-tui/LIVE_DASHBOARD.md).
 
+For a selected packet, [edit a copy and check a background send](crates/rscapy-tui/LIVE_DASHBOARD.md#edit-a-copy-during-recording). The single background slot requires separate one-shot authorization and never retries a submission.
+
 Malformed, unknown and truncated network content should be retained as delivered to the recorder; missing wire bytes cannot be reconstructed. A bounded display cache is not the complete archive. Kernel drops, hardware limitations, capture filters, storage failures and quota limits can prevent complete acquisition. RScapy does not guarantee lossless capture.
 
 ### AsyncSniffer
@@ -311,7 +313,7 @@ These entries support a subset of inputs, operations, interfaces, or platforms.
 | Visualization | `Packet.pdfdump`, `Packet.psdump`, `PacketList.plot`, `PacketList.multiplot`, `PacketList.diffplot`, `PacketList.afterglow`, `PacketList.sequence` |
 | Packet lists | `PacketList`, `PacketList.conversations`, `PacketList.getlayer`, `PacketList.hexdump`, `PacketList.nsummary`, `PacketList.show` |
 | Capture files | `CaptureCollection.get`, `CaptureCollection.replace`, `rdpcap`, `wrpcap`, `wrpcapng` |
-| Interfaces and I/O | `AsyncSniffer`, `get_if_addr`, `get_if_hwaddr`, `send`, `sendp`, `sniff`, `sniff_collect`, `sniff_start` |
+| Interfaces and I/O | `AsyncSniffer`, `get_if_addr`, `get_if_hwaddr`, `send`, `sendp`, `send_async`, `sendp_async`, `send_status`, `sniff`, `sniff_collect`, `sniff_start` |
 | Offline responses | `answers`, `sr1_memory`, `sr_memory` |
 
 Only callable functionality is intended for public help and completion. The tables above are a reference overview; consult the installed build for exact signatures and current availability. Internal registry totals may include non-callable development entries. A registered protocol decoder does not imply a corresponding scripting constructor.

@@ -1076,7 +1076,7 @@ pub fn launch() -> Result<(), String> {
             }
 
             if live.active() && key.code == KeyCode::F(5) {
-                app.runtime.revoke_network();
+                app.runtime.restrict_to_background_send();
             }
 
             if app.handle_popup_key(key) {
@@ -1262,7 +1262,12 @@ pub fn launch() -> Result<(), String> {
                     } else {
                         app.runtime.arm_network();
 
-                        app.status = "LIVE: one send/sendp/sniff call armed".into();
+                        if live.active() {
+                            app.runtime.restrict_to_background_send();
+                            app.status = "LIVE: one background send armed".into();
+                        } else {
+                            app.status = "LIVE: one live call armed".into();
+                        }
                     }
                 }
 
