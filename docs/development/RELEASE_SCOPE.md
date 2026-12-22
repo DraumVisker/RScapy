@@ -44,11 +44,11 @@ disabled.
 - Complete asynchronous scripting is not implemented.
 - Standard and contrib protocol extension crates
   do not represent complete protocol ecosystems.
-- Full fuzzing and live network acceptance are pending.
+- Coverage-guided testing of malformed packet and capture inputs remains pending.
 
 ## Exclusions and acceptance
 
-The first stable contract excludes raw transmission, live request/response, general asynchronous scripting, arbitrary typed edits and dependency inference, persistent TUI registries, full Wi-Fi support and upstream Scapy parity. Live capture is experimental pending acceptance on the exact candidate. Exclusion from the stable contract does not waive permission, cancellation, timeout, data preservation or resource-limit tests for shipped code.
+The first stable contract excludes raw transmission, live request/response, general asynchronous scripting, arbitrary typed edits and dependency inference, persistent TUI registries, full Wi-Fi support and upstream Scapy parity. Live capture remains experimental. [Controlled loopback acceptance](V1_RELEASE_PLAN.md#qualification-checkpoint) covers the tested executable only. Exclusion from the stable contract does not waive permission, cancellation, timeout, data preservation or resource-limit tests for shipped code.
 
 Before distributing a binary, review its third-party notices, test installation on the intended platform, publish the matching source revision and checksums, and verify the [release gates](STABLE_RELEASE_GATES.md). Registry name reservation and crate publication order apply only if a separate crates.io distribution is approved.
 
