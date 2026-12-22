@@ -18,15 +18,15 @@ sessions = ["dep:rscapy-session"]
 scripting = ["dep:rscapy-script", "network-io"]
 
 [dependencies]
-rscapy-script = { path = "../rscapy-script", version = "=1.0.0-rc.1", optional = true }
-rscapy-session = { path = "../rscapy-session", version = "=1.0.0-rc.1", optional = true }
-rscapy-pcap = { path = "../rscapy-pcap", version = "=1.0.0-rc.1", optional = true }
-rscapy-io = { path = "../rscapy-io", version = "=1.0.0-rc.1", optional = true }
-rscapy-registry = { path = "../rscapy-registry", version = "=1.0.0-rc.1" }
-rscapy-engine = { path = "../rscapy-engine", version = "=1.0.0-rc.1" }
-rscapy-packet = { path = "../rscapy-packet", version = "=1.0.0-rc.1" }
-rscapy-fields = { path = "../rscapy-fields", version = "=1.0.0-rc.1" }
-rscapy-core = { path = "../rscapy-core", version = "=1.0.0-rc.1" }
+rscapy-script = { path = "../rscapy-script", version = "=1.0.0", optional = true }
+rscapy-session = { path = "../rscapy-session", version = "=1.0.0", optional = true }
+rscapy-pcap = { path = "../rscapy-pcap", version = "=1.0.0", optional = true }
+rscapy-io = { path = "../rscapy-io", version = "=1.0.0", optional = true }
+rscapy-registry = { path = "../rscapy-registry", version = "=1.0.0" }
+rscapy-engine = { path = "../rscapy-engine", version = "=1.0.0" }
+rscapy-packet = { path = "../rscapy-packet", version = "=1.0.0" }
+rscapy-fields = { path = "../rscapy-fields", version = "=1.0.0" }
+rscapy-core = { path = "../rscapy-core", version = "=1.0.0" }
 
 [lints]
 workspace = true

@@ -11,8 +11,8 @@ categories.workspace = true
 description = "Protocol registration and binding infrastructure"
 
 [dependencies]
-rscapy-fields = { path = "../rscapy-fields", version = "=1.0.0-rc.1" }
-rscapy-core = { path = "../rscapy-core", version = "=1.0.0-rc.1" }
+rscapy-fields = { path = "../rscapy-fields", version = "=1.0.0" }
+rscapy-core = { path = "../rscapy-core", version = "=1.0.0" }
 
 [lints]
 workspace = true

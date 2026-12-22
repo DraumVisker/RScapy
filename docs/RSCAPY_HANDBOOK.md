@@ -1,6 +1,6 @@
 # RScapy handbook
 
-RScapy is a native Rust implementation of selected Scapy workflows, with a Rust SDK, Rhai scripting, a terminal workspace, editable packets and history. Python is not required at runtime. Python Scapy scripts are not directly executable. The current `1.0.0-rc.1` tree is for evaluation, not a stable API promise.
+RScapy is a native Rust implementation of selected Scapy workflows, with a Rust SDK, Rhai scripting, a terminal workspace, editable packets and history. Python is not required at runtime. Python Scapy scripts are not directly executable. Version 1.0.0 covers the documented offline workflows; live features remain experimental.
 
 - **Users:** [Install](#install-and-run) → [edit a packet](#build-and-edit-a-packet) → [read a capture](#read-and-write-captures) → [inspect Wi-Fi](#inspect-wi-fi-offline).
 - **Developers:** [Rust SDK](#use-the-rust-sdk) → [custom protocol](#extend-the-catalog) → [validation](#validate-a-change).
@@ -12,7 +12,7 @@ RScapy is a native Rust implementation of selected Scapy workflows, with a Rust 
 Install the CLI with **Cargo**. The project is not published on crates.io. With a current stable Rust toolchain (Rust 2024) and libpcap development files installed, run:
 
 ```sh
-cargo install --locked --git https://github.com/DraumVisker/RScapy.git --bin rscapy rscapy-cli
+cargo install --locked --git https://github.com/DraumVisker/RScapy.git --tag v1.0.0 --bin rscapy rscapy-cli
 rscapy --version
 rscapy --help
 ```

@@ -1,7 +1,7 @@
 
 # Public release readiness
 
-RScapy remains pre-release. The [first release scope](RELEASE_SCOPE.md) targets GitHub source and a Linux CLI binary. Use this checklist with the [stable release gates](STABLE_RELEASE_GATES.md). Neither a development push nor a Wiki update qualifies a stable release.
+The [first release scope](RELEASE_SCOPE.md) targets GitHub source and a Linux CLI binary. Use this checklist with the [stable release gates](STABLE_RELEASE_GATES.md). Neither a development push nor a Wiki update qualifies a stable release.
 
 ## Required before publication
 

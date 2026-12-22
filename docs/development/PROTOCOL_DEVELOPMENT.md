@@ -74,7 +74,7 @@ protocol-aware session reassembly, automatic layer
 dependency updates, complete lossless round trips,
 and full UI integration still require development.
 
-The release candidate uses protocol contract 1. Stable 1.0 acceptance is still pending.
+RScapy 1.0.0 uses protocol contract 1. Experimental extensions are not covered by the stable offline contract.
 
 ## Atomic extensions and profiles
 

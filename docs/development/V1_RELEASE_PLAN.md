@@ -1,6 +1,6 @@
 # RScapy 1.0 release decision
 
-**Decision: keep the current tree at release candidate status.** There is no evidence-based release date yet. Release when the gates below are met on a specific reviewed commit, not when a particular test count is reached. This plan proposes a sequence; it does not waive [stable gates](STABLE_RELEASE_GATES.md) or the [public checklist](PUBLIC_RELEASE_CHECKLIST.md).
+**Decision: release 1.0.0 for the [offline scope](RELEASE_SCOPE.md).** The maintainer accepted the remaining limitations for this release. The evidence below is revision-specific. Open items in the [stable gates](STABLE_RELEASE_GATES.md) and [public checklist](PUBLIC_RELEASE_CHECKLIST.md), including extended malformed-input testing, terminal acceptance and live testing of the exact binary, remain follow-up work, not successful test results.
 
 ## Qualification checkpoint
 

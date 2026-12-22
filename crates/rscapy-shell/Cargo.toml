@@ -11,16 +11,16 @@ categories.workspace = true
 description = "Interactive RScapy shell infrastructure"
 
 [dependencies]
-rscapy-packet = { path = "../rscapy-packet", version = "=1.0.0-rc.1" }
-rscapy-io = { path = "../rscapy-io", version = "=1.0.0-rc.1" }
-rscapy-pcap = { path = "../rscapy-pcap", version = "=1.0.0-rc.1" }
-rscapy-script = { path = "../rscapy-script", version = "=1.0.0-rc.1" }
+rscapy-packet = { path = "../rscapy-packet", version = "=1.0.0" }
+rscapy-io = { path = "../rscapy-io", version = "=1.0.0" }
+rscapy-pcap = { path = "../rscapy-pcap", version = "=1.0.0" }
+rscapy-script = { path = "../rscapy-script", version = "=1.0.0" }
 tempfile = "3"
 serde_json = "1"
 serde = { version = "1", features = ["derive"] }
 rustyline = "=15.0.0"
-rscapy-engine = { path = "../rscapy-engine", version = "=1.0.0-rc.1" }
-rscapy-core = { path = "../rscapy-core", version = "=1.0.0-rc.1" }
+rscapy-engine = { path = "../rscapy-engine", version = "=1.0.0" }
+rscapy-core = { path = "../rscapy-core", version = "=1.0.0" }
 
 [lints]
 workspace = true

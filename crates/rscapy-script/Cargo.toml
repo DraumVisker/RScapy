@@ -11,12 +11,12 @@ categories.workspace = true
 description = "Rhai scripting interface for RScapy"
 
 [dependencies]
-rscapy-pcap = { path = "../rscapy-pcap", version = "=1.0.0-rc.1" }
-rscapy-io = { path = "../rscapy-io", version = "=1.0.0-rc.1" }
-rscapy-fields = { path = "../rscapy-fields", version = "=1.0.0-rc.1" }
-rscapy-packet = { path = "../rscapy-packet", version = "=1.0.0-rc.1" }
+rscapy-pcap = { path = "../rscapy-pcap", version = "=1.0.0" }
+rscapy-io = { path = "../rscapy-io", version = "=1.0.0" }
+rscapy-fields = { path = "../rscapy-fields", version = "=1.0.0" }
+rscapy-packet = { path = "../rscapy-packet", version = "=1.0.0" }
 
-rscapy-core = { path = "../rscapy-core", version = "=1.0.0-rc.1" }
+rscapy-core = { path = "../rscapy-core", version = "=1.0.0" }
 rhai = { version = "1.23", features = ["no_module"] }
 
 [dev-dependencies]

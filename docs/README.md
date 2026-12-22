@@ -2,7 +2,7 @@
 
 **Native Rust Packet Manipulation, Dissection & Network Analysis Framework**
 
-![Version](https://img.shields.io/badge/version-1.0.0--rc.1-blue)
+![Version](https://img.shields.io/badge/version-1.0.0-blue)
 ![Language](https://img.shields.io/badge/language-Rust-orange)
 ![Development](https://img.shields.io/badge/status-active%20development-orange)
 ![Production ready](https://img.shields.io/badge/production%20ready-no-red)
@@ -14,7 +14,7 @@ RScapy is a native Rust framework for constructing, dissecting, inspecting, edit
 Packet manipulation is the central purpose of RScapy. Packet capture, protocol inspection, visualization and network I/O complement that foundation rather than replace it.
 
 > [!WARNING]
-> **Under active development — not production-ready.** RScapy is currently a release candidate (`1.0.0-rc.1`). APIs, protocol implementations, architecture and user interfaces may change before the first stable release. Some capabilities are experimental or partial. Live-network behavior and interactive workflows still require acceptance testing. Do not rely on this release for production-critical monitoring, security enforcement or other safety-critical operations.
+> **Under active development — not production-ready.** Version 1.0.0 covers the documented offline workflows. Live capture and transmission remain experimental. Some protocols and scripting entries have partial support. Do not rely on this release for production-critical monitoring, security enforcement or other safety-critical operations.
 
 **Current development snapshot:** 23 registered protocol entries, including six decode-only Wi-Fi entries. At `93bb6dd`, 1,106 workspace tests passed. The [offline benchmark report](development/BENCHMARKS.md) covers packet processing, rendering and synthetic recording. It does not establish live-network capacity or loss-free acquisition.
 
@@ -86,7 +86,7 @@ This screenshot confirms the field-to-byte display for the illustrated packet; i
 RScapy is not published on crates.io. Install the CLI directly from the repository with a current stable Rust toolchain (Rust 2024), a C linker, pkg-config, and libpcap development files:
 
 ```sh
-cargo install --locked --git https://github.com/DraumVisker/RScapy.git --bin rscapy rscapy-cli
+cargo install --locked --git https://github.com/DraumVisker/RScapy.git --tag v1.0.0 --bin rscapy rscapy-cli
 rscapy --version
 rscapy --help
 ```

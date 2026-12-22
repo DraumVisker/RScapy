@@ -11,8 +11,8 @@ categories.workspace = true
 description = "Packet protocol engine infrastructure"
 
 [dependencies]
-rscapy-registry = { path = "../rscapy-registry", version = "=1.0.0-rc.1" }
-rscapy-core = { path = "../rscapy-core", version = "=1.0.0-rc.1" }
+rscapy-registry = { path = "../rscapy-registry", version = "=1.0.0" }
+rscapy-core = { path = "../rscapy-core", version = "=1.0.0" }
 
 [lints]
 workspace = true

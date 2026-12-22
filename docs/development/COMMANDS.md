@@ -1,4 +1,4 @@
-# RScapy 1.0.0-rc.1 command inventory
+# RScapy 1.0.0 command inventory
 
 162 registered entries: 70 implemented, 69 partial, 23 planned.
 

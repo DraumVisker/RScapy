@@ -4,7 +4,7 @@
 
 All notable changes to RScapy are documented here.
 
-## 1.0.0-rc.1 - Unreleased
+## 1.0.0 - 2026-12-22
 
 ### Added
 
@@ -29,10 +29,9 @@ All notable changes to RScapy are documented here.
 
 ### Release status
 
-- Candidate only, not a stable release.
-- Public publication is disabled.
-- Live request-response remains pending.
-- License and security acceptance remain required.
+- First stable release for the [documented offline subset](development/RELEASE_SCOPE.md). Distribution is through GitHub source and Linux x86-64 archives, not crates.io.
+- Live capture and raw transmission remain experimental. Live request-response is not implemented. This release is not intended for production-critical monitoring or enforcement.
+- Earlier loopback tests do not qualify the final binary. Broader malformed-input fuzzing and manual terminal acceptance remain open.
 
 ## 0.9.0-beta.1 - Unreleased
 

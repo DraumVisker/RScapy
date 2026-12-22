@@ -2,7 +2,7 @@
 
 [Handbook home](Home.md) · [Recipes](Cookbook.md) · [Keyboard map](../KEYBOARD_SHORTCUTS.md) · [Command reference](../development/COMMANDS.md)
 
-By the end of this course you will be able to explain a packet from its raw bytes, test an edit without losing the original, and distinguish a measured fact from an inference. The examples use RScapy `1.0.0-rc.1`, a release candidate, not a production-ready monitoring tool.
+By the end of this course you will be able to explain a packet from its raw bytes, test an edit without losing the original, and distinguish a measured fact from an inference. The examples use RScapy `1.0.0`, not a production-ready monitoring tool.
 
 Use a normal account. No chapter needs an interface, F12, administrator privileges or a live capture. **Shell** blocks run in a terminal from the checkout root. **Rhai** blocks are independent: launch `rscapy`, press F1, replace the editor contents with one block, then press F5. F2 focuses the console. Do not paste the Markdown fences.
 

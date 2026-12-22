@@ -3,14 +3,13 @@
 
 RScapy is a packet manipulation framework.
 
-RScapy is a release candidate, not a production-ready monitoring or enforcement tool.
+RScapy 1.0.0 supports documented offline workflows. It is not a production-ready monitoring or enforcement tool.
 
 ## Supported versions
 
 Only the latest development branch receives fixes.
 
-No stable security support guarantee is provided
-until the first stable release.
+There is no guaranteed backport or long-term support schedule for 1.0.x.
 
 ## Reporting vulnerabilities
 

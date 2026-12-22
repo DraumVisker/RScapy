@@ -11,14 +11,14 @@ categories.workspace = true
 description = "Interactive packet engineering terminal application"
 
 [dependencies]
-rscapy-script = { path = "../rscapy-script", version = "=1.0.0-rc.1" }
+rscapy-script = { path = "../rscapy-script", version = "=1.0.0" }
 serde_json = "1"
-rscapy-pcap = { path = "../rscapy-pcap", version = "=1.0.0-rc.1" }
+rscapy-pcap = { path = "../rscapy-pcap", version = "=1.0.0" }
 
-rscapy-packet = { path = "../rscapy-packet", version = "=1.0.0-rc.1" }
+rscapy-packet = { path = "../rscapy-packet", version = "=1.0.0" }
 
-rscapy-tui = { path = "../rscapy-tui", version = "=1.0.0-rc.1" }
-rscapy-shell = { path = "../rscapy-shell", version = "=1.0.0-rc.1" }
+rscapy-tui = { path = "../rscapy-tui", version = "=1.0.0" }
+rscapy-shell = { path = "../rscapy-shell", version = "=1.0.0" }
 
 [lints]
 workspace = true

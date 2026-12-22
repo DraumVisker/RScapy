@@ -1602,7 +1602,7 @@ dependencies = [
 
 [[package]]
 name = "rscapy"
-version = "1.0.0-rc.1"
+version = "1.0.0"
 dependencies = [
  "rscapy-core",
  "rscapy-engine",
@@ -1617,7 +1617,7 @@ dependencies = [
 
 [[package]]
 name = "rscapy-cli"
-version = "1.0.0-rc.1"
+version = "1.0.0"
 dependencies = [
  "rscapy-packet",
  "rscapy-pcap",
@@ -1629,15 +1629,15 @@ dependencies = [
 
 [[package]]
 name = "rscapy-contrib"
-version = "1.0.0-rc.1"
+version = "1.0.0"
 
 [[package]]
 name = "rscapy-core"
-version = "1.0.0-rc.1"
+version = "1.0.0"
 
 [[package]]
 name = "rscapy-engine"
-version = "1.0.0-rc.1"
+version = "1.0.0"
 dependencies = [
  "rscapy-core",
  "rscapy-registry",
@@ -1645,11 +1645,11 @@ dependencies = [
 
 [[package]]
 name = "rscapy-fields"
-version = "1.0.0-rc.1"
+version = "1.0.0"
 
 [[package]]
 name = "rscapy-io"
-version = "1.0.0-rc.1"
+version = "1.0.0"
 dependencies = [
  "pcap",
  "socket2",
@@ -1657,7 +1657,7 @@ dependencies = [
 
 [[package]]
 name = "rscapy-packet"
-version = "1.0.0-rc.1"
+version = "1.0.0"
 dependencies = [
  "resvg",
  "rscapy-core",
@@ -1667,7 +1667,7 @@ dependencies = [
 
 [[package]]
 name = "rscapy-pcap"
-version = "1.0.0-rc.1"
+version = "1.0.0"
 dependencies = [
  "pcap",
  "rscapy-core",
@@ -1676,11 +1676,11 @@ dependencies = [
 
 [[package]]
 name = "rscapy-protocols"
-version = "1.0.0-rc.1"
+version = "1.0.0"
 
 [[package]]
 name = "rscapy-registry"
-version = "1.0.0-rc.1"
+version = "1.0.0"
 dependencies = [
  "rscapy-core",
  "rscapy-fields",
@@ -1688,7 +1688,7 @@ dependencies = [
 
 [[package]]
 name = "rscapy-script"
-version = "1.0.0-rc.1"
+version = "1.0.0"
 dependencies = [
  "rhai",
  "rscapy-core",
@@ -1701,11 +1701,11 @@ dependencies = [
 
 [[package]]
 name = "rscapy-session"
-version = "1.0.0-rc.1"
+version = "1.0.0"
 
 [[package]]
 name = "rscapy-shell"
-version = "1.0.0-rc.1"
+version = "1.0.0"
 dependencies = [
  "rscapy-core",
  "rscapy-engine",
@@ -1721,7 +1721,7 @@ dependencies = [
 
 [[package]]
 name = "rscapy-tui"
-version = "1.0.0-rc.1"
+version = "1.0.0"
 dependencies = [
  "crossterm",
  "ratatui",
@@ -2708,7 +2708,7 @@ checksum = "ec7a2a501ed189703dba8b08142f057e887dfc4b2cc4db2d343ac6376ba3e0b9"
 
 [[package]]
 name = "xtask"
-version = "1.0.0-rc.1"
+version = "1.0.0"
 
 [[package]]
 name = "yoke"
