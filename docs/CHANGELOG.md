@@ -19,6 +19,10 @@ All notable changes to RScapy are documented here.
 - Offline editing and SVG benchmarks, recorder backpressure and recovery checks, and deterministic packet and capture mutations.
 - Offline cookbook and generated Wiki navigation. Generation does not publish pages.
 
+### Fixed
+
+- `inspect-pcap` exits cleanly when a downstream reader closes the pipe early. Other output errors still fail the command.
+
 ### Changed
 
 - PNG dissection export now uses resvg 0.51 with HarfRust and Skrifa instead of the unmaintained rustybuzz and ttf-parser crates. Labels still use system fonts, so glyphs and spacing can vary by host.

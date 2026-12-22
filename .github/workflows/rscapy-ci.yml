@@ -90,3 +90,21 @@ jobs:
 
       - name: Protocol registry
         run: ./target/release/rscapy protocol-list
+
+      - name: Verify the installed Linux CLI outside the checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          root=$(mktemp -d "$RUNNER_TEMP/rscapy-install.XXXXXXXX")
+          version=$(cargo +stable metadata --locked --offline --no-deps --format-version 1 |
+            jq -er '.packages[] | select(.name == "rscapy-cli") | .version')
+          install -Dm755 target/release/rscapy "$root/bin/rscapy"
+          install -Dm644 fixtures/pcap/analysis-arp.pcap "$root/fixture.pcap"
+          sha256sum target/release/rscapy | sed 's|target/release/|bin/|' > "$root/SHA256SUMS"
+          cd "$root"
+          sha256sum --check SHA256SUMS
+          export PATH="$root/bin:/usr/bin:/bin"
+          test "$(rscapy --version)" = "RScapy $version"
+          rscapy inspect-pcap fixture.pcap > inspection.txt
+          grep -F 'Captured: 42 | Original: 42' inspection.txt
+          grep -F 'ARP_REQUEST' inspection.txt

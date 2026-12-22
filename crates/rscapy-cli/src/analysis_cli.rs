@@ -4,6 +4,7 @@ use rscapy_packet::{
 };
 use rscapy_pcap::collection::CaptureCollection;
 use rscapy_script::{native_packet::NativePacket, packet_list::NativePacketList};
+use std::io::{self, Write};
 use std::path::Path;
 
 const GRAPH_PACKET: &str = "graph-packet PROTOCOL HEX [text|svg|dot]";
@@ -80,7 +81,7 @@ pub fn execute(arguments: &[String]) -> Result<(), String> {
         Some("inspect-pcap") => {
             let path = arguments.get(1).ok_or("Usage: inspect-pcap PATH")?;
 
-            inspect_capture(path)
+            inspect_capture(path, io::stdout().lock())
         }
 
         Some("graph-packet" | "graph-pcap") => {
@@ -121,50 +122,73 @@ pub fn execute(arguments: &[String]) -> Result<(), String> {
     }
 }
 
-fn inspect_capture(path: &str) -> Result<(), String> {
+fn inspect_capture(path: &str, mut out: impl Write) -> Result<(), String> {
     let records =
         rscapy_pcap::reader::read_capture(std::path::Path::new(path), 20, 16 * 1024 * 1024)
             .map_err(|error| error.to_string())?;
 
-    println!("Capture analysis: up to 20 records");
-
-    for (index, record) in records.iter().enumerate() {
-        println!();
-        println!("=== CAPTURE PACKET {} ===", index + 1);
-
-        println!("Timestamp: {}.{:06}", record.seconds, record.microseconds,);
-
-        println!(
-            "Captured: {} | Original: {} | Link type: {}",
-            record.captured_length, record.original_length, record.link_type,
-        );
-
-        if let Ok(protocol) = rscapy_packet::standard::catalog::Catalog::current()?
-            .capture_protocol(record.link_type, &record.data)
-        {
-            match workbench::inspect(protocol, &record.data) {
-                Ok(output) => println!("{output}"),
-
-                Err(error) => {
-                    println!("[WARNING] Analysis failed: {error}");
-
-                    println!(
-                        "{}",
-                        rscapy_packet::analysis::display::hexdump(&record.data, 256,),
-                    );
+    let catalog = Catalog::current()?;
+    let mut render = || -> io::Result<()> {
+        writeln!(out, "Capture analysis: up to 20 records")?;
+        for (index, record) in records.iter().enumerate() {
+            writeln!(out, "\n=== CAPTURE PACKET {} ===", index + 1)?;
+            writeln!(
+                out,
+                "Timestamp: {}.{:06}",
+                record.seconds, record.microseconds
+            )?;
+            writeln!(
+                out,
+                "Captured: {} | Original: {} | Link type: {}",
+                record.captured_length, record.original_length, record.link_type
+            )?;
+            if let Ok(protocol) = catalog.capture_protocol(record.link_type, &record.data) {
+                match workbench::inspect(protocol, &record.data) {
+                    Ok(output) => writeln!(out, "{output}")?,
+                    Err(error) => {
+                        writeln!(out, "[WARNING] Analysis failed: {error}")?;
+                        writeln!(
+                            out,
+                            "{}",
+                            rscapy_packet::analysis::display::hexdump(&record.data, 256)
+                        )?;
+                    }
                 }
+            } else {
+                writeln!(out, "[INFO] Unsupported capture link type")?;
             }
-        } else {
-            println!("[INFO] Unsupported capture link type");
         }
+        out.flush()
+    };
+    match render() {
+        Err(error) if error.kind() == io::ErrorKind::BrokenPipe => Ok(()),
+        result => result.map_err(|error| format!("Cannot write capture analysis: {error}")),
     }
-
-    Ok(())
 }
 
 #[cfg(test)]
 mod tests {
-    use super::graph;
+    use super::{graph, inspect_capture, io};
+
+    #[test]
+    fn capture_output_only_tolerates_a_closed_pipe() {
+        struct FailedWriter(io::ErrorKind);
+        impl io::Write for FailedWriter {
+            fn write(&mut self, _: &[u8]) -> io::Result<usize> {
+                Err(self.0.into())
+            }
+            fn flush(&mut self) -> io::Result<()> {
+                Ok(())
+            }
+        }
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../fixtures/pcap/analysis-arp.pcap"
+        );
+        inspect_capture(path, FailedWriter(io::ErrorKind::BrokenPipe)).unwrap();
+        let err = inspect_capture(path, FailedWriter(io::ErrorKind::PermissionDenied)).unwrap_err();
+        assert!(err.contains("Cannot write capture analysis"));
+    }
 
     #[test]
     fn graph_capture_uses_arp_addresses_and_checks_bounds() {
