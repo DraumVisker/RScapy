@@ -35,6 +35,71 @@ fn config(dir: &tempfile::TempDir) -> CaptureConfig {
     }
 }
 #[test]
+fn bounded_recording_pressure_and_restart() {
+    struct Session {
+        source: Synthetic,
+        idle_after: u32,
+    }
+    impl CaptureSource for Session {
+        fn link_type(&self) -> i32 {
+            self.source.link_type()
+        }
+        fn poll(&mut self) -> Result<CaptureEvent, String> {
+            if self.source.0 >= self.idle_after {
+                return Ok(CaptureEvent::Idle);
+            }
+            self.source.poll()
+        }
+        fn dropped(&mut self) -> Option<u32> {
+            self.source.dropped()
+        }
+    }
+    for cycle in 0..16 {
+        let dir = tempfile::tempdir().unwrap();
+        let cfg = config(&dir);
+        let mut policy = CapturePolicy {
+            max_packets: Some(4096),
+            max_duration: Some(Duration::from_secs(10)),
+            queue_capacity: 1,
+            ..Default::default()
+        };
+        policy.archive.rotate_packets = Some(256);
+        let idle_after = if cycle % 2 == 1 { 32 } else { 4096 };
+        let source = Session {
+            source: Synthetic(0),
+            idle_after,
+        };
+        let mut worker = ContinuousCapture::from_source(cfg.clone(), policy, source).unwrap();
+        if cycle % 2 == 1 {
+            let deadline = std::time::Instant::now() + Duration::from_secs(5);
+            while worker.statistics().unwrap().saved_packets < 32 {
+                assert!(std::time::Instant::now() < deadline);
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            worker.stop();
+        }
+        let stats = worker.join().unwrap();
+        assert_eq!(stats.state, CaptureState::Completed);
+        assert_eq!(stats.packets, stats.saved_packets);
+        assert_eq!(stats.kernel_dropped, Some(7));
+        assert_eq!(stats.saved_packets, u64::from(idle_after));
+        assert_eq!(
+            stats.archive_bytes,
+            48 * u64::from(stats.archive_files) + 36 * stats.saved_packets
+        );
+        let history = ArchiveReader::open(&cfg.output, stats.archive_files).unwrap();
+        assert_eq!(history.len(), stats.saved_packets);
+        println!(
+            "cycle={cycle} saved={} bytes={} stalls={} elapsed_us={}",
+            stats.saved_packets,
+            stats.archive_bytes,
+            stats.queue_stalls,
+            stats.elapsed.as_micros()
+        );
+    }
+}
+
+#[test]
 fn malformed_payload_does_not_need_decoder() {
     let dir = tempfile::tempdir().unwrap();
     let cfg = config(&dir);
@@ -94,6 +159,38 @@ fn truncated_record_is_preserved_on_quota_shutdown() {
         [255, 0, 1]
     );
 }
+#[test]
+fn capture_length_mutations_reject_before_writing() {
+    use rscapy_pcap::archive::CaptureArchive;
+    let dir = tempfile::tempdir().unwrap();
+    let cfg = config(&dir);
+    let mut archive = CaptureArchive::create(&cfg.output, 1, 64, Default::default()).unwrap();
+    let lengths = [0, 1, 2, 3, 4, 63, 64, 65, u32::MAX];
+    for captured_length in lengths {
+        for original_length in lengths {
+            for size in [1, 3, 64, 65] {
+                let record = CaptureRecord {
+                    seconds: 1,
+                    microseconds: 0,
+                    link_type: 1,
+                    captured_length,
+                    original_length,
+                    data: vec![0; size],
+                };
+                let before = archive.bytes();
+                let valid = captured_length as usize == size
+                    && size <= 64
+                    && captured_length <= original_length;
+                assert_eq!(archive.append(&record).is_ok(), valid);
+                if !valid {
+                    assert_eq!(archive.bytes(), before);
+                }
+            }
+        }
+    }
+    archive.finish().unwrap();
+}
+
 #[test]
 fn invalid_metadata_is_not_silently_normalized() {
     let dir = tempfile::tempdir().unwrap();

@@ -44,6 +44,82 @@ fn unknown_payload_is_preserved() {
 }
 
 #[test]
+fn bounded_header_mutations_and_repeated_values() {
+    let catalog = Catalog::standard().unwrap();
+    let seed = [
+        0x45, 0, 0, 20, 0, 1, 0, 0, 64, 17, 0, 0, 192, 0, 2, 1, 192, 0, 2, 2,
+    ];
+    for len in 0..=seed.len() {
+        for bit in 0..(len * 8).max(1) {
+            let mut input = seed;
+            input[bit / 8] ^= 1 << (bit % 8);
+            if let Ok(packet) = catalog.try_decode("ipv4", &input[..len]) {
+                for layer in packet.layers {
+                    assert!(
+                        layer
+                            .offset
+                            .checked_add(layer.length)
+                            .is_some_and(|end| end <= len)
+                    );
+                }
+            }
+        }
+    }
+
+    let mut limits = ResourceLimits::default();
+    limits.max_fields = 32;
+    limits.max_recursion_depth = 8;
+    for width in 0..=40 {
+        let mut value = FieldValue::Sequence(vec![FieldValue::Unsigned(1); width]);
+        for depth in 0..=12 {
+            let packet = Packet {
+                layers: vec![Layer {
+                    protocol: ProtocolId::new("test").unwrap(),
+                    fields: Fields::from([("values".into(), value.clone())]),
+                    offset: 0,
+                    length: 1,
+                }],
+                payload: vec![],
+            };
+            let usage =
+                rscapy::packet::resources::validate(&packet, &ResourceLimits::default()).unwrap();
+            assert_eq!(usage.nodes, width + depth + 1);
+            let expected_depth = depth + 1 + usize::from(width > 0);
+            assert_eq!(usage.depth, expected_depth);
+            let result = rscapy::packet::resources::validate(&packet, &limits);
+            assert_eq!(result.is_ok(), width + depth < 32 && expected_depth <= 8);
+            value = FieldValue::Sequence(vec![value]);
+        }
+    }
+}
+
+#[test]
+fn repeated_byte_fields_share_the_packet_budget() {
+    let mut limits = ResourceLimits::default();
+    limits.max_packet_size = 64;
+    limits.max_payload_size = 64;
+    for size in 0..=64 {
+        let layer = Layer {
+            protocol: ProtocolId::new("test").unwrap(),
+            fields: Fields::from([("data".into(), FieldValue::Bytes(vec![0; size]))]),
+            offset: 0,
+            length: 0,
+        };
+        let packet = Packet {
+            layers: vec![layer.clone(), layer],
+            payload: vec![0; 4],
+        };
+        let result = rscapy::packet::resources::validate(&packet, &limits);
+        let total = 4 + 2 * (4 + size);
+        if total <= 64 {
+            assert_eq!(result.unwrap().bytes, total);
+        } else {
+            assert!(matches!(result, Err(Error::ResourceLimitExceeded { .. })));
+        }
+    }
+}
+
+#[test]
 fn aggregate_nested_resources() {
     let mut fields = Fields::new();
 

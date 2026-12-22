@@ -312,6 +312,8 @@ impl ContinuousCapture {
                     &worker_cancel,
                     policy,
                     source,
+                    #[cfg(test)]
+                    || {},
                 );
 
                 if let Ok(mut state) = worker_state.lock() {
@@ -422,6 +424,7 @@ fn capture_loop(
     cancel: &AtomicBool,
     policy: CapturePolicy,
     source: Option<Box<dyn CaptureSource>>,
+    #[cfg(test)] before_append: impl Fn() + Send,
 ) -> Result<(), String> {
     if cancel.load(Ordering::Acquire) {
         return Ok(());
@@ -473,6 +476,8 @@ fn capture_loop(
             .name("rscapy-recorder".into())
             .spawn_scoped(scope, move || {
                 let result = rx.into_iter().try_for_each(|record| {
+                    #[cfg(test)]
+                    before_append();
                     archive.append(&record)?;
                     let mut state = lock()?;
                     state.archive_bytes = archive.bytes();
@@ -546,6 +551,60 @@ mod tests {
             captured_length: 3,
             link_type: 1,
             data: vec![0xff, 0, 1],
+        }
+    }
+
+    #[test]
+    fn stalled_writer_drains_in_order_after_backpressure() {
+        struct Burst(u8);
+        impl CaptureSource for Burst {
+            fn link_type(&self) -> i32 {
+                1
+            }
+            fn poll(&mut self) -> Result<CaptureEvent, String> {
+                self.0 += 1;
+                let mut item = record();
+                item.data[2] = self.0;
+                Ok(CaptureEvent::Record(item))
+            }
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let config = CaptureConfig {
+            interface: "synthetic".into(),
+            filter: String::new(),
+            output: dir.path().join("slow.pcapng"),
+        };
+        let shared = Mutex::new(Shared::new());
+        let policy = CapturePolicy {
+            queue_capacity: 1,
+            max_packets: Some(64),
+            ..Default::default()
+        };
+        // Hold the first append until the producer is blocked behind the queued second record.
+        capture_loop(
+            &config,
+            &shared,
+            &AtomicBool::new(false),
+            policy,
+            Some(Box::new(Burst(0))),
+            || {
+                let deadline = Instant::now() + Duration::from_secs(5);
+                while {
+                    let state = shared.lock().unwrap();
+                    state.packets < 3 || state.queue_stalls == 0
+                } {
+                    assert!(Instant::now() < deadline);
+                    thread::sleep(Duration::from_millis(1));
+                }
+            },
+        )
+        .unwrap();
+        let stats = shared.lock().unwrap().statistics();
+        assert!(stats.queue_stalls > 0);
+        assert_eq!((stats.packets, stats.saved_packets), (64, 64));
+        let mut history = crate::archive::ArchiveReader::open(&config.output, 1).unwrap();
+        for i in 0..64 {
+            assert_eq!(history.read(i).unwrap().data[2], (i + 1) as u8);
         }
     }
 

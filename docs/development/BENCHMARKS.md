@@ -16,7 +16,10 @@ The timeout covers compilation and execution. This `harness = false` target uses
 - **Catalog encode:** encode an already decoded packet with the default wire policy. Decode is excluded.
 - **Draft roundtrip:** import the wire bytes with `PacketDraft::from_wire` and build the draft with the default wire policy. Both steps are timed.
 
-Each case runs on one thread with a 100 ms warm-up and five 200 ms samples (about 3.3 seconds total, excluding setup and compilation). Each sample finishes its current operation and divides actual elapsed time by completed operations. Inputs and outputs pass through `std::hint::black_box`. Timings include result destruction and a clock check per operation, not fixture or catalog setup.
+- **Clone and edit TTL:** clone the decoded packet and set IPv4 TTL to 32 without serializing.
+- **Dissection SVG:** render a precomputed field diagram into a fresh SVG string, excluding inspection and disk I/O.
+
+Each case runs on one thread with a 100 ms warm-up and five 200 ms samples (about 5.5 seconds total, excluding setup and compilation). Each sample finishes its current operation and divides actual elapsed time by completed operations. Inputs and outputs pass through `std::hint::black_box`. Timings include result destruction and a clock check per operation, not fixture or catalog setup.
 
 ## Local baseline — 2026-12-20
 
@@ -29,3 +32,41 @@ One run on an Intel Core i7-12700H, `x86_64-unknown-linux-gnu`, rustc 1.100.1, o
 | Draft roundtrip | 5,934 | 5,766–8,003 |
 
 These are sample averages, not individual packet latency percentiles or release thresholds. Repeat on the same host and toolchain under similar load before comparing changes. The single small, repeatedly reused packet does not represent other packet sizes, protocol mixes, malformed input, concurrent workloads, live I/O, capture processing or optional features.
+
+## Offline resource checkpoint — 2026-12-22
+
+Same CPU and Rust version as above, Linux x86-64, powersave governor, workspace based on `30ace61`. Two consecutive executions of the optimized benchmark after compilation:
+
+| Operation | Run 1 median ns/op | Run 2 median ns/op | Future investigation budget ns/op |
+| --- | ---: | ---: | ---: |
+| Catalog decode | 1,537 | 1,580 | 2,150 |
+| Catalog encode | 817 | 837 | 1,130 |
+| Draft roundtrip | 5,660 | 5,713 | 7,420 |
+| Clone and edit TTL | 715 | 715 | 900 |
+| Dissection SVG | 16,932 | 16,787 | 21,200 |
+
+Budgets are rounded local review triggers (approximately 25% above the original medians or the new two-run baseline), not portable CI assertions. Repeat twice under comparable load before investigating a sustained overrun. Neither rerun exceeded the original medians on the three comparable cases. No production optimization was made. Combined wall time was 11.006 s, child CPU 10.969 s user and 0.001 s system, maximum observed resident high-water mark 2,692 KiB.
+
+### Recorder pressure and recovery
+
+```sh
+cargo test --locked --offline -p rscapy-pcap --lib
+cargo test --locked --offline -p rscapy-pcap --release --test recording_pipeline --no-run
+```
+
+Run the resulting `recording_pipeline` test executable with `--exact bounded_recording_pressure_and_restart --nocapture` 64 times sequentially. Set `TMPDIR` to an empty writable directory on the test filesystem (Btrfs here, not tmpfs). Each invocation creates 16 fresh synthetic sessions with a one-record queue, rotating every 256 records. Alternate 4,096-record runs with explicit cancellation at 32 records while the source idles. Each record contains three bytes of a declared 100. Archives are reopened and counted before temporary directory cleanup. Each session has a 10 s policy limit. Require equal received, saved and reopened counts and exactly 36 logical bytes per record plus 48 per segment. The full-session archive budget is 148,224 bytes.
+
+- 512 full and 512 cancelled sessions; 2,113,536 received and saved, zero count discrepancy, 76,505,088 cumulative logical archive bytes. These are not physical writes or simultaneous disk occupancy.
+- 2,104,632 queue stalls. The deliberate one-slot bottleneck blocks the producer. The source injects a cumulative drop count of seven per session, verified independently of saved counts. No kernel or network loss was measured.
+- Full-session elapsed time: median 36.790 ms, p95 88.891 ms, maximum 122.069 ms (nearest rank, not per-packet latency). Full sessions averaged 100,736 records/s over summed recorder time. Including cancellations, process launch, readback and cleanup: 89,713 records/s over 23.559 s wall, 3.446 s user and 13.565 s system CPU, maximum observed high-water mark 4,252 KiB.
+- Both workloads used monotonic wall time, child user/system CPU deltas and Linux `/proc/<pid>/status` `VmHWM` sampled every 2 ms. Sampling can miss the final peak. Review repeated runs above 16 MiB observed RSS per process or 150 ms full-session p95 on this host. These short runs do not establish long-term memory stability or live capture capacity.
+- `stalled_writer_drains_in_order_after_backpressure` holds the first write until queue pressure is observed and checks all 64 records in order. This models a blocked writer, not a physical disk failure. The archive suite also checks torn rotation and recovery of complete records in a partial final segment.
+
+### Deterministic mutation corpus
+
+```sh
+cargo test --locked --offline -p rscapy --no-default-features --test foundation_tests
+cargo test --locked --offline -p rscapy-pcap --test recording_pipeline
+```
+
+These bounded cases run in normal tests: 1,681 IPv4 truncation/bit mutations including empty input, 533 sequence width/depth combinations against 32-node and eight-level limits, 65 repeated-field sizes sharing a 64-byte packet budget, and 324 capture length combinations including `u32::MAX` with at most 65 actual data bytes. Check decoded layer bounds, resource accounting and rejection before archive growth. This is deterministic mutation testing, not coverage-guided fuzzing or a guarantee about arbitrary inputs.

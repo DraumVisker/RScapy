@@ -75,4 +75,22 @@ fn main() {
     measure("catalog decode", decode);
     measure("catalog encode", encode);
     measure("draft roundtrip", roundtrip);
+    measure("clone and edit TTL", || {
+        let mut copy = black_box(&packet).clone();
+        catalog
+            .set_field(&mut copy, 0, "ttl", FieldValue::Unsigned(32))
+            .unwrap();
+        copy
+    });
+    let report = inspect(
+        &packet,
+        wire.bytes.len(),
+        &catalog.registry,
+        &catalog.limits,
+    )
+    .unwrap();
+    let diagram =
+        rscapy::packet::analysis::dissection::Dissection::from_report(&wire.bytes, &report);
+    assert!(!diagram.fields.is_empty());
+    measure("dissection SVG", || black_box(&diagram).svg().unwrap());
 }
