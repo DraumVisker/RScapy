@@ -120,6 +120,25 @@ fn png_has_valid_signature() {
 }
 
 #[test]
+fn png_renders_warning_labels_when_system_fonts_are_available() {
+    use resvg::usvg::fontdb::{Database, Family, Query};
+
+    let mut fonts = Database::new();
+    fonts.load_system_fonts();
+    // Headless hosts may have neither the requested font nor usvg's fallback.
+    let query = Query {
+        families: &[Family::Monospace, Family::Serif],
+        ..Query::default()
+    };
+    if fonts.query(&query).is_none() {
+        return;
+    }
+
+    let render = |label: &str| Dissection::raw(&[0x45, 0x00], label.into()).png().unwrap();
+    assert_ne!(render("AAAA"), render("BBBB"), "warning text was lost");
+}
+
+#[test]
 fn empty_packet_can_be_rendered_as_raw() {
     let diagram = Dissection::raw(&[], "empty".into());
 

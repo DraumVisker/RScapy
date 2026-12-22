@@ -309,11 +309,14 @@ impl Dissection {
 
         let svg = self.svg()?;
 
-        let mut options = usvg::Options::default();
-
-        options.fontdb_mut().load_system_fonts();
-
-        let tree = usvg::Tree::from_str(&svg, &options).map_err(|error| error.to_string())?;
+        let options = usvg::Options::default();
+        let fonts = usvg::FontdbResolver::system();
+        let resolvers = usvg::Resolvers {
+            font: &fonts,
+            ..Default::default()
+        };
+        let tree =
+            usvg::Tree::from_str(&svg, &options, &resolvers).map_err(|error| error.to_string())?;
 
         let size = tree.size().to_int_size();
 

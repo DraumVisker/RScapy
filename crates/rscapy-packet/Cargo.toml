@@ -11,7 +11,7 @@ categories.workspace = true
 description = "Packet construction, manipulation and serialization"
 
 [dependencies]
-resvg = { version = "=0.45.1", default-features = false, features = ["text", "system-fonts"] }
+resvg = { version = "=0.51.0", default-features = false, features = ["text", "system-fonts"] }
 rscapy-registry = { path = "../rscapy-registry", version = "=1.0.0-rc.1" }
 rscapy-fields = { path = "../rscapy-fields", version = "=1.0.0-rc.1" }
 rscapy-core = { path = "../rscapy-core", version = "=1.0.0-rc.1" }
