@@ -240,6 +240,7 @@ fn ether_next(value: u128) -> Option<ProtocolId> {
     let name = match value {
         0x0800 => "ipv4",
         0x0806 => "arp",
+        0x8035 => "rarp",
         0x86dd => "ipv6",
         0x8100 | 0x88a8 => "vlan",
         _ => return None,
@@ -305,6 +306,38 @@ impl StandardProtocol {
                 references: Vec::new(),
             },
         })
+    }
+
+    /// RFC 903 uses the ARP wire layout with a distinct EtherType and operations.
+    pub fn rarp() -> Result<Self> {
+        let mut protocol = Self::new(Kind::Arp)?;
+        let metadata = &mut protocol.metadata;
+        metadata.id = ProtocolId::new("rarp")?;
+        metadata.name = "Reverse Address Resolution Protocol".into();
+        metadata.description = "RFC 903 reverse address resolution request or reply".into();
+        for field in &mut metadata.fields {
+            if field.name == "operation" {
+                field.description = "RARP operation (3 request, 4 reply)".into();
+            }
+        }
+        Ok(protocol)
+    }
+
+    fn is_rarp(&self) -> bool {
+        self.metadata.id.as_str() == "rarp"
+    }
+
+    fn validate_rarp(header: &[u8]) -> Result<()> {
+        if header[4] == 0 || (header[0..2] == [0, 1] && header[4] != 6) {
+            return Err(invalid("hlen", "Invalid RARP hardware address length"));
+        }
+        if header[5] == 0 || (header[2..4] == [8, 0] && header[5] != 4) {
+            return Err(invalid("plen", "Invalid RARP protocol address length"));
+        }
+        if !matches!(u16::from_be_bytes([header[6], header[7]]), 1..=4) {
+            return Err(invalid("operation", "Undefined RFC 903 operation"));
+        }
+        Ok(())
     }
 
     fn header_length(&self, data: &[u8]) -> Result<usize> {
@@ -408,6 +441,9 @@ impl Protocol for StandardProtocol {
         }
 
         if mode == DecodeMode::Strict {
+            if self.is_rarp() {
+                Self::validate_rarp(data)?;
+            }
             self.validate_fields(&fields)?;
 
             let valid = match self.kind {
@@ -478,7 +514,7 @@ impl Protocol for StandardProtocol {
                         bytes[2..4].copy_from_slice(&0x0800u16.to_be_bytes());
                         bytes[4] = 6;
                         bytes[5] = 4;
-                        bytes[7] = 1;
+                        bytes[7] = if self.is_rarp() { 3 } else { 1 };
                     }
 
                     _ => {}
@@ -518,6 +554,21 @@ impl Protocol for StandardProtocol {
             }
         }
 
+        if self.is_rarp() {
+            let size = 8 + 2 * (usize::from(header[4]) + usize::from(header[5]));
+            if fields.contains_key("_header") {
+                if header.len() != size {
+                    return Err(invalid(
+                        "_header",
+                        "RARP template conflicts with address lengths",
+                    ));
+                }
+            } else {
+                Self::validate_rarp(&header)?;
+                limits.check_packet_size(size)?;
+                header.resize(size, 0);
+            }
+        }
         let total = header
             .len()
             .checked_add(payload.len())
@@ -647,8 +698,11 @@ impl Protocol for StandardProtocol {
     fn explain_layer(&self, fields: &Fields) -> Option<String> {
         let text = match self.kind {
             Kind::Arp => match number(fields, "operation") {
+                Some(3) if self.is_rarp() => "RARP request: resolve the target hardware address",
+                Some(4) if self.is_rarp() => "RARP reply: supplies the target protocol address",
                 Some(1) => "ARP request: resolves an address",
                 Some(2) => "ARP reply: supplies an address mapping",
+                _ if self.is_rarp() => "RARP message with undefined operation",
                 _ => "ARP message with another operation",
             },
 
@@ -688,6 +742,7 @@ pub fn registry() -> Result<ProtocolRegistry> {
         registry.register(StandardProtocol::new(kind)?)?;
     }
 
+    registry.register(StandardProtocol::rarp()?)?;
     Ok(registry)
 }
 

@@ -4,6 +4,11 @@
 
 All notable changes to RScapy are documented here.
 
+## 1.1.0 - 2026-12-23
+
+- Add offline [RARP](RSCAPY_HANDBOOK.md#inspect-rarp-offline) construction and decoding for Ethernet II and VLAN, including variable address fields, inspection spans and hardware-address conversation endpoints.
+- Register the `rarp` protocol in the SDK, application and interactive workspaces. Existing ARP construction and EtherType handling are unchanged.
+
 ## 1.0.0 - 2026-12-22
 
 ### Added

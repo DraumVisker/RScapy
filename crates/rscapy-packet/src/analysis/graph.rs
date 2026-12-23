@@ -258,8 +258,8 @@ fn pair(layer: &Layer, kind: &str, a: &str, b: &str, len: usize) -> Option<(Stri
             return None;
         }
         let field = match name {
-            "spa" => "src",
-            "tpa" => "dst",
+            "spa" | "sha" => "src",
+            "tpa" | "tha" => "dst",
             _ => name,
         };
         Some(format_protocol_value(kind, field, value))
@@ -295,6 +295,12 @@ pub(super) fn endpoints(packet: &Packet) -> Option<(String, String, String)> {
                     }
                 }
                 return Some((src, dst, kind));
+            }
+            // RFC 903 leaves both protocol addresses undefined in reverse requests.
+            "rarp" if layer.getfieldval("htype") == Some(&FieldValue::Unsigned(1)) => {
+                if let Some((a, b)) = pair(layer, "ethernet", "sha", "tha", 6) {
+                    return Some((a, b, "RARP".into()));
+                }
             }
             "arp" if layer.getfieldval("ptype") == Some(&FieldValue::Unsigned(0x800)) => {
                 if let Some((a, b)) = pair(layer, "ipv4", "spa", "tpa", 4) {

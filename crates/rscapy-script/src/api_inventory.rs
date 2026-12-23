@@ -1560,7 +1560,10 @@ pub fn user_help() -> Result<String, String> {
     ];
 
     let groups = [
-        ("Layer 2 - Data Link", &["ethernet", "arp", "vlan"][..]),
+        (
+            "Layer 2 - Data Link",
+            &["ethernet", "arp", "rarp", "vlan"][..],
+        ),
         (
             "Wi-Fi - offline inspection",
             rscapy_packet::standard::wifi::IDS,

@@ -73,14 +73,18 @@ fn value(
     ethernet_arp: bool,
 ) -> String {
     match (protocol, name, field) {
-        ("arp", "spa" | "tpa", FieldValue::Bytes(bytes)) if ipv4_arp && bytes.len() == 4 => {
+        ("arp" | "rarp", "spa" | "tpa", FieldValue::Bytes(bytes))
+            if ipv4_arp && bytes.len() == 4 =>
+        {
             match <[u8; 4]>::try_from(bytes.as_slice()) {
                 Ok(address) => std::net::Ipv4Addr::from(address).to_string(),
                 Err(_) => display::format_value(field),
             }
         }
 
-        ("arp", "sha" | "tha", FieldValue::Bytes(bytes)) if ethernet_arp && bytes.len() == 6 => {
+        ("arp" | "rarp", "sha" | "tha", FieldValue::Bytes(bytes))
+            if ethernet_arp && bytes.len() == 6 =>
+        {
             bytes
                 .iter()
                 .map(|byte| format!("{byte:02x}"))
@@ -88,16 +92,19 @@ fn value(
                 .join(":")
         }
 
-        ("arp", "operation", FieldValue::Unsigned(1)) => "Request (1)".into(),
+        ("arp" | "rarp", "operation", FieldValue::Unsigned(1)) => "Request (1)".into(),
 
-        ("arp", "operation", FieldValue::Unsigned(2)) => "Reply (2)".into(),
+        ("arp" | "rarp", "operation", FieldValue::Unsigned(2)) => "Reply (2)".into(),
 
-        ("arp", "htype", FieldValue::Unsigned(1)) => "Ethernet (1)".into(),
+        ("rarp", "operation", FieldValue::Unsigned(3)) => "Reverse request (3)".into(),
+        ("rarp", "operation", FieldValue::Unsigned(4)) => "Reverse reply (4)".into(),
+        ("arp" | "rarp", "htype", FieldValue::Unsigned(1)) => "Ethernet (1)".into(),
 
         (_, "ethertype" | "ptype", FieldValue::Unsigned(number)) => {
             let description = match number {
                 0x0800 => "IPv4",
                 0x0806 => "ARP",
+                0x8035 => "RARP",
                 0x86dd => "IPv6",
                 0x8100 => "802.1Q VLAN",
                 0x88a8 => "802.1ad",

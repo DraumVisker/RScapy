@@ -2,7 +2,9 @@ use rscapy_packet::standard::unified;
 
 #[test]
 fn supported_roots_handle_short_inputs() {
-    for protocol in ["ethernet", "arp", "ipv4", "ipv6", "udp", "tcp", "dns"] {
+    for protocol in [
+        "ethernet", "arp", "rarp", "ipv4", "ipv6", "udp", "tcp", "dns",
+    ] {
         for length in 0..64 {
             let bytes = vec![0u8; length];
 
@@ -13,7 +15,9 @@ fn supported_roots_handle_short_inputs() {
 
 #[test]
 fn supported_roots_handle_uniform_bytes() {
-    for protocol in ["ethernet", "arp", "ipv4", "ipv6", "udp", "tcp", "dns"] {
+    for protocol in [
+        "ethernet", "arp", "rarp", "ipv4", "ipv6", "udp", "tcp", "dns",
+    ] {
         for value in [0u8, 1, 16, 64, 127, 128, 255] {
             let bytes = vec![value; 128];
 

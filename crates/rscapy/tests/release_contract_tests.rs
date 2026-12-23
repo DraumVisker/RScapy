@@ -9,7 +9,9 @@ fn public_version_matches_package() {
 fn standard_protocols_are_available() {
     let catalog = Catalog::standard().unwrap();
 
-    for name in ["ethernet", "arp", "ipv4", "ipv6", "tcp", "udp", "dns"] {
+    for name in [
+        "ethernet", "arp", "rarp", "ipv4", "ipv6", "tcp", "udp", "dns",
+    ] {
         assert!(
             catalog.protocol_metadata(name).is_ok(),
             "Missing protocol: {name}"
@@ -53,4 +55,33 @@ fn public_resource_limits_exist() {
     assert_eq!(MAX_DRAFT_LAYERS, 32);
 
     assert_eq!(MAX_DRAFT_BYTES, 65535);
+}
+
+#[test]
+fn rarp_draft_infers_ethernet_and_vlan_types() {
+    let catalog = Catalog::standard().unwrap();
+    for tagged in [false, true] {
+        let mut draft = PacketDraft::new();
+        draft
+            .push_layer(&catalog, "ethernet", Fields::new())
+            .unwrap();
+        if tagged {
+            draft.push_layer(&catalog, "vlan", Fields::new()).unwrap();
+        }
+        let mac = FieldValue::Bytes(vec![2, 0, 0, 0, 0, 1]);
+        draft
+            .push_layer(
+                &catalog,
+                "rarp",
+                Fields::from([("sha".into(), mac.clone()), ("tha".into(), mac)]),
+            )
+            .unwrap();
+        let bytes = draft.build(&catalog, WirePolicy::default()).unwrap().bytes;
+        let start = if tagged { 18 } else { 14 };
+        assert_eq!(
+            &bytes[start - 2..start + 8],
+            &[0x80, 0x35, 0, 1, 8, 0, 6, 4, 0, 3]
+        );
+        assert_eq!(&bytes[start + 18..start + 24], &[2, 0, 0, 0, 0, 1]);
+    }
 }

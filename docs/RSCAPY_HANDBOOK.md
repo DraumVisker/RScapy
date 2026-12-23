@@ -1,6 +1,6 @@
 # RScapy handbook
 
-RScapy is a native Rust implementation of selected Scapy workflows, with a Rust SDK, Rhai scripting, a terminal workspace, editable packets and history. Python is not required at runtime. Python Scapy scripts are not directly executable. Version 1.0.0 covers the documented offline workflows; live features remain experimental.
+RScapy is a native Rust implementation of selected Scapy workflows, with a Rust SDK, Rhai scripting, a terminal workspace, editable packets and history. Python is not required at runtime. Python Scapy scripts are not directly executable. Version 1.1.0 covers the documented offline workflows; live features remain experimental.
 
 - **Users:** [Install](#install-and-run) → [edit a packet](#build-and-edit-a-packet) → [read a capture](#read-and-write-captures) → [inspect Wi-Fi](#inspect-wi-fi-offline).
 - **Developers:** [Rust SDK](#use-the-rust-sdk) → [custom protocol](#extend-the-catalog) → [validation](#validate-a-change).
@@ -168,6 +168,18 @@ rscapy pdfdump udp 1388232800080000 udp-layout.pdf
 ```
 
 The `-` skips the chart parameter before the record count. The PDF shows field locations, not field values, and requires a new filename. See [offline packet visualization](VISUALIZATION.md) for all views, formats, limits and panel controls.
+
+## Inspect RARP offline
+
+From 1.1.0, the `rarp` layer implements [RFC 903](https://www.rfc-editor.org/rfc/rfc903) packets. Ethernet and VLAN select it with EtherType `0x8035`. In the SDK, append `rarp` to a `PacketDraft` with `push_layer`. The default is an Ethernet/IPv4 reverse request (`operation = 3`); set `operation = 4` for a reverse reply. Specify `htype`, `ptype`, `hlen` and `plen` for other address formats. Supply `sha` and `tha` as hardware address bytes and `spa` and `tpa` as protocol address bytes. The two protocol addresses are undefined in a request; conversation graphs use Ethernet hardware addresses instead.
+
+Render a synthetic request from hardware address `02:00:00:00:00:01` without network access:
+
+```sh
+rscapy graph-packet rarp 00010800060400030200000000010000000002000000000100000000 svg > rarp.svg
+```
+
+Strict decoding checks address widths and accepts operations 1 and 2 for ARP compatibility as specified in RFC 903. Permissive decoding retains unknown operation values in complete headers. RARP has no protocol checksum. This packet codec does not implement a live address server, client timeouts or retransmission.
 
 ## Inspect Wi-Fi offline
 

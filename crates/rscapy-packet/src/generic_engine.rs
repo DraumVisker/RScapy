@@ -383,6 +383,7 @@ fn ethertype(protocol: &str) -> Option<u128> {
         "ipv4" => Some(0x0800),
         "ipv6" => Some(0x86dd),
         "arp" => Some(0x0806),
+        "rarp" => Some(0x8035),
         "vlan" => Some(0x8100),
         _ => None,
     }

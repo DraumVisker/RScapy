@@ -54,6 +54,7 @@ fn public_help_lists_registered_protocols() {
     for name in [
         "ethernet",
         "arp",
+        "rarp",
         "vlan",
         "ipv4",
         "ipv6",

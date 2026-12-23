@@ -6,7 +6,7 @@ Build, decode and inspect packets in Rust. Install with `cargo add rscapy-sdk` a
 
 ```toml
 [dependencies]
-rscapy-sdk = { version = "1.0.0", default-features = false }
+rscapy-sdk = { version = "1.1.0", default-features = false }
 ```
 
 ```rust

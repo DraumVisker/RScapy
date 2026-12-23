@@ -1,7 +1,7 @@
 
 # RScapy SDK Release Guide
 
-Version: 1.0.0
+Version: 1.1.0
 
 The public SDK package is `rscapy-sdk`. Its library target is named `rscapy`, so existing `use rscapy::prelude::*;` imports do not change.
 
@@ -54,6 +54,8 @@ Run `cargo xtask check-downstream` from the repository root with dependencies ca
 ## Publication
 
 The workspace defaults to `publish = false`. The four named packages and nine component dependencies opt in to `crates-io`. The placeholders `rscapy-protocols`, `rscapy-contrib` and the development tool `xtask` stay unpublished. Optional SDK dependencies also need registry versions.
+
+For 1.1.0, only the packet, script, SDK, shell, TUI and application packages changed. Their unchanged dependencies remain pinned at 1.0.0. Do not republish existing versions.
 
 Dependency layers (members of the same layer may be published in either order):
 

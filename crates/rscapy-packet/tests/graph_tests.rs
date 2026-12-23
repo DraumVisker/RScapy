@@ -59,3 +59,18 @@ fn repeated_headers_have_distinct_nodes_and_bounded_offsets() {
     packet.layers.resize(129, packet.layers[0].clone());
     assert!(PacketGraph::layers(&packet).is_err());
 }
+
+#[test]
+fn rarp_request_uses_hardware_not_undefined_protocol_addresses() {
+    let bytes = [
+        0, 1, 8, 0, 6, 4, 0, 3, 2, 0, 0, 0, 0, 1, 192, 0, 2, 1, 2, 0, 0, 0, 0, 2, 192, 0, 2, 2,
+    ];
+    let packet = Packet::from_bytes("rarp", &bytes).unwrap();
+    let graph = PacketGraph::conversations(&[packet]).unwrap();
+    assert!(
+        graph
+            .text()
+            .contains("02:00:00:00:00:01 → 02:00:00:00:00:02")
+    );
+    assert!(!graph.text().contains("192.0.2."));
+}

@@ -14,7 +14,7 @@
 ![Contributions](https://img.shields.io/badge/contributions-welcome-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)
 
-**[Download RScapy 1.0.0](https://github.com/DraumVisker/RScapy/releases/tag/v1.0.0)** · [Release notes](CHANGELOG.md) · [Install from source](#install-with-cargo)
+**[GitHub archive: RScapy 1.0.0](https://github.com/DraumVisker/RScapy/releases/tag/v1.0.0)** · [Release notes](CHANGELOG.md) · [Install from source](#install-with-cargo)
 
 The Linux x86-64 binary requires `libpcap.so.0.8`. On Arch Linux with `libpcap.so.1`, use the source installation below.
 
@@ -25,7 +25,9 @@ Packet manipulation is the central purpose of RScapy. Packet capture, protocol i
 > [!WARNING]
 > **Stable for documented offline workflows.** Live capture and transmission are under active development and are not production-ready. Some protocols and scripting entries have partial support. Do not rely on RScapy for production-critical monitoring, security enforcement or other safety-critical operations.
 
-**Version 1.0.0:** 23 registered protocol entries, including six decode-only Wi-Fi entries. [Release validation](https://github.com/DraumVisker/RScapy/actions/runs/51157858880) passed, including 1,109 workspace tests. The [offline benchmark report](development/BENCHMARKS.md) covers packet processing, rendering and synthetic recording. It does not establish live-network capacity or loss-free acquisition.
+**Version 1.1.0:** 24 registered protocol entries, including six decode-only Wi-Fi entries. New: [RARP requests and replies](RSCAPY_HANDBOOK.md#inspect-rarp-offline) on Ethernet and VLAN.
+
+**Historical 1.0.0 validation:** [Release validation](https://github.com/DraumVisker/RScapy/actions/runs/51157858880) passed, including 1,109 workspace tests. The [offline benchmark report](development/BENCHMARKS.md) covers packet processing, rendering and synthetic recording. It does not establish live-network capacity or loss-free acquisition.
 
 [Screenshots](#screenshots) · [Quick start](#quick-start) · [Why RScapy?](#why-rscapy) · [Features](#features) · [Protocols](#protocols) · [CLI](#cli-command-index) · [API](#scripting-api-index) · [SDK](#rust-sdk-and-extensions) · [Contributing](#contributing)
 
@@ -276,7 +278,7 @@ The unified registry contains **23 entries**. Registration means the framework r
 
 | Family | Registered IDs | Current coverage |
 | --- | --- | --- |
-| Link layer | `ethernet`, `vlan`, `arp` | Ethernet II, IEEE 802.1Q VLAN tags, ARP inspection, and selected frame builders |
+| Link layer | `ethernet`, `vlan`, `arp`, `rarp` | Ethernet II, IEEE 802.1Q VLAN tags, ARP and RARP inspection, and selected frame builders |
 | Network and control | `ipv4`, `ipv6`, `icmp`, `icmpv6` | Header dissection, IPv4 options, selected construction, field edits, and checksum handling |
 | IPv6 extensions | `ipv6_hop`, `ipv6_routing`, `ipv6_fragment`, `ipv6_destination` | Extension-chain inspection; insertion of empty Hop-by-Hop and Destination Options headers and supported removal operations |
 | Transport | `tcp`, `udp` | Header inspection, TCP options, selected builders and field edits, transport checksums, and application dispatch |

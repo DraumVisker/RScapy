@@ -1,4 +1,4 @@
-# RScapy 1.0.0 feature inventory
+# RScapy 1.1.0 feature inventory
 
 RScapy uses native Rust and Rhai, not Python. This release supports selected Scapy-style workflows, not Python source compatibility or full Scapy parity.
 
@@ -6,7 +6,7 @@ RScapy uses native Rust and Rhai, not Python. This release supports selected Sca
 
 ## Protocols and packet inspection
 
-- **Callable:** The unified registry covers Ethernet, VLAN, ARP, IPv4, IPv6, TCP, UDP, ICMP, ICMPv6, DNS, BOOTP, DHCP, DHCPv6 and four IPv6 extension headers: Hop-by-Hop Options, Routing, Fragment and Destination Options. Inspection includes IPv4 and TCP options, DNS message details, field byte ranges, summaries, layer trees, diagnostics and hex dumps.
+- **Callable:** The unified registry covers Ethernet, VLAN, ARP, RARP, IPv4, IPv6, TCP, UDP, ICMP, ICMPv6, DNS, BOOTP, DHCP, DHCPv6 and four IPv6 extension headers: Hop-by-Hop Options, Routing, Fragment and Destination Options. Inspection includes IPv4 and TCP options, DNS message details, field byte ranges, summaries, layer trees, diagnostics and hex dumps.
 - **Callable:** Rust and Rhai expose layer lookup by name, position or occurrence, typed field reads and aliases, payload and parent navigation, and a `Raw` view of trailing payload. Layer snapshots are detached, not mutable references. `show2()` previews standard encoding without committing changes; `sprintf()` supports a bounded formatting subset.
 - **Wi-Fi (partial, decode only):** `radiotap`, `dot11`, `dot11qos`, `dot11beacon`, `dot11proberesp` and `dot11elt` bring the unified registry to 23 entries. Capture link types 105 and 127 select bare 802.11 and RadioTap respectively. Selected RadioTap fields, advertised FCS trailers, MAC addresses, QoS, beacon/probe response parameters and repeated information elements are decoded. Protected payloads stay opaque. No Wi-Fi encoder or decryption. See the [offline walkthrough](../RSCAPY_HANDBOOK.md#inspect-wi-fi-offline).
 - **Partial:** Registration does not imply a complete codec, builder or writable field set. Read aliases do not rename stored fields or editing keys.

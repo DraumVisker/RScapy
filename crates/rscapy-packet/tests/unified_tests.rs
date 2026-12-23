@@ -28,7 +28,7 @@ fn packet() -> Vec<u8> {
 fn dns_registered() {
     let registry = unified::registry().unwrap();
 
-    assert_eq!(registry.len(), 23);
+    assert_eq!(registry.len(), 24);
 
     assert!(registry.get(&ProtocolId::new("dns").unwrap()).is_ok());
 }
