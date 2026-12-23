@@ -92,7 +92,7 @@ This screenshot confirms the field-to-byte display for the illustrated packet; i
 
 ### Install with Cargo
 
-Use current stable Rust (edition 2024), a C linker, pkg-config and libpcap development files. The registry packages are prepared but not yet published. Until publication, the registry badges may be unavailable. After publication, install the application with Dracula:
+Use current stable Rust (edition 2024), a C linker, pkg-config and libpcap development files. Install the [RScapy application](https://crates.io/crates/rscapy) with Dracula from crates.io:
 
 ```sh
 cargo install rscapy --locked
@@ -336,7 +336,7 @@ Only callable functionality is intended for public help and completion. The tabl
 
 ## Rust SDK and extensions
 
-After registry publication, run `cargo add rscapy-sdk` in your Rust project. The library keeps the import `use rscapy::prelude::*;`. The `rscapy` package is the application, not the SDK. See the [SDK guide](development/SDK_RELEASE_GUIDE.md) for registry and local dependency options. The minimal SDK does not require the terminal UI, live capture, or scripting. Run both examples from this checkout:
+Run `cargo add rscapy-sdk` in your Rust project to add the [Rust SDK](https://crates.io/crates/rscapy-sdk). The library keeps the import `use rscapy::prelude::*;`. The `rscapy` package is the application, not the SDK. See the [SDK guide](development/SDK_RELEASE_GUIDE.md) for registry and local dependency options. The minimal SDK does not require the terminal UI, live capture, or scripting. Run both examples from this checkout:
 
 ```sh
 cargo run --locked -p rscapy-sdk --no-default-features --example offline_packet

@@ -9,7 +9,7 @@ The SDK does not require the terminal UI.
 
 ## Registry dependency
 
-These are the installation interfaces after publication. Until then use the local dependency below or the [GitHub installation guide](../RSCAPY_HANDBOOK.md#install-and-run).
+The [application](https://crates.io/crates/rscapy) and [Rust SDK](https://crates.io/crates/rscapy-sdk) are available on crates.io. See the [installation guide](../RSCAPY_HANDBOOK.md#install-and-run) and [SDK API reference](https://docs.rs/rscapy-sdk/latest/rscapy/).
 
 | Package | Purpose | Command |
 | --- | --- | --- |

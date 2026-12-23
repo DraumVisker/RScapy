@@ -18,4 +18,4 @@ Optional features:
 
 The scripting feature includes network-io for compatibility.
 
-The public API remains experimental and is not published to crates.io.
+The public API remains experimental. Install [rscapy-sdk](https://crates.io/crates/rscapy-sdk) with `cargo add rscapy-sdk` and import `rscapy::prelude::*`.

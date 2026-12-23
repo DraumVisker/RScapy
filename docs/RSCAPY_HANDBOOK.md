@@ -9,7 +9,18 @@ RScapy is a native Rust implementation of selected Scapy workflows, with a Rust 
 
 ## Install and run
 
-Install the CLI with **Cargo**. The CLI and [Rust SDK](development/SDK_RELEASE_GUIDE.md) are separate packages. Once published, use `cargo install rscapy --locked` for the CLI and `cargo add rscapy-sdk` for the library. With a current stable Rust toolchain (Rust 2024) and libpcap development files installed, run:
+With current stable Rust (edition 2024), a C linker, pkg-config and libpcap development files installed, install the [application](https://crates.io/crates/rscapy) and open Dracula:
+
+```sh
+cargo install rscapy --locked
+rscapy
+```
+
+For the separate [Rust SDK](development/SDK_RELEASE_GUIDE.md), run `cargo add rscapy-sdk` in your Rust project.
+
+The [v1.0.0 GitHub release](https://github.com/DraumVisker/RScapy/releases/tag/v1.0.0) provides a Linux x86-64 glibc binary, source archive and `SHA256SUMS`. Download both archives and the checksum file into one directory and run `sha256sum -c SHA256SUMS` before extraction. The prebuilt binary requires `libpcap.so.0.8`; use Cargo to build locally if your system provides a different ABI. Stable support covers the documented offline workflows. Live capture remains experimental and requires authorization.
+
+To build from the original GitHub release instead:
 
 ```sh
 cargo install --locked --git https://github.com/DraumVisker/RScapy.git --tag v1.0.0 --bin rscapy rscapy-cli
