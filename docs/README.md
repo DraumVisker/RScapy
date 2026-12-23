@@ -3,10 +3,10 @@
 **Native Rust Packet Manipulation, Dissection & Network Analysis Framework**
 
 [![Latest release](https://img.shields.io/github/v/release/DraumVisker/RScapy?label=release)](https://github.com/DraumVisker/RScapy/releases/latest)
-[![crates.io application](https://img.shields.io/crates/v/rscapy?label=app&logo=rust)](https://crates.io/crates/rscapy)
-[![Application downloads](https://img.shields.io/crates/d/rscapy?label=app%20downloads)](https://crates.io/crates/rscapy)
-[![crates.io SDK](https://img.shields.io/crates/v/rscapy-sdk?label=SDK&logo=rust)](https://crates.io/crates/rscapy-sdk)
-[![SDK downloads](https://img.shields.io/crates/d/rscapy-sdk?label=SDK%20downloads)](https://crates.io/crates/rscapy-sdk)
+[![crates.io application](https://img.shields.io/crates/v/rscapy?label=rscapy&logo=rust)](https://crates.io/crates/rscapy)
+[![Application downloads](https://img.shields.io/crates/d/rscapy?label=rscapy%20downloads)](https://crates.io/crates/rscapy)
+[![crates.io SDK](https://img.shields.io/crates/v/rscapy-sdk?label=rscapy-sdk&logo=rust)](https://crates.io/crates/rscapy-sdk)
+[![SDK downloads](https://img.shields.io/crates/d/rscapy-sdk?label=rscapy-sdk%20downloads)](https://crates.io/crates/rscapy-sdk)
 [![SDK documentation](https://docs.rs/rscapy-sdk/badge.svg)](https://docs.rs/rscapy-sdk/latest/rscapy/)
 ![Language](https://img.shields.io/badge/language-Rust-orange)
 [![Status: stable offline](https://img.shields.io/badge/status-stable%20%28offline%29-brightgreen)](development/RELEASE_SCOPE.md)
