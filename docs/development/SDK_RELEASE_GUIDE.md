@@ -57,10 +57,12 @@ The workspace defaults to `publish = false`. The four named packages and nine co
 
 For 1.1.0, only the packet, script, SDK, shell, TUI and application packages changed. Their unchanged dependencies remain pinned at 1.0.0. Do not republish existing versions.
 
+The workspace now uses core checksums in the session crate and session reassembly in the scripting crate. Before publishing these unreleased changes, assign new versions and update exact dependency pins, including downstream packages.
+
 Dependency layers (members of the same layer may be published in either order):
 
-1. `rscapy-core`, `rscapy-fields`, `rscapy-io`, `rscapy-session`
-2. `rscapy-registry`, `rscapy-pcap`
+1. `rscapy-core`, `rscapy-fields`, `rscapy-io`
+2. `rscapy-registry`, `rscapy-pcap`, `rscapy-session`
 3. `rscapy-engine`, `rscapy-packet`
 4. `rscapy-script`
 5. `rscapy-shell`, `rscapy-sdk`

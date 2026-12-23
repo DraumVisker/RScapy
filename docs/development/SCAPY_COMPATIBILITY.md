@@ -106,6 +106,47 @@ and `Dot1Q.vlan` work in formatting and typed field readers. Map keys and editin
 APIs retain native names. Unqualified `getfieldval` prefers an existing exact
 field anywhere in the packet before trying aliases, preserving custom schemas.
 
+## Offline command examples
+
+These workspace additions are **unreleased**. Use the Rhai editor or scripting runtime from a source build. `lsc()` prints callable signatures and descriptions; `api_status(name)` distinguishes implemented and partial entries. No example opens a socket or writes a file.
+
+```rhai
+let b = hex_bytes("6162636465");
+let restored = import_hexcap(hexdump(b));
+let sum = fletcher16_checksum(restored);
+let pair = fletcher16_checkbytes(b, 1);
+let changed = corrupt_bits(b, 2);
+let report = hexdiff(b, changed);
+let text = der2pem(hex_bytes("3000"), "TEST DATA");
+let decoded = pem2der(text);
+```
+
+- `import_hexcap` reads consecutive hex offsets from zero with up to 16 bytes per row as byte pairs or four-digit words. Use the `|ASCII|` column from `hexdump`, or two spaces before a text column. Truncated dumps are rejected. `hexstr` accepts a blob; `hexdiff` accepts two blobs.
+- Fletcher-16 takes a blob, packet or stack. The zero-based checkbyte offset selects two bytes, treated as zero for calculation. `corrupt_bits` and `corrupt_bytes` return a copy as a blob. An integer selects an exact count, a float in 0.0–1.0 a fraction (at least one for positive fractions on nonempty data). The default is one change on nonempty data. This is not schema-aware fuzzing.
+- `der2pem` and `pem2der` wrap or unwrap one block, not ASN.1 or certificate validation. Labels contain alphanumeric words separated by single spaces or hyphens, at most 64 characters. Default: `CERTIFICATE`. Binary input or decoded output is bounded at 65,535 bytes. Use synthetic data, not secrets, in interactive history.
+
+```rhai
+let description = explore("udp");
+let layout = rfc("ipv4");
+let frame = packet_hex("ethernet", "ffffffffffff02000000000188b50001000200080000");
+let rules = bind_layers("ethernet", "udp", "ethertype", 34997);
+let names = layers(frame, rules);
+let matched = haslayer(frame, "udp", rules);
+split_layers(rules, "ethernet", "udp", "ethertype", 34997);
+```
+
+`explore()` lists IDs and names. `rfc` gives inclusive bit ranges, not a graphical RFC diagram. Variable locations are marked unknown. Rules apply only to explicit calls with that rule set. Add up to 32 numeric selectors with `rules.bind_layers(parent, child, field, value)`. Removing a selector cannot remove built-in rules.
+
+```rhai
+let p = ipv4_udp("192.0.2.1", "192.0.2.2", 1234, 9999, blob(29, 17));
+let parts = fragment(p, 16);
+let groups = defrag(parts);
+let packets = defragment(parts);
+let classes = IPID_count(packets);
+```
+
+`fragment` accepts a standalone IPv4 datagram without options. Payload size defaults to 1480 and must be a positive multiple of eight. It respects DF and the 32-packet list bound. `defrag` returns three lists: unfragmented, rebuilt and unresolved. `defragment` replaces complete groups at their first input position and retains incomplete or conflicting fragments. Only standalone IPv4 is reassembled. Group by capture context before calling; a batch assumes one datagram per source, destination, protocol and ID. `IPID_count` groups sorted outer IPv4 IDs by adjacent gaps of at most 50, preserving duplicates and skipping non-IP records. It does not infer host identity.
+
 ## Pending increments
 
 These are areas to review, not promises that every upstream API is appropriate or missing.

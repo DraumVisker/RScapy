@@ -4,6 +4,12 @@
 
 All notable changes to RScapy are documented here.
 
+## Unreleased
+
+- Add 15 offline Rhai commands for protocol discovery, local layer selectors, checksums, byte operations, PEM conversion and bounded IPv4 processing. See [supported forms and limits](development/SCAPY_COMPATIBILITY.md#offline-command-examples).
+- `lsc()` now includes descriptions after callable signatures. `hexstr` and `hexdiff` also accept blobs.
+- Expose `fragment_ipv4` and `reassemble_ipv4` under the Rust SDK's `session::fragmentation` module with the `sessions` feature.
+
 ## 1.1.0 - 2026-12-23
 
 - Add offline [RARP](RSCAPY_HANDBOOK.md#inspect-rarp-offline) construction and decoding for Ethernet II and VLAN, including variable address fields, inspection spans and hardware-address conversation endpoints.

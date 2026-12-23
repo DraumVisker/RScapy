@@ -4,7 +4,7 @@ use rscapy_core::api_registry::ApiStatus;
 fn main() -> Result<(), String> {
     let registry = rscapy_script::api_inventory::registry()?;
     let counts = registry.counts();
-    println!("# RScapy {} command inventory\n", env!("CARGO_PKG_VERSION"));
+    println!("# RScapy workspace command inventory\n");
     println!(
         "{} registered entries: {} implemented, {} partial, {} planned.\n",
         counts.total(),

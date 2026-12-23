@@ -1,1 +1,255 @@
-//! fragmentation module.
+//! Bounded offline IPv4 splitting and reconstruction (RFC 791).
+use crate::reassembly::ReassemblyBuffer;
+use rscapy_core::checksum::internet_checksum;
+use std::collections::BTreeMap;
+const MAX_PACKETS: usize = 32;
+const HEADER: usize = 20;
+const MAX_PAYLOAD: usize = u16::MAX as usize - HEADER;
+
+fn validate(data: &[u8]) -> Result<(), String> {
+    if data.len() < HEADER
+        || data[0] != 0x45
+        || usize::from(u16::from_be_bytes([data[2], data[3]])) != data.len()
+    {
+        return Err("Expected an exact IPv4 datagram without options".into());
+    }
+    if data[6] & 0x80 != 0 || (data[6] & 0x40 != 0 && (data[6] & 0x3f != 0 || data[7] != 0)) {
+        return Err("Invalid IPv4 fragmentation flags".into());
+    }
+    Ok(())
+}
+
+fn packet(header: &[u8], body: &[u8], flags: u16) -> Result<Vec<u8>, String> {
+    let size = u16::try_from(HEADER + body.len()).map_err(|_| "IPv4 length overflow")?;
+    let mut bytes = header[..HEADER].to_vec();
+    bytes[2..4].copy_from_slice(&size.to_be_bytes());
+    bytes[6..8].copy_from_slice(&flags.to_be_bytes());
+    bytes[10..12].fill(0);
+    let checksum = internet_checksum(&bytes);
+    bytes[10..12].copy_from_slice(&checksum.to_be_bytes());
+    bytes.extend_from_slice(body);
+    Ok(bytes)
+}
+
+/// Split an exact, option-free IPv4 datagram into at most 32 non-overlapping
+/// fragments. `size` is the maximum payload per fragment, not the link MTU.
+pub fn fragment_ipv4(data: &[u8], size: usize) -> Result<Vec<Vec<u8>>, String> {
+    if !(8..=MAX_PAYLOAD).contains(&size) || !size.is_multiple_of(8) {
+        return Err(
+            "Fragment payload size must be a positive multiple of eight within IPv4 limits".into(),
+        );
+    }
+    validate(data)?;
+    if data[6] & 0x3f != 0 || data[7] != 0 {
+        return Err("Cannot split an existing fragment".into());
+    }
+    let body = &data[HEADER..];
+    let mut result = Vec::new();
+    if body.len() <= size {
+        result.push(data.to_vec());
+        return Ok(result);
+    }
+    if data[6] & 0x40 != 0 {
+        return Err("IPv4 Don't Fragment is set".into());
+    }
+    if body.len().div_ceil(size) > MAX_PACKETS {
+        return Err("IPv4 fragment count limit exceeded".into());
+    }
+    for (i, chunk) in body.chunks(size).enumerate() {
+        let offset = i * size;
+        let more = if offset + chunk.len() < body.len() {
+            0x2000
+        } else {
+            0
+        };
+        result.push(packet(data, chunk, more | (offset / 8) as u16)?);
+    }
+    Ok(result)
+}
+
+struct Group {
+    pieces: ReassemblyBuffer,
+    indices: Vec<usize>,
+    first: Option<Vec<u8>>,
+    last: Option<usize>,
+    nonfinal_end: usize,
+    invalid: bool,
+}
+impl Group {
+    fn new() -> Self {
+        Self {
+            pieces: ReassemblyBuffer::new(MAX_PAYLOAD, MAX_PACKETS),
+            indices: Vec::new(),
+            first: None,
+            last: None,
+            nonfinal_end: 0,
+            invalid: false,
+        }
+    }
+    fn add(&mut self, index: usize, data: &[u8]) {
+        self.indices.push(index);
+        let offset = usize::from(u16::from_be_bytes([data[6], data[7]]) & 0x1fff) * 8;
+        let body = &data[HEADER..];
+        let end = offset + body.len();
+        if data[6] & 0x20 != 0 {
+            self.invalid |= !body.len().is_multiple_of(8);
+            self.nonfinal_end = self.nonfinal_end.max(end);
+        } else {
+            self.invalid |= self.last.is_some_and(|old| old != offset)
+                || self.pieces.set_total_length(end).is_err();
+            self.last = Some(offset);
+        }
+        if offset == 0 {
+            self.invalid |= self
+                .first
+                .as_deref()
+                .is_some_and(|old| old != &data[..HEADER]);
+            self.first = Some(data[..HEADER].to_vec());
+        }
+        self.invalid |= self.pieces.insert(offset, body.to_vec()).is_err();
+    }
+    fn assemble(&self) -> Option<Vec<u8>> {
+        if self.invalid || self.nonfinal_end > self.last? {
+            return None;
+        }
+        packet(self.first.as_deref()?, &self.pieces.assemble().ok()?, 0).ok()
+    }
+}
+
+/// Reconstruction decision at the original input position.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Ipv4Part {
+    Unfragmented,
+    Unresolved,
+    Rebuilt(Vec<u8>),
+    Consumed,
+}
+
+/// Group one bounded batch by source, destination, protocol and ID. `None`
+/// denotes a non-IP record. Invalid groups are never partially consumed.
+pub fn reassemble_ipv4(input: &[Option<&[u8]>]) -> Result<Vec<Ipv4Part>, String> {
+    if input.len() > MAX_PACKETS {
+        return Err("IPv4 batch limit exceeded".into());
+    }
+    let mut groups = BTreeMap::new();
+
+    let mut result: Vec<_> = input.iter().map(|_| Ipv4Part::Unfragmented).collect();
+    for (i, &item) in input.iter().enumerate() {
+        let Some(data) = item else { continue };
+        validate(data)?;
+
+        if data[6] & 0x3f == 0 && data[7] == 0 {
+            continue;
+        }
+        result[i] = Ipv4Part::Unresolved;
+        let key = (&data[12..20], data[9], &data[4..6]);
+        groups.entry(key).or_insert_with(Group::new).add(i, data);
+    }
+    for group in groups.values() {
+        if let Some(data) = group.assemble() {
+            for &i in &group.indices {
+                result[i] = Ipv4Part::Consumed;
+            }
+            result[group.indices[0]] = Ipv4Part::Rebuilt(data);
+        }
+    }
+    Ok(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn datagram(n: usize, id: u8) -> Vec<u8> {
+        let mut header = [0; HEADER];
+        header[0] = 0x45;
+        header[5] = id;
+        header[8] = 64;
+        header[9] = 253;
+        header[12..20].copy_from_slice(&[192, 0, 2, 1, 192, 0, 2, 2]);
+        packet(&header, &vec![id; n], 0).unwrap()
+    }
+
+    #[test]
+    fn sizes_offsets_checksums_and_capacity() {
+        for length in [0, 1, 8, 9, 15, 16, 17, 255, 256, MAX_PAYLOAD] {
+            let data = datagram(length, 44);
+            let size = if length == MAX_PAYLOAD { 2048 } else { 8 };
+            let mut fragments = fragment_ipv4(&data, size).unwrap();
+            assert_eq!(fragments.len(), length.div_ceil(size).max(1));
+            for (i, fragment) in fragments.iter().enumerate() {
+                assert_eq!(internet_checksum(&fragment[..HEADER]), 0);
+                assert_eq!(
+                    usize::from(u16::from_be_bytes([fragment[2], fragment[3]])),
+                    fragment.len()
+                );
+                let field = u16::from_be_bytes([fragment[6], fragment[7]]);
+                assert_eq!(usize::from(field & 0x1fff) * 8, i * size);
+                assert_eq!(field & 0x2000 != 0, i + 1 < fragments.len());
+            }
+            fragments.reverse();
+            let items: Vec<_> = fragments.iter().map(|f| Some(f.as_slice())).collect();
+            let parts = reassemble_ipv4(&items).unwrap();
+            if length <= size {
+                assert_eq!(parts, [Ipv4Part::Unfragmented]);
+                assert_eq!(fragments[0], data);
+            } else {
+                assert_eq!(parts[0], Ipv4Part::Rebuilt(data));
+                assert!(parts[1..].iter().all(|v| *v == Ipv4Part::Consumed));
+            }
+        }
+        assert!(fragment_ipv4(&datagram(257, 1), 8).is_err());
+        assert!(reassemble_ipv4(&[None; 33]).is_err());
+    }
+
+    #[test]
+    fn reject_invalid_headers_without_panicking() {
+        let input = datagram(22, 9);
+        for len in 0..input.len() {
+            assert!(fragment_ipv4(&input[..len], 8).is_err());
+            assert!(reassemble_ipv4(&[Some(&input[..len])]).is_err());
+        }
+        for (index, value) in [(0, 0x46), (0, 0x65), (6, 0x80), (6, 0x60), (6, 0x41)] {
+            let mut bad = input.clone();
+            bad[index] = value;
+            assert!(fragment_ipv4(&bad, 8).is_err());
+            assert!(reassemble_ipv4(&[Some(&bad)]).is_err());
+        }
+    }
+    #[test]
+    fn independent_groups_duplicate_and_missing_fragments() {
+        let a = datagram(15, 1);
+        let b = datagram(15, 2);
+        let x = fragment_ipv4(&a, 8).unwrap();
+        let y = fragment_ipv4(&b, 8).unwrap();
+        assert_eq!(
+            reassemble_ipv4(&[Some(&x[1]), Some(&y[0]), None, Some(&x[1]), Some(&x[0])]).unwrap(),
+            [
+                Ipv4Part::Rebuilt(a),
+                Ipv4Part::Unresolved,
+                Ipv4Part::Unfragmented,
+                Ipv4Part::Consumed,
+                Ipv4Part::Consumed
+            ]
+        );
+    }
+    #[test]
+    fn conflicting_lengths_and_overlaps_do_not_consume_data() {
+        let data = datagram(25, 1);
+        let x = fragment_ipv4(&data, 16).unwrap();
+        let y = fragment_ipv4(&data, 8).unwrap();
+        let malformed = packet(&data, &[0; 7], 0x2000).unwrap();
+        for items in [
+            vec![Some(&x[0][..]), Some(&y[1]), Some(&x[1])],
+            vec![Some(&x[0]), Some(&x[1]), Some(&y[3])],
+            vec![Some(&malformed), Some(&x[1])],
+        ] {
+            assert!(
+                reassemble_ipv4(&items)
+                    .unwrap()
+                    .iter()
+                    .all(|v| *v == Ipv4Part::Unresolved)
+            );
+        }
+    }
+}

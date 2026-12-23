@@ -1,6 +1,6 @@
-# RScapy 1.1.0 command inventory
+# RScapy workspace command inventory
 
-162 registered entries: 70 implemented, 69 partial, 23 planned.
+173 registered entries: 74 implemented, 80 partial, 19 planned.
 
 Generated with `cargo run --locked -q -p rscapy-script --example command_inventory`. These are local registry declarations, not a count of upstream Scapy features. Runtime availability depends on the interface, platform and permissions. Planned entries are not callable. See [feature inventory](FEATURES.md).
 
@@ -40,6 +40,9 @@ Generated with `cargo run --locked -q -p rscapy-script --example command_invento
 | `clone` | manipulation | offline | `clone(packet)` |
 | `complete` | discovery | offline | `complete(prefix)` |
 | `copy` | manipulation | offline | `copy(packet)` |
+| `der2pem` | serialization | offline | `der2pem(blob [, label])` |
+| `fletcher16_checkbytes` | utility | offline | `fletcher16_checkbytes(data, offset)` |
+| `fletcher16_checksum` | utility | offline | `fletcher16_checksum(data)` |
 | `get_if_list` | utility | reads-local-state | `get_if_list()` |
 | `haslayer` | inspection | offline | `haslayer(packet, protocol)` |
 | `help` | discovery | offline | `help() \| help(name)` |
@@ -57,6 +60,7 @@ Generated with `cargo run --locked -q -p rscapy-script --example command_invento
 | `packet` | construction | offline | `packet(protocol, bytes)` |
 | `packet_hex` | construction | offline | `packet_hex(protocol, hex)` |
 | `payload_of` | inspection | offline | `packet.payload_of(index)` |
+| `pem2der` | serialization | offline | `pem2der(text)` |
 | `print` | inspection | offline | `print(value)` |
 | `protocol_info` | discovery | offline | `protocol_info(name)` |
 | `raw` | serialization | offline | `raw(packet)` |
@@ -91,6 +95,7 @@ Generated with `cargo run --locked -q -p rscapy-script --example command_invento
 | `CaptureCollection.replace` | manipulation | offline | `capture.replace(index, packet)` |
 | `Ether` | construction | offline | `Ether(src, dst)` |
 | `IP` | construction | offline | `IP(src, dst)` |
+| `IPID_count` | inspection | offline | `IPID_count(list)` |
 | `IPv6` | construction | offline | `IPv6(src, dst)` |
 | `Packet.payload` | inspection | offline | `packet.payload` |
 | `Packet.pdfdump` | inspection | writes-files | `packet.pdfdump(path)` |
@@ -115,14 +120,22 @@ Generated with `cargo run --locked -q -p rscapy-script --example command_invento
 | `add_layer` | manipulation | offline | `add_layer(draft, protocol, fields)` |
 | `answers` | request-response | offline | `answers(response, request)` |
 | `apply_draft` | manipulation | offline | `apply_draft(packet, draft)` |
+| `bind_layers` | protocol | offline | `bind_layers(parent, child, field, value)` |
 | `build` | construction | offline | `build(stack)` |
 | `build_wire` | serialization | offline | `build_wire(draft, mode)` |
+| `corrupt_bits` | manipulation | offline | `corrupt_bits(data [, count_or_fraction])` |
+| `corrupt_bytes` | manipulation | offline | `corrupt_bytes(data [, count_or_fraction])` |
+| `defrag` | session | offline | `defrag(list)` |
+| `defragment` | session | offline | `defragment(list)` |
+| `explore` | discovery | offline | `explore([query])` |
 | `firstlayer` | inspection | offline | `firstlayer(packet)` |
+| `fragment` | manipulation | offline | `fragment(packet [, payload_size])` |
 | `get` | inspection | offline | `get(packet, layer, field)` |
 | `get_if_addr` | utility | reads-local-state | `get_if_addr(iface)` |
 | `get_if_hwaddr` | utility | reads-local-state | `get_if_hwaddr(iface)` |
 | `getfieldval` | inspection | offline | `getfieldval(packet, index, field)` |
 | `getlayer` | inspection | offline | `getlayer(packet, index_or_name)` |
+| `import_hexcap` | serialization | offline | `import_hexcap(text)` |
 | `insert_bytes` | manipulation | offline | `insert_bytes(packet, offset, bytes)` |
 | `insert_layer` | manipulation | offline | `insert_layer(draft, index, protocol, fields)` |
 | `lastlayer` | inspection | offline | `lastlayer(packet)` |
@@ -136,6 +149,7 @@ Generated with `cargo run --locked -q -p rscapy-script --example command_invento
 | `replace_bytes` | manipulation | offline | `replace_bytes(packet, offset, length, bytes)` |
 | `replace_layer` | manipulation | offline | `replace_layer(draft, index, protocol, fields)` |
 | `resolve` | manipulation | offline | `resolve(packet)` |
+| `rfc` | inspection | offline | `rfc(protocol)` |
 | `send` | network-io | network-transmit | `send(packet)` |
 | `send_async` | network-io | network-transmit | `send_async(packet)` |
 | `sendp` | network-io | network-transmit | `sendp(packet, iface)` |
@@ -146,6 +160,7 @@ Generated with `cargo run --locked -q -p rscapy-script --example command_invento
 | `sniff` | capture | network-capture | `sniff(iface, filter, count, timeout_ms)` |
 | `sniff_collect` | capture | offline | `sniff_collect()` |
 | `sniff_start` | capture | network-capture | `sniff_start(interface, filter, count, timeout_ms)` |
+| `split_layers` | protocol | offline | `split_layers(rules, parent, child, field, value)` |
 | `sprintf` | inspection | offline | `sprintf(packet, template)` |
 | `sr1_memory` | request-response | offline | `sr1_memory(request, candidates)` |
 | `sr_memory` | request-response | offline | `sr_memory(request, candidates)` |
@@ -163,16 +178,12 @@ Generated with `cargo run --locked -q -p rscapy-script --example command_invento
 | `PcapReader` | capture | reads-files | — |
 | `PcapWriter` | capture | writes-files | — |
 | `add_payload` | manipulation | offline | — |
-| `bind_layers` | protocol | offline | — |
 | `bridge_and_sniff` | capture | network-transmit | — |
-| `defragment` | session | offline | — |
-| `fragment` | manipulation | offline | — |
 | `fragment6` | manipulation | offline | — |
 | `fuzz` | utility | offline | — |
 | `load_contrib` | protocol | offline | — |
 | `load_layer` | protocol | offline | — |
 | `sendpfast` | network-io | network-transmit | — |
-| `split_layers` | protocol | offline | — |
 | `sr` | request-response | network-transmit | — |
 | `sr1` | request-response | network-transmit | — |
 | `srloop` | request-response | network-transmit | — |

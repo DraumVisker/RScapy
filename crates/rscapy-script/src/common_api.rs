@@ -28,6 +28,7 @@ pub(crate) fn register_dumps<T: Clone + Send + Sync + 'static>(
     engine: &mut Engine,
     bytes: fn(&T) -> ScriptResult<Cow<'_, [u8]>>,
 ) {
+    crate::offline_tools::register_bytes(engine, bytes);
     engine.register_fn(
         "linehexdump",
         move |value: &mut T| -> ScriptResult<String> {
@@ -72,6 +73,9 @@ fn hex_bytes(input: &str) -> ScriptResult<Blob> {
 }
 
 pub fn register(engine: &mut Engine) {
+    crate::offline_tools::register(engine);
+    crate::layer_rules::register(engine);
+    crate::ipv4_tools::register(engine);
     register_dumps(engine, |packet: &NativePacket| {
         Ok(Cow::Borrowed(packet.bytes()))
     });
@@ -153,6 +157,20 @@ pub fn register(engine: &mut Engine) {
             .collect())
     });
 
+    engine.register_fn("hexstr", |data: &mut Blob| -> ScriptResult<String> {
+        if data.len() > 65535 {
+            return Err("Blob exceeds packet limit".into());
+        }
+        Ok(display::repr_hex(data))
+    });
+    engine.register_fn("hexdiff", |a: &mut Blob, b: Blob| -> ScriptResult<String> {
+        if a.len().max(b.len()) > 65535 {
+            return Err("Blob exceeds packet limit".into());
+        }
+        Ok(lifecycle::render_difference(&lifecycle::compare(
+            a, &b, 256,
+        )))
+    });
     engine.register_fn("hexstr", |packet: &mut NativePacket| packet.to_hex());
 
     engine.register_fn("raw", |packet: &mut NativePacket| -> Blob {

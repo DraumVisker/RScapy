@@ -261,6 +261,8 @@ The Rust SDK includes flow statistics, bounded fragment buffers, bidirectional T
 
 ### Scripting and interactive tools
 
+**Unreleased workspace changes:** `lsc()` lists callable signatures with descriptions. See the [offline command examples](development/SCAPY_COMPATIBILITY.md#offline-command-examples) for local protocol selectors, hex import, checksums, PEM conversion and IPv4 reassembly. These additions are not in the published 1.1.0 packages.
+
 | Interface | Features |
 | --- | --- |
 | Rhai runtime | Resource-limited evaluation, script variables, packet and byte operations, drafts, capture access, API discovery, signatures, status, help, and completion |
@@ -274,7 +276,7 @@ The Rust SDK includes flow statistics, bounded fragment buffers, bidirectional T
 
 ## Protocols
 
-The unified registry contains **23 entries**. Registration means the framework recognizes a layer, not that every field is writable or every message can be constructed. `Raw` is a payload view, not an additional registry entry.
+The unified registry contains **24 entries**. Registration means the framework recognizes a layer, not that every field is writable or every message can be constructed. `Raw` is a payload view, not an additional registry entry.
 
 | Family | Registered IDs | Current coverage |
 | --- | --- | --- |

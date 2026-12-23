@@ -1,4 +1,4 @@
-# RScapy 1.1.0 feature inventory
+# RScapy workspace feature inventory
 
 RScapy uses native Rust and Rhai, not Python. This release supports selected Scapy-style workflows, not Python source compatibility or full Scapy parity.
 
@@ -28,6 +28,8 @@ RScapy uses native Rust and Rhai, not Python. This release supports selected Sca
 - **Partial:** IP normalization is protocol-specific. Neither dependency graphs nor the IPv4/UDP adapter provide universal repair for arbitrary stacks or raw edits.
 
 ## Scripting and terminal interfaces
+
+- **Unreleased:** [Offline command extensions](SCAPY_COMPATIBILITY.md#offline-command-examples) include local selectors, bounded IPv4 processing, protocol layouts, hex import, Fletcher-16, byte mutations and PEM conversion. `lsc()` includes descriptions; use `help(name)` for the supported signatures.
 
 - **Rhai:** Resource-limited evaluation, API discovery and help, packet and byte operations, `/` composition, drafts and capture access. `PacketList` holds up to 32 independent packet copies with iteration, indexing, slicing, filtering, layer projection and text reports. Background capture does not provide general asynchronous scripting.
 - **CLI:** Protocol listing, packet and PCAP inspection, capture browsing, field highlighting, JSON reports, selected builders, editing, comparison, normalization, dependency resolution, script evaluation and workbench commands.
