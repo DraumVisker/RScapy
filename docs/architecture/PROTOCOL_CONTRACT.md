@@ -11,8 +11,8 @@ Within this contract, new optional hooks must have behavior-preserving defaults.
 Use `rscapy::prelude::*`. `Catalog::try_register`, `try_decode` and `try_encode` preserve typed `Error` values. `register`, `decode` and `encode` retain their `Result<_, String>` signatures. Exact error wording is not part of the compatibility guarantee. The RC now reports nested budget failures as `ResourceLimitExceeded` rather than `InvalidField`. The independent [custom codec example](../../crates/rscapy/examples/custom_protocol.rs) exercises the API without private modules.
 
 ```sh
-cargo run --locked -p rscapy --no-default-features --example custom_protocol
-cargo test --locked -p rscapy --no-default-features --test core_contract_v1
+cargo run --locked -p rscapy-sdk --no-default-features --example custom_protocol
+cargo test --locked -p rscapy-sdk --no-default-features --test core_contract_v1
 cargo xtask check-downstream
 ```
 

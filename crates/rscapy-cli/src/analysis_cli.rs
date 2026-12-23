@@ -181,10 +181,7 @@ mod tests {
                 Ok(())
             }
         }
-        let path = concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../fixtures/pcap/analysis-arp.pcap"
-        );
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/analysis-arp.pcap");
         inspect_capture(path, FailedWriter(io::ErrorKind::BrokenPipe)).unwrap();
         let err = inspect_capture(path, FailedWriter(io::ErrorKind::PermissionDenied)).unwrap_err();
         assert!(err.contains("Cannot write capture analysis"));
@@ -192,10 +189,7 @@ mod tests {
 
     #[test]
     fn graph_capture_uses_arp_addresses_and_checks_bounds() {
-        let path = concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../fixtures/pcap/analysis-arp.pcap"
-        );
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/analysis-arp.pcap");
         let mut args = vec!["graph-pcap".into(), path.into(), "text".into(), "1".into()];
         assert!(
             graph(&args)

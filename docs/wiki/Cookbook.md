@@ -75,8 +75,8 @@ Open the SVG to see direction and the PDF to see field widths. Use fresh paths: 
 ## Run the Rust examples
 
 ```sh
-cargo run --locked -p rscapy --no-default-features --example offline_packet
-cargo run --locked -p rscapy --no-default-features --example custom_protocol
+cargo run --locked -p rscapy-sdk --no-default-features --example offline_packet
+cargo run --locked -p rscapy-sdk --no-default-features --example custom_protocol
 ```
 
 Compare the [standard draft](../../crates/rscapy/examples/offline_packet.rs) with the [independent protocol implementation](../../crates/rscapy/examples/custom_protocol.rs). The latter must round-trip the value `42` without editing the built-in catalog. See [extension contracts](../development/PROTOCOL_DEVELOPMENT.md).

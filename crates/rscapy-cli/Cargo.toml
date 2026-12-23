@@ -1,14 +1,14 @@
 [package]
 license.workspace = true
 authors.workspace = true
-publish.workspace = true
-name = "rscapy-cli"
+publish = ["crates-io"]
+name = "rscapy"
 version.workspace = true
 edition.workspace = true
 repository.workspace = true
 keywords.workspace = true
 categories.workspace = true
-description = "Interactive packet engineering terminal application"
+description = "Packet analysis CLI and interactive Dracula terminal workspace"
 
 [dependencies]
 rscapy-script = { path = "../rscapy-script", version = "=1.0.0" }
@@ -22,6 +22,9 @@ rscapy-shell = { path = "../rscapy-shell", version = "=1.0.0" }
 
 [lints]
 workspace = true
+
+[lib]
+name = "rscapy_cli"
 
 [[bin]]
 name = "rscapy"

@@ -3,13 +3,26 @@
 
 Version: 1.0.0
 
-The public facade is the rscapy crate.
+The public SDK package is `rscapy-sdk`. Its library target is named `rscapy`, so existing `use rscapy::prelude::*;` imports do not change.
 
 The SDK does not require the terminal UI.
 
+## Registry dependency
+
+These are the installation interfaces after publication. Until then use the local dependency below or the [GitHub installation guide](../RSCAPY_HANDBOOK.md#install-and-run).
+
+| Package | Purpose | Command |
+| --- | --- | --- |
+| `rscapy` | Application with Dracula | `cargo install rscapy --locked` then `rscapy` |
+| `rscapy-sdk` | Rust library | `cargo add rscapy-sdk` |
+| `rscapy-tui` | Dracula terminal engine | Application dependency |
+| `rscapy-shell` | Interactive shell engine | Application dependency |
+
+Install libpcap development files for the application and default SDK. To omit optional network and scripting dependencies use `cargo add rscapy-sdk --no-default-features`.
+
 ## Local dependency
 
-    rscapy = { path = "/path/to/RScapy/crates/rscapy", default-features = false }
+    rscapy-sdk = { path = "/path/to/RScapy/crates/rscapy", default-features = false }
 
 ## Features
 
@@ -24,7 +37,7 @@ the optional network and scripting dependencies.
 
 ## Offline example
 
-    cargo run --locked -p rscapy --no-default-features --example offline_packet
+    cargo run --locked -p rscapy-sdk --no-default-features --example offline_packet
 
 ## Public API
 
@@ -36,19 +49,29 @@ The stable contract covers the documented offline SDK subset only. See the [cust
 
 ## Offline compatibility checks
 
-Run `cargo xtask check-downstream` from the repository root with dependencies cached. It builds a separate consumer with only the public `rscapy` dependency, first without default features and then with scripting enabled. Both configurations run the two-byte custom codec example and the packed-field extension tests, including profile restoration, invalid registration, bit offsets and wire round trips. This checks local path compatibility, not installation from a package registry.
+Run `cargo xtask check-downstream` from the repository root with dependencies cached. It builds a separate consumer with only the public `rscapy-sdk` dependency, first without default features and then with scripting enabled. Both configurations run the two-byte custom codec example and the packed-field extension tests, including profile restoration, invalid registration, bit offsets and wire round trips. This checks local path compatibility, not installation from a package registry.
 
 ## Publication
 
-Internal path dependencies include exact
-workspace version requirements.
+The workspace defaults to `publish = false`. The four named packages and nine component dependencies opt in to `crates-io`. The placeholders `rscapy-protocols`, `rscapy-contrib` and the development tool `xtask` stay unpublished. Optional SDK dependencies also need registry versions.
 
-Publication is disabled for every workspace crate.
+Dependency layers (members of the same layer may be published in either order):
 
-The standard and contributed protocol crates
-are reserved extension locations, not complete
-protocol ecosystems.
+1. `rscapy-core`, `rscapy-fields`, `rscapy-io`, `rscapy-session`
+2. `rscapy-registry`, `rscapy-pcap`
+3. `rscapy-engine`, `rscapy-packet`
+4. `rscapy-script`
+5. `rscapy-shell`, `rscapy-sdk`
+6. `rscapy-tui`
+7. `rscapy`
 
-Registry availability, licensing, dependency
-publication order and normalized package builds
-must be verified before crates.io publication.
+From a clean checkout with current stable Cargo and libpcap development files, verify the entire dependency graph together:
+
+```sh
+cargo publish --locked --registry crates-io --dry-run \
+  -p rscapy-core -p rscapy-fields -p rscapy-io -p rscapy-session \
+  -p rscapy-registry -p rscapy-pcap -p rscapy-engine -p rscapy-packet \
+  -p rscapy-script -p rscapy-shell -p rscapy-tui -p rscapy-sdk -p rscapy
+```
+
+Review the normalized archives and license texts. For an authorized release only, authenticate with `cargo login` in a private terminal and repeat without `--dry-run`. Cargo orders the exact-version dependencies before their dependents. If a batch stops, verify ownership and versions on crates.io before resuming with only the unpublished packages. Published versions are immutable.

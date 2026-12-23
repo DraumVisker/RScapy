@@ -193,7 +193,7 @@ for limits, intentional differences and pending work.
 
 ## SDK
 
-    cargo run --locked -p rscapy --no-default-features --example offline_packet
+    cargo run --locked -p rscapy-sdk --no-default-features --example offline_packet
 
 The offline SDK does not require the terminal UI.
 

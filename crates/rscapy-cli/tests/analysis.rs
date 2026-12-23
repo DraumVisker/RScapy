@@ -1,9 +1,6 @@
 use std::{fs, process::Command};
 
-const CAPTURE: &str = concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/../../fixtures/pcap/analysis-arp.pcap"
-);
+const CAPTURE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/analysis-arp.pcap");
 const ARP: &str = "0001080006040001020000000001c000020a000000000000c0000201";
 
 fn run(args: &[&str], success: bool) -> String {

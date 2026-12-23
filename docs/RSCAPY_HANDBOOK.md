@@ -9,7 +9,7 @@ RScapy is a native Rust implementation of selected Scapy workflows, with a Rust 
 
 ## Install and run
 
-Install the CLI with **Cargo**. The project is not published on crates.io. With a current stable Rust toolchain (Rust 2024) and libpcap development files installed, run:
+Install the CLI with **Cargo**. The CLI and [Rust SDK](development/SDK_RELEASE_GUIDE.md) are separate packages. Once published, use `cargo install rscapy --locked` for the CLI and `cargo add rscapy-sdk` for the library. With a current stable Rust toolchain (Rust 2024) and libpcap development files installed, run:
 
 ```sh
 cargo install --locked --git https://github.com/DraumVisker/RScapy.git --tag v1.0.0 --bin rscapy rscapy-cli
@@ -17,7 +17,7 @@ rscapy --version
 rscapy --help
 ```
 
-The Cargo package is `rscapy-cli`; the installed command is `rscapy`. Run `rscapy` with no arguments to open the Dracula workspace. If the command is not found, add the Cargo installation directory (normally `~/.cargo/bin`) to `PATH`.
+The original Git tag calls the application package `rscapy-cli`. The registry package and installed command are both `rscapy`. Run `rscapy` with no arguments to open the Dracula workspace. If the command is not found, add the Cargo installation directory (normally `~/.cargo/bin`) to `PATH`.
 
 **Linux prerequisites:** on Debian or Ubuntu install `build-essential`, `pkg-config`, and `libpcap-dev`; on Arch Linux install `base-devel`, `pkgconf`, and `libpcap`. Cargo installs Rust dependencies, not these system packages. Clippy and rustfmt are needed only for development checks.
 
@@ -183,11 +183,11 @@ The decoder reads selected RadioTap v0 fields with alignment and extended presen
 
 ## Use the Rust SDK
 
-The public entry point is `rscapy`, not the terminal crates. In a separate Cargo project's dependency table, adjust the relative path to your checkout:
+Add the `rscapy-sdk` package and import its library as `rscapy`. In a separate Cargo project's dependency table, adjust the relative path to your checkout:
 
 ```toml
 [dependencies]
-rscapy = { path = "../RScapy/crates/rscapy", default-features = false }
+rscapy-sdk = { path = "../RScapy/crates/rscapy", default-features = false }
 ```
 
 This selects the minimal offline SDK. Defaults enable `network-io` (native backends), `pcap` (capture files), `sessions` (flow tracking/reassembly) and `scripting` (Rhai, also enables network I/O dependencies). Add `features = ["pcap"]` inside the dependency entry for capture files alone. Building a feature does not grant OS permissions.
@@ -207,8 +207,8 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
 For construction, run the [complete offline example](../crates/rscapy/examples/offline_packet.rs):
 
 ```sh
-cargo run --locked -p rscapy --no-default-features --example offline_packet
-cargo doc --locked -p rscapy --all-features --no-deps
+cargo run --locked -p rscapy-sdk --no-default-features --example offline_packet
+cargo doc --locked -p rscapy-sdk --all-features --no-deps
 ```
 
 The example creates typed `Fields`, pushes IPv4 and UDP into a `PacketDraft`, sets a payload and builds using `WirePolicy::default()`. Expect 38 bytes with UDP at offset 20, length 8. Open `target/doc/rscapy/index.html` for the local API. Use `Packet::from_bytes` for standard decoding and the configured catalog for local extensions. `PacketDocument` separates original bytes and metadata from edits.
@@ -218,7 +218,7 @@ The example creates typed `Fields`, pushes IPv4 and UDP into a `PacketDraft`, se
 Run [custom_protocol.rs](../crates/rscapy/examples/custom_protocol.rs) unchanged first. It uses only `rscapy::prelude::*` and requires no capture or networking feature.
 
 ```sh
-cargo run --locked -p rscapy --no-default-features --example custom_protocol
+cargo run --locked -p rscapy-sdk --no-default-features --example custom_protocol
 ```
 
 Expected: `sample: round trip OK, value=42`. Use the example as the starting point for your own consumer's `src/main.rs`.
@@ -277,13 +277,13 @@ assert_eq!(worker.wait()?, Some(FieldValue::Unsigned(42)));
 
 | Crate group | Responsibility |
 |---|---|
-| `rscapy` | Public SDK facade and prelude |
+| `rscapy-sdk` | Public SDK facade and prelude |
 | `rscapy-core`, `rscapy-fields`, `rscapy-registry` | Shared types, limits, field definitions and protocol contracts |
 | `rscapy-packet` | Packet model, catalog, pipeline, standard codecs, drafts and analysis |
 | `rscapy-protocols`, `rscapy-contrib` | Extension locations, not complete protocol collections |
 | `rscapy-pcap`, `rscapy-io`, `rscapy-session` | Capture files, transport backends and bounded flow/reassembly utilities |
 | `rscapy-engine`, `rscapy-script` | Execution infrastructure and Rhai bindings |
-| `rscapy-shell`, `rscapy-tui`, `rscapy-cli` | Shell state, terminal interfaces and executable |
+| `rscapy-shell`, `rscapy-tui`, `rscapy` | Shell state, terminal interfaces and executable |
 | `xtask` | Development tooling |
 
 Implement behavior once in Rust, then expose it to scripting and interfaces. Avoid writing a second parser in the CLI or TUI.
@@ -300,12 +300,12 @@ cargo check --locked --workspace --all-targets
 cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked --workspace --all-targets
 cargo test --locked --workspace --doc
-cargo test --locked -p rscapy --no-default-features
-cargo test --locked -p rscapy --no-default-features --features network-io
-cargo test --locked -p rscapy --no-default-features --features pcap
-cargo test --locked -p rscapy --no-default-features --features sessions
-cargo test --locked -p rscapy --no-default-features --features scripting
-cargo test --locked -p rscapy --all-features
+cargo test --locked -p rscapy-sdk --no-default-features
+cargo test --locked -p rscapy-sdk --no-default-features --features network-io
+cargo test --locked -p rscapy-sdk --no-default-features --features pcap
+cargo test --locked -p rscapy-sdk --no-default-features --features sessions
+cargo test --locked -p rscapy-sdk --no-default-features --features scripting
+cargo test --locked -p rscapy-sdk --all-features
 cargo build --locked --workspace --release
 ```
 

@@ -43,25 +43,25 @@ jobs:
         run: cargo +stable test --locked --workspace --doc
 
       - name: Offline SDK feature matrix
-        run: cargo +stable test --locked -p rscapy --no-default-features
+        run: cargo +stable test --locked -p rscapy-sdk --no-default-features
 
       - name: Individual SDK features
         run: |
           for feature in network-io pcap sessions scripting; do
-            cargo +stable test --locked -p rscapy --no-default-features --features "$feature" || exit 1
+            cargo +stable test --locked -p rscapy-sdk --no-default-features --features "$feature" || exit 1
           done
 
       - name: All SDK features
-        run: cargo +stable test --locked -p rscapy --all-features
+        run: cargo +stable test --locked -p rscapy-sdk --all-features
 
       - name: Standalone offline SDK example
-        run: cargo +stable run --locked -p rscapy --no-default-features --example offline_packet
+        run: cargo +stable run --locked -p rscapy-sdk --no-default-features --example offline_packet
 
       - name: Offline protocol extension contract
-        run: cargo +stable run --locked -p rscapy --no-default-features --example custom_protocol
+        run: cargo +stable run --locked -p rscapy-sdk --no-default-features --example custom_protocol
 
       - name: Protocol extension with scripting
-        run: cargo +stable run --locked -p rscapy --all-features --example custom_protocol
+        run: cargo +stable run --locked -p rscapy-sdk --all-features --example custom_protocol
 
       - name: Independent SDK consumer (offline and scripting)
         timeout-minutes: 6
@@ -83,7 +83,7 @@ jobs:
           if-no-files-found: error
 
       - name: Public facade documentation
-        run: cargo +stable doc --locked -p rscapy --no-deps --all-features
+        run: cargo +stable doc --locked -p rscapy-sdk --no-deps --all-features
 
       - name: Release build
         run: cargo +stable build --locked --workspace --release
@@ -97,7 +97,7 @@ jobs:
           set -euo pipefail
           root=$(mktemp -d "$RUNNER_TEMP/rscapy-install.XXXXXXXX")
           version=$(cargo +stable metadata --locked --offline --no-deps --format-version 1 |
-            jq -er '.packages[] | select(.name == "rscapy-cli") | .version')
+            jq -er '.packages[] | select(.name == "rscapy") | .version')
           install -Dm755 target/release/rscapy "$root/bin/rscapy"
           install -Dm644 fixtures/pcap/analysis-arp.pcap "$root/fixture.pcap"
           sha256sum target/release/rscapy | sed 's|target/release/|bin/|' > "$root/SHA256SUMS"
@@ -144,7 +144,7 @@ jobs:
           sha256sum --check SHA256SUMS
           tar xzf rscapy-source.tar.gz
           version=$(cargo metadata --manifest-path rscapy/Cargo.toml --locked --offline --no-deps --format-version 1 |
-            jq -er '.packages[] | select(.name == "rscapy-cli") | .version')
+            jq -er '.packages[] | select(.name == "rscapy") | .version')
           if [[ $GITHUB_REF == refs/tags/* ]]; then
             test "$GITHUB_REF_NAME" = "v$version"
           fi

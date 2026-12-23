@@ -3,7 +3,7 @@
 From the workspace root, with stable Rust, GNU `timeout` and locked dependencies already cached:
 
 ```sh
-timeout 120s cargo bench --locked --offline -p rscapy --no-default-features --bench framework
+timeout 120s cargo bench --locked --offline -p rscapy-sdk --no-default-features --bench framework
 ```
 
 The timeout covers compilation and execution. This `harness = false` target uses only the SDK and the standard library. It opens no sockets and needs no capture files or privileges.
@@ -67,13 +67,13 @@ Run the resulting `recording_pipeline` test executable with `--exact bounded_rec
 `seeded_wire_inputs_respect_catalog_limits_and_layer_bounds` replays 1,024 seeded inputs per registered root through the public SDK. It cycles through lengths 0–129 bytes with a 128-byte packet and payload budget and an eight-layer limit. Oversized inputs must fail with a resource-limit error before decoding. For accepted inputs it checks layer count, payload length and checked layer ends against the supplied slice. A decoder may reject malformed input. This is bounded randomized regression coverage, not a coverage-guided fuzzing run.
 
 ```sh
-cargo test --locked --offline -p rscapy --no-default-features --test foundation_tests seeded_wire_inputs_respect_catalog_limits_and_layer_bounds
+cargo test --locked --offline -p rscapy-sdk --no-default-features --test foundation_tests seeded_wire_inputs_respect_catalog_limits_and_layer_bounds
 ```
 
 ### Deterministic mutation corpus
 
 ```sh
-cargo test --locked --offline -p rscapy --no-default-features --test foundation_tests
+cargo test --locked --offline -p rscapy-sdk --no-default-features --test foundation_tests
 cargo test --locked --offline -p rscapy-pcap --test recording_pipeline
 ```
 

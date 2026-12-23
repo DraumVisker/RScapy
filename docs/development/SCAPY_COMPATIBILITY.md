@@ -43,7 +43,7 @@ Generate the local API inventory and run the offline compatibility checks from t
 
 ```sh
 cargo run --locked --quiet -p rscapy-script --example command_inventory
-cargo test --locked -p rscapy --no-default-features --test generic_sdk_tests
+cargo test --locked -p rscapy-sdk --no-default-features --test generic_sdk_tests
 cargo test --locked -p rscapy-script --test scapy_offline_tests
 cargo test --locked -p rscapy-pcap --test collection_tests
 ```

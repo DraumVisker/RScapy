@@ -1,14 +1,17 @@
 [package]
 license.workspace = true
 authors.workspace = true
-publish.workspace = true
-name = "rscapy"
+publish = ["crates-io"]
+name = "rscapy-sdk"
 version.workspace = true
 edition.workspace = true
 repository.workspace = true
 keywords.workspace = true
 categories.workspace = true
 description = "Native Rust packet manipulation and protocol framework"
+
+[lib]
+name = "rscapy"
 
 [features]
 default = ["network-io", "pcap", "sessions", "scripting"]

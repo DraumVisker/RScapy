@@ -12,7 +12,7 @@ Run:
 After the workspace dependencies are cached, validate the SDK in a separate Cargo workspace and measure the offline baseline:
 
     cargo xtask check-downstream
-    cargo bench --locked --offline -p rscapy --no-default-features --bench framework
+    cargo bench --locked --offline -p rscapy-sdk --no-default-features --bench framework
 
 See [benchmark methodology](BENCHMARKS.md). Review `cargo audit` findings separately; a successful exit can still include soundness and maintenance warnings.
 

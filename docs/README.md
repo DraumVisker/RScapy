@@ -3,6 +3,11 @@
 **Native Rust Packet Manipulation, Dissection & Network Analysis Framework**
 
 [![Latest release](https://img.shields.io/github/v/release/DraumVisker/RScapy?label=release)](https://github.com/DraumVisker/RScapy/releases/latest)
+[![crates.io application](https://img.shields.io/crates/v/rscapy?label=app&logo=rust)](https://crates.io/crates/rscapy)
+[![Application downloads](https://img.shields.io/crates/d/rscapy?label=app%20downloads)](https://crates.io/crates/rscapy)
+[![crates.io SDK](https://img.shields.io/crates/v/rscapy-sdk?label=SDK&logo=rust)](https://crates.io/crates/rscapy-sdk)
+[![SDK downloads](https://img.shields.io/crates/d/rscapy-sdk?label=SDK%20downloads)](https://crates.io/crates/rscapy-sdk)
+[![SDK documentation](https://docs.rs/rscapy-sdk/badge.svg)](https://docs.rs/rscapy-sdk/latest/rscapy/)
 ![Language](https://img.shields.io/badge/language-Rust-orange)
 [![Status: stable offline](https://img.shields.io/badge/status-stable%20%28offline%29-brightgreen)](development/RELEASE_SCOPE.md)
 ![Live networking: experimental](https://img.shields.io/badge/live%20networking-experimental-orange)
@@ -87,7 +92,14 @@ This screenshot confirms the field-to-byte display for the illustrated packet; i
 
 ### Install with Cargo
 
-RScapy is not published on crates.io. Install the CLI directly from the repository with a current stable Rust toolchain (Rust 2024), a C linker, pkg-config, and libpcap development files:
+Use current stable Rust (edition 2024), a C linker, pkg-config and libpcap development files. The registry packages are prepared but not yet published. Until publication, the registry badges may be unavailable. After publication, install the application with Dracula:
+
+```sh
+cargo install rscapy --locked
+rscapy
+```
+
+For the original GitHub release, use its historical package name `rscapy-cli`:
 
 ```sh
 cargo install --locked --git https://github.com/DraumVisker/RScapy.git --tag v1.0.0 --bin rscapy rscapy-cli
@@ -324,11 +336,11 @@ Only callable functionality is intended for public help and completion. The tabl
 
 ## Rust SDK and extensions
 
-Use the `rscapy` facade and `rscapy::prelude::*` from a Rust application. The minimal SDK does not require the terminal UI, live capture, or scripting. Run both examples from this checkout:
+After registry publication, run `cargo add rscapy-sdk` in your Rust project. The library keeps the import `use rscapy::prelude::*;`. The `rscapy` package is the application, not the SDK. See the [SDK guide](development/SDK_RELEASE_GUIDE.md) for registry and local dependency options. The minimal SDK does not require the terminal UI, live capture, or scripting. Run both examples from this checkout:
 
 ```sh
-cargo run --locked -p rscapy --no-default-features --example offline_packet
-cargo run --locked -p rscapy --no-default-features --example custom_protocol
+cargo run --locked -p rscapy-sdk --no-default-features --example offline_packet
+cargo run --locked -p rscapy-sdk --no-default-features --example custom_protocol
 ```
 
 | Cargo feature | Adds |
@@ -362,7 +374,7 @@ cargo check --locked --workspace --all-targets
 cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked --workspace --all-targets
 cargo test --locked --workspace --doc
-cargo doc --locked -p rscapy --all-features --no-deps
+cargo doc --locked -p rscapy-sdk --all-features --no-deps
 ```
 
 | Reference | What to read |

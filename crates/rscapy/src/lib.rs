@@ -1,5 +1,4 @@
-//! Native public API of the RScapy framework.
-
+#![doc = include_str!("../README.md")]
 #![forbid(unsafe_code)]
 
 pub use rscapy_core as core;

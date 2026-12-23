@@ -1604,21 +1604,6 @@ dependencies = [
 name = "rscapy"
 version = "1.0.0"
 dependencies = [
- "rscapy-core",
- "rscapy-engine",
- "rscapy-fields",
- "rscapy-io",
- "rscapy-packet",
- "rscapy-pcap",
- "rscapy-registry",
- "rscapy-script",
- "rscapy-session",
-]
-
-[[package]]
-name = "rscapy-cli"
-version = "1.0.0"
-dependencies = [
  "rscapy-packet",
  "rscapy-pcap",
  "rscapy-script",
@@ -1697,6 +1682,21 @@ dependencies = [
  "rscapy-packet",
  "rscapy-pcap",
  "tempfile",
+]
+
+[[package]]
+name = "rscapy-sdk"
+version = "1.0.0"
+dependencies = [
+ "rscapy-core",
+ "rscapy-engine",
+ "rscapy-fields",
+ "rscapy-io",
+ "rscapy-packet",
+ "rscapy-pcap",
+ "rscapy-registry",
+ "rscapy-script",
+ "rscapy-session",
 ]
 
 [[package]]

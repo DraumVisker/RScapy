@@ -8,7 +8,7 @@ work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 platform=x86_64-unknown-linux-gnu
 cargo metadata --offline --locked --format-version 1 --filter-platform "$platform" > "$work/meta.json"
-version=$(jq -er '.packages[] | select(.name == "rscapy-cli" and .source == null) | .version' "$work/meta.json")
+version=$(jq -er '.packages[] | select(.name == "rscapy" and .source == null) | .version' "$work/meta.json")
 [[ $(target/release/rscapy --version) == "RScapy $version" ]]
 name="rscapy-$version-$platform"
 app="$work/$name"
@@ -16,7 +16,7 @@ install -Dm755 target/release/rscapy "$app/bin/rscapy"
 cp LICENSE-MIT LICENSE-APACHE docs/SECURITY.md docs/development/RELEASE_SCOPE.md "$app/"
 
 # Use the actual CLI graph, not the full workspace or test dependencies.
-cargo tree --offline --locked --target "$platform" -p rscapy-cli -e normal,build --prefix none --no-dedupe |
+cargo tree --offline --locked --target "$platform" -p rscapy -e normal,build --prefix none --no-dedupe |
     awk '$2 ~ /^v/ {print $1 "-" substr($2,2)}' | sort -u > "$work/ids"
 jq -er --rawfile ids "$work/ids" '
     (.packages | map({key: (.name + "-" + .version), value: .}) | from_entries) as $packages |

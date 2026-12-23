@@ -47,6 +47,6 @@ RScapy uses native Rust and Rhai, not Python. This release supports selected Sca
 
 ## Rust SDK and extensions
 
-- **Standalone:** The `rscapy` facade and prelude support offline packet work without the TUI or default features. Defaults are `network-io`, `pcap`, `sessions` and `scripting`; `scripting` enables `network-io`.
+- **Standalone:** The `rscapy-sdk` package, its `rscapy` facade and prelude support offline packet work without the TUI or default features. Defaults are `network-io`, `pcap`, `sessions` and `scripting`; `scripting` enables `network-io`.
 - **Extension points:** Implement `Protocol`, register it with a `Catalog`, define field schemas, constraints, metadata and spans, and configure layer or UDP port bindings. Separate `TcpBindings` can promote complete segments, not arbitrary streams. The SDK also exposes checked pipelines, resource limits, capture and transmission backend traits, and cancellable workers. `FrameworkWorkerExt::spawn_worker` passes a selected configuration to a task without changing the parent thread.
 - **Partial:** `rscapy-protocols` and `rscapy-contrib` are extension locations, not complete protocol collections. These extension locations are outside the stable contract.

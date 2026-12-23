@@ -1,5 +1,5 @@
 [alias]
-rscapy = "run --package rscapy-cli --bin rscapy --"
+rscapy = "run --package rscapy --bin rscapy --"
 check-all = "check --workspace --all-targets"
 test-all = "test --workspace --all-targets"
 lint-all = "clippy --workspace --all-targets -- -D warnings"

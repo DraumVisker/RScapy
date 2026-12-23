@@ -76,9 +76,9 @@ version = "0.0.0"
 edition = "2024"
 publish = false
 [dependencies]
-rscapy = { path = "../../crates/rscapy", default-features = false }
+rscapy-sdk = { path = "../../crates/rscapy", default-features = false }
 [features]
-scripting = ["rscapy/scripting"]
+scripting = ["rscapy-sdk/scripting"]
 "#,
         )?;
         for scripting in [false, true] {
