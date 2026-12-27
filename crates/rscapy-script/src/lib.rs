@@ -23,6 +23,7 @@ pub mod common_api;
 mod ipv4_tools;
 mod layer_rules;
 mod offline_tools;
+mod scapy_views;
 
 pub mod composition_api;
 

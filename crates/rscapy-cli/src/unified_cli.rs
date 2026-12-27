@@ -72,6 +72,8 @@ pub fn execute(args: &[String]) -> Result<(), String> {
         Some("unified-help") => {
             println!("protocol-list");
             println!("protocol-info NAME");
+            println!("script-eval [--scapy-views] SCRIPT");
+            println!("--scapy-views  Open Dracula with Scapy-style script views");
             println!("inspect-unified PROTOCOL HEX");
             println!("decode-options tcp HEX");
             println!("decode-options ipv4 HEX");
@@ -379,15 +381,21 @@ pub fn workbench_command(args: &[String]) -> Result<(), String> {
 }
 
 pub fn native_script(args: &[String]) -> Result<(), String> {
-    let [source] = args else {
-        return Err("Usage: script-eval SCRIPT".into());
+    let (source, scapy) = match args {
+        [source] if source != "--scapy-views" => (source, false),
+        [option, source] if option == "--scapy-views" => (source, true),
+        _ => return Err("Usage: script-eval [--scapy-views] SCRIPT".into()),
     };
 
     if source.len() > 262144 {
         return Err("Script size limit exceeded".into());
     }
 
-    let mut runtime = rscapy_script::evaluator::ScriptEngine::new();
+    let mut runtime = if scapy {
+        rscapy_script::evaluator::ScriptEngine::with_scapy_views()
+    } else {
+        rscapy_script::evaluator::ScriptEngine::new()
+    };
 
     let result = runtime.eval(source).map_err(|error| error.to_string())?;
 

@@ -71,6 +71,38 @@ impl Rules {
 }
 
 pub(crate) fn register(engine: &mut Engine) {
+    use rscapy_packet::generic_engine::PacketDraft;
+    engine.register_fn(
+        "packet_draft",
+        |p: &mut NativePacket, rules: Rules| -> Result<PacketDraft> {
+            Ok(PacketDraft::from_wire(
+                &rules.catalog()?,
+                p.protocol(),
+                p.bytes(),
+            )?)
+        },
+    );
+    engine.register_fn(
+        "build_wire",
+        |draft: &mut PacketDraft, mode: &str, rules: Rules| -> Result<rhai::Blob> {
+            Ok(draft
+                .build(&rules.catalog()?, crate::generic_api::policy(mode)?)?
+                .bytes)
+        },
+    );
+    engine.register_fn(
+        "apply_draft",
+        |p: &mut NativePacket, draft: PacketDraft, rules: Rules| -> Result<()> {
+            let built = draft.build(
+                &rules.catalog()?,
+                rscapy_packet::wire::WirePolicy::default(),
+            )?;
+            if built.protocol != p.protocol() {
+                return Err("Draft root protocol differs from packet".into());
+            }
+            Ok(p.apply_structured_bytes(built.bytes)?)
+        },
+    );
     engine.register_type_with_name::<Rules>("LayerRules");
     engine.register_fn(
         "bind_layers",

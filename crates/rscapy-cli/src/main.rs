@@ -38,8 +38,13 @@ fn load_profile(path: &str) -> Result<rscapy_packet::standard::framework::Framew
 }
 
 fn dispatch(arguments: &[String]) -> std::process::ExitCode {
-    if arguments.is_empty() {
-        match rscapy_tui::unified_runtime::launch() {
+    if arguments.is_empty() || matches!(arguments, [arg] if arg == "--scapy-views") {
+        let result = if arguments.is_empty() {
+            rscapy_tui::unified_runtime::launch()
+        } else {
+            rscapy_tui::unified_runtime::launch_with_scapy_views()
+        };
+        match result {
             Ok(()) => std::process::exit(0),
             Err(error) => {
                 eprintln!("RScapy TUI: {error}");

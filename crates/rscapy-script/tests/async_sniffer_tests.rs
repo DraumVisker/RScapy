@@ -195,3 +195,38 @@ fn discoverable_lifecycle() {
         assert!(api_inventory::user_help_topic(&name).is_ok());
     }
 }
+
+#[test]
+fn stored_callbacks_share_one_budget_per_submission() {
+    let (_dir, setup) = fixture(32);
+    let setup = setup
+        + r#"
+        fn work(p) { let total=0; for i in 0..2000 { total += i; } total > 0 }
+        let small=AsyncSniffer(#{offline:path, count:1, lfilter:Fn("work")});
+        let large=AsyncSniffer(#{offline:path, lfilter:Fn("work")});
+    "#;
+    let single = "small.start(); small.count";
+    let repeated = "for i in 0..32 { small.start(); }";
+    let mut rt = InteractiveRuntime::new();
+    let init = rt.submit(&setup);
+    assert!(init.success, "{}", init.output);
+    assert_eq!(rt.submit(single).output.trim(), "1");
+    for script in ["large.start()", repeated] {
+        let failure = rt.submit(script);
+        assert!(
+            !failure.success && failure.output.contains("terminated"),
+            "{}",
+            failure.output
+        );
+        assert!(!rt.network_armed());
+        assert_eq!(rt.submit(single).output.trim(), "1");
+    }
+    assert_eq!(rt.submit("large.status()").output.trim(), "Failed");
+    let mut engine = ScriptEngine::new();
+    let _ = engine.eval(&setup).unwrap();
+    for script in ["large.start()", repeated] {
+        let err = engine.eval(script).unwrap_err();
+        assert!(err.contains("terminated"), "{err}");
+        assert_eq!(engine.eval(single).unwrap().as_int().unwrap(), 1);
+    }
+}

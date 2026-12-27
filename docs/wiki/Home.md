@@ -1,6 +1,6 @@
 # Learning RScapy: a practical handbook
 
-Build a packet, inspect its fields, and compare it with a saved capture. All examples below run offline. RScapy is a Rust framework with an embedded Rhai editor, not a Python Scapy interpreter. Version 1.0.0 has partial protocol and API coverage.
+Build a packet, inspect its fields, and compare it with a saved capture. All examples below run offline. RScapy is a Rust framework with an embedded Rhai editor, not a Python Scapy interpreter. Protocol and scripting coverage are partial. The [compatibility guide](../development/SCAPY_COMPATIBILITY.md) separates unreleased source features, including `--scapy-views`, from installed releases.
 
 ## Start here
 

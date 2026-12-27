@@ -2,14 +2,14 @@
 
 RScapy uses native Rust and Rhai, not Python. This release supports selected Scapy-style workflows, not Python source compatibility or full Scapy parity.
 
-**Callable** means an entry point exists on the named interface. **Partial** means only the stated cases are available. See the [generated registry report](COMMANDS.md) for individual entries and statuses. Planned entries are not callable, and registry counts do not measure compatibility.
+**Implemented** refers to the documented RScapy contract, not equivalence to every Scapy argument, protocol or environment. The [runtime contract suite](../../crates/rscapy-script/tests/implemented_contracts.rs) checks each implemented name against synthetic inputs or local queries. **Callable** means an entry point exists on the named interface. **Partial** means only the stated cases are available. See the [generated registry report](COMMANDS.md) for individual entries and statuses. Planned entries are not callable, and registry counts do not measure compatibility.
 
 ## Protocols and packet inspection
 
 - **Callable:** The unified registry covers Ethernet, VLAN, ARP, RARP, IPv4, IPv6, TCP, UDP, ICMP, ICMPv6, DNS, BOOTP, DHCP, DHCPv6 and four IPv6 extension headers: Hop-by-Hop Options, Routing, Fragment and Destination Options. Inspection includes IPv4 and TCP options, DNS message details, field byte ranges, summaries, layer trees, diagnostics and hex dumps.
 - **Callable:** Rust and Rhai expose layer lookup by name, position or occurrence, typed field reads and aliases, payload and parent navigation, and a `Raw` view of trailing payload. Layer snapshots are detached, not mutable references. `show2()` previews standard encoding without committing changes; `sprintf()` supports a bounded formatting subset.
-- **Wi-Fi (partial, decode only):** `radiotap`, `dot11`, `dot11qos`, `dot11beacon`, `dot11proberesp` and `dot11elt` bring the unified registry to 23 entries. Capture link types 105 and 127 select bare 802.11 and RadioTap respectively. Selected RadioTap fields, advertised FCS trailers, MAC addresses, QoS, beacon/probe response parameters and repeated information elements are decoded. Protected payloads stay opaque. No Wi-Fi encoder or decryption. See the [offline walkthrough](../RSCAPY_HANDBOOK.md#inspect-wi-fi-offline).
-- **Partial:** Registration does not imply a complete codec, builder or writable field set. Read aliases do not rename stored fields or editing keys.
+- **Wi-Fi (partial, decode only):** `radiotap`, `dot11`, `dot11qos`, `dot11beacon`, `dot11proberesp` and `dot11elt` bring the unified registry to 24 entries. Capture link types 105 and 127 select bare 802.11 and RadioTap respectively. Selected RadioTap fields, advertised FCS trailers, MAC addresses, QoS, beacon/probe response parameters and repeated information elements are decoded. Protected payloads stay opaque. No Wi-Fi encoder or decryption. See the [offline walkthrough](../RSCAPY_HANDBOOK.md#inspect-wi-fi-offline).
+- **Partial:** Registration does not imply a complete codec, builder or writable field set. Aliases do not rename stored fields. Source builds accept selected aliases and layer names in checked edits.
 
 ## Packet visualization
 
@@ -17,6 +17,7 @@ RScapy uses native Rust and Rhai, not Python. This release supports selected Sca
 - **Directed conversations (partial):** `PacketList.conversations` / `graph-pcap` group observed IPv4, IPv6, ARP, Ethernet and selected 802.11 endpoint pairs with counts, packet indices and transport ports where available. Opposite directions remain separate.
 - **PacketList charts and relations:** Rhai and `chart-pcap` provide numeric plots, adjacent differences, multiple series, size histograms, protocol counts, bandwidth, timelines, bidirectional sequences and Afterglow event paths. These are bounded offline observations, not reconstructed sessions.
 - **Formats:** Text and standalone SVG for all graphs and charts; DOT only for layers, conversations and Afterglow. `Packet.pdfdump` / `Packet.psdump` and the matching CLI commands write single-packet field layouts to new files, not chart conversions.
+- **Unreleased Rhai exports:** Selected charts take `start`, `stride`, `count` and `format` in an option map. `svgdump` and `pngdump` accept `"masked"`; `pdfdump` and `psdump` accept `"layers"` to omit field rows. These modes do not sanitize the source capture.
 - **Dracula:** Alt+G opens a read-only panel with nine views, row selection, pan and zoom. See [visualization examples, controls and limits](../VISUALIZATION.md). The offline SDK exposes `PacketGraph` without default features.
 
 ## Construction and editing
@@ -29,6 +30,8 @@ RScapy uses native Rust and Rhai, not Python. This release supports selected Sca
 
 ## Scripting and terminal interfaces
 
+- **Unreleased views:** `rscapy --scapy-views` (Dracula) and `rscapy script-eval --scapy-views SCRIPT` opt into [selected Rhai defaults](SCAPY_COMPATIBILITY.md#opt-in-script-views). Native views remain the default.
+- **Unreleased native workflows:** Constructor option maps, checked named edits, stepped list slices, filtered layer projections and report callbacks. Explicit `offline` replay accepts supplied packets and collections. `answers`, `sr_memory` and `sr1_memory` cover selected UDP, TCP and ICMPv4 echo exchanges in memory.
 - **Unreleased:** [Offline command extensions](SCAPY_COMPATIBILITY.md#offline-command-examples) include local selectors, bounded IPv4 processing, protocol layouts, hex import, Fletcher-16, byte mutations and PEM conversion. `lsc()` includes descriptions; use `help(name)` for the supported signatures.
 
 - **Rhai:** Resource-limited evaluation, API discovery and help, packet and byte operations, `/` composition, drafts and capture access. `PacketList` holds up to 32 independent packet copies with iteration, indexing, slicing, filtering, layer projection and text reports. Background capture does not provide general asynchronous scripting.
@@ -40,10 +43,11 @@ RScapy uses native Rust and Rhai, not Python. This release supports selected Sca
 
 - **Offline:** Read and write PCAP and PCAPNG, inspect records, replace bytes and retain capture timestamps, wire lengths and link types. `CaptureCollection` accepts regular files up to 64 MiB and holds at most 32 records. A full read rejects excess records; an explicit prefix read selects 1–32. Both collection writers support one file link type per export. Custom roots are opt-in via the SDK's `write_pcap_with_links` / `write_pcapng_with_links` or the active Rhai catalog.
 - **Live capture:** Bounded synchronous capture and background jobs with polling, cancellation and collection. The dashboard adds interface and BPF filter selection, continuous PCAPNG recording, packet preview, received/saved counters and drop statistics where available. The bounded display cache is separate from the archive; truncated frames are retained.
-- **Partial:** Interface discovery, transmission preview and memory transport are available alongside native Ethernet and Linux IPv4 transmission. Live operations depend on backend support and OS privileges; the interactive runtime requires one-shot permission. UDP response matching is offline only. Live request/response is unsupported.
+- **Partial:** Interface discovery, transmission preview and memory transport are available alongside native Ethernet and Linux IPv4 transmission. Live operations depend on backend support and OS privileges; the interactive runtime requires one-shot permission. Response matching is offline only.
 
 ## Sessions and reassembly
 
+- **Unreleased:** Bounded IPv4 fragmentation and reassembly handle copy-flagged options. Rhai preserves recognized Ethernet/VLAN prefixes and separates groups by exact prefix. The Rust `sessions` API takes bare datagrams. Incomplete or conflicting groups remain unresolved; malformed headers can fail the batch.
 - **Callable in Rust:** Flow statistics, bounded fragment buffers, bidirectional TCP flow tracking, sequence ordering, retransmission and overlap checks, FIN/RST observation, expiry and length-prefixed message framing.
 - **Unsupported:** A full TCP endpoint state machine and automatic capture-wide session reconstruction.
 

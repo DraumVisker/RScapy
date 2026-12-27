@@ -61,7 +61,7 @@ fn fields(input: Map) -> ScriptResult<Fields> {
         .collect()
 }
 
-fn policy(name: &str) -> ScriptResult<WirePolicy> {
+pub(crate) fn policy(name: &str) -> ScriptResult<WirePolicy> {
     match name {
         "automatic" => Ok(WirePolicy::default()),
 
@@ -75,6 +75,24 @@ pub fn register(engine: &mut Engine) {
     engine.register_type_with_name::<PacketDraft>("PacketDraft");
 
     engine.register_fn("PacketDraft", PacketDraft::new);
+    engine.register_fn("add_layer", |d: &mut PacketDraft, name: &str| {
+        d.push_layer(catalog()?.as_ref(), name, Fields::new())
+            .map_err(error)
+    });
+    engine.register_fn("insert_layer", |d: &mut PacketDraft, i: INT, name: &str| {
+        d.insert_layer(catalog()?.as_ref(), index(i)?, name, Fields::new())
+            .map_err(error)
+    });
+    engine.register_fn(
+        "replace_layer",
+        |d: &mut PacketDraft, i: INT, name: &str| {
+            d.replace_layer(catalog()?.as_ref(), index(i)?, name, Fields::new())
+                .map_err(error)
+        },
+    );
+    engine.register_fn("build_wire", |d: &mut PacketDraft| -> ScriptResult<Blob> {
+        Ok(d.build(catalog()?.as_ref(), WirePolicy::default())?.bytes)
+    });
 
     engine.register_fn(
         "packet_draft",

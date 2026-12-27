@@ -43,7 +43,7 @@ Bytes and bits outside selected fields are preserved.
 ## Initial integrated protocol adapter
 
 The initial dependency adapter supports IPv4 UDP
-packets without IPv4 options or fragmentation.
+packets with validated options. The adapter derives UDP offsets from IHL and rejects source routing and fragmentation.
 
 Registered rules:
 

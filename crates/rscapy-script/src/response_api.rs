@@ -1,6 +1,6 @@
 use rhai::{Dynamic, Engine, EvalAltResult, INT};
 
-use rscapy_io::{response::udp_flow, transmit::validated::WireKind};
+use rscapy_packet::standard::{boundary, ipv6_extensions};
 
 use crate::{native_packet::NativePacket, packet_list::NativePacketList};
 
@@ -44,27 +44,187 @@ impl ResponseSet {
     }
 }
 
+// Correlate supplied wire images only. Keep the VLAN scope separate from
+// the network endpoints; a reply may use different Ethernet addresses.
+struct Flow<'a> {
+    tags: &'a [u8],
+    src: &'a [u8],
+    dst: &'a [u8],
+    transport: Transport,
+}
+
+enum Transport {
+    Udp(u16, u16),
+    Tcp {
+        src: u16,
+        dst: u16,
+        next: u32,
+        ack: u32,
+        flags: u8,
+    },
+    Echo {
+        reply: bool,
+        id: u16,
+        seq: u16,
+    },
+}
+
+impl<'a> Flow<'a> {
+    fn parse(packet: &'a NativePacket) -> Result<Self, String> {
+        let data = packet.bytes();
+        let bounds = boundary::locate(packet.protocol(), data)?.ok_or("Expected IPv4 or IPv6")?;
+        if bounds.truncated || (bounds.network_offset == 0 && bounds.trailing_bytes != 0) {
+            return Err("IP length mismatch".into());
+        }
+        let tags = if bounds.network_offset == 0 {
+            &[][..]
+        } else {
+            &data[12..bounds.network_offset]
+        };
+        let ip = &data[bounds.network_offset..bounds.captured_end];
+        let (src, dst, proto, body) = if ip[0] >> 4 == 4 {
+            if u16::from_be_bytes([ip[6], ip[7]]) & 0xbfff != 0 {
+                return Err("Invalid or fragmented IPv4".into());
+            }
+            (
+                &ip[12..16],
+                &ip[16..20],
+                ip[9],
+                &ip[rscapy_packet::standard::normalize::ipv4_header_len(ip)?..],
+            )
+        } else {
+            let chain = ipv6_extensions::parse(ip)?;
+            if chain.headers.iter().any(|h| {
+                matches!(
+                    h.kind,
+                    ipv6_extensions::ExtensionKind::Routing
+                        | ipv6_extensions::ExtensionKind::Fragment
+                ) || h.options.iter().any(|o| matches!(o.code, 0xc2 | 0xc9))
+            }) {
+                return Err(
+                    "Unsupported IPv6 routing, fragmentation, home address or jumbo payload".into(),
+                );
+            }
+            (
+                &ip[8..24],
+                &ip[24..40],
+                chain.upper_protocol,
+                chain.upper_payload(ip)?,
+            )
+        };
+        if body.len() < 8 {
+            return Err("Truncated response header".into());
+        }
+        let word = |i: usize| u16::from_be_bytes([body[i], body[i + 1]]);
+        let transport = match proto {
+            17 if usize::from(word(4)) == body.len() => Transport::Udp(word(0), word(2)),
+            6 if body.len() >= 20 => {
+                let size = usize::from(body[12] >> 4) * 4;
+                if !(20..=body.len()).contains(&size) {
+                    return Err("Invalid TCP offset".into());
+                }
+                rscapy_packet::standard::options::parse(&body[20..size])?;
+                let flags = body[13];
+                if (flags & 7).count_ones() > 1 {
+                    return Err("Conflicting TCP SYN, FIN or RST flags".into());
+                }
+                let seq =
+                    u32::from_be_bytes(body[4..8].try_into().map_err(|_| "Missing sequence")?);
+                let ack = u32::from_be_bytes(
+                    body[8..12]
+                        .try_into()
+                        .map_err(|_| "Missing acknowledgment")?,
+                );
+                let next = seq
+                    .wrapping_add((body.len() - size) as u32)
+                    .wrapping_add((flags & 3).count_ones());
+                Transport::Tcp {
+                    src: word(0),
+                    dst: word(2),
+                    next,
+                    ack,
+                    flags,
+                }
+            }
+            1 | 58
+                if body[1] == 0
+                    && matches!(
+                        (src.len(), proto, body[0]),
+                        (4, 1, 0 | 8) | (16, 58, 128 | 129)
+                    ) =>
+            {
+                Transport::Echo {
+                    reply: matches!(body[0], 0 | 129),
+                    id: word(4),
+                    seq: word(6),
+                }
+            }
+            _ => return Err("Malformed or unsupported response transport".into()),
+        };
+        Ok(Self {
+            tags,
+            src,
+            dst,
+            transport,
+        })
+    }
+
+    fn accepts(&self, candidate: &Self) -> bool {
+        if self.src != candidate.dst || self.dst != candidate.src || self.tags != candidate.tags {
+            return false;
+        }
+        use Transport::*;
+        match (&self.transport, &candidate.transport) {
+            (Udp(a, b), Udp(c, d)) => a == d && b == c,
+            (
+                Echo {
+                    reply: false,
+                    id,
+                    seq,
+                },
+                Echo {
+                    reply: true,
+                    id: other,
+                    seq: number,
+                },
+            ) => id == other && seq == number,
+            (
+                Tcp {
+                    src: a,
+                    dst: b,
+                    next,
+                    flags,
+                    ..
+                },
+                Tcp {
+                    src: c,
+                    dst: d,
+                    ack,
+                    flags: reply,
+                    ..
+                },
+            ) => {
+                a == d
+                    && b == c
+                    && flags & 4 == 0
+                    && reply & 16 != 0
+                    && next == ack
+                    && (flags & 18 != 2 || reply & 6 != 0)
+            }
+            _ => false,
+        }
+    }
+}
+
 pub fn answers(response: &NativePacket, request: &NativePacket) -> Result<bool, String> {
-    let request_kind = WireKind::from_protocol(request.protocol())?;
-
-    let response_kind = WireKind::from_protocol(response.protocol())?;
-
-    rscapy_io::response::matches_response(
-        request_kind,
-        request.bytes(),
-        response_kind,
-        response.bytes(),
-    )
+    Ok(Flow::parse(request)?.accepts(&Flow::parse(response)?))
 }
 
 pub fn match_candidates(
     request: &NativePacket,
     candidates: &NativePacketList,
 ) -> Result<ResponseSet, String> {
-    let request_flow = udp_flow(
-        WireKind::from_protocol(request.protocol())?,
-        request.bytes(),
-    )?;
+    let request_flow = Flow::parse(request)?;
 
     let mut result = ResponseSet {
         responses: NativePacketList::default(),
@@ -72,15 +232,10 @@ pub fn match_candidates(
         invalid: 0,
     };
 
-    for index in 0..candidates.len() {
-        let candidate = candidates.get(index)?;
-
-        let flow = WireKind::from_protocol(candidate.protocol())
-            .and_then(|kind| udp_flow(kind, candidate.bytes()));
-
-        match flow {
-            Ok(flow) if request_flow.reversed(&flow) => {
-                result.responses.push(candidate)?;
+    for candidate in candidates.iter() {
+        match Flow::parse(candidate) {
+            Ok(flow) if request_flow.accepts(&flow) => {
+                result.responses.push(candidate.clone())?;
             }
 
             Ok(_) => {
@@ -116,13 +271,13 @@ pub fn register(engine: &mut Engine) {
     engine.register_fn(
         "sr1_memory",
         |request: &mut NativePacket, candidates: NativePacketList| -> ScriptResult<Dynamic> {
-            let result = match_candidates(request, &candidates).map_err(error)?;
-
-            if result.answered() == 0 {
-                Ok(Dynamic::UNIT)
-            } else {
-                Ok(Dynamic::from(result.responses.get(0).map_err(error)?))
+            let flow = Flow::parse(request).map_err(error)?;
+            for candidate in candidates.iter() {
+                if Flow::parse(candidate).is_ok_and(|reply| flow.accepts(&reply)) {
+                    return Ok(Dynamic::from(candidate.clone()));
+                }
             }
+            Ok(Dynamic::UNIT)
         },
     );
 

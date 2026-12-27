@@ -27,6 +27,8 @@ Packet manipulation is the central purpose of RScapy. Packet capture, protocol i
 
 **Version 1.1.0:** 24 registered protocol entries, including six decode-only Wi-Fi entries. New: [RARP requests and replies](RSCAPY_HANDBOOK.md#inspect-rarp-offline) on Ethernet and VLAN.
 
+**Unreleased offline changes (source builds):** Native Rhai remains the default. Use `rscapy --scapy-views` in Dracula or `rscapy script-eval --scapy-views 'hexstr(hex_bytes("4869"))'` for selected Scapy-style defaults. Try the [native replay and fragmentation walkthrough](RSCAPY_HANDBOOK.md#replay-and-fragment-in-memory) for packet edits, filtering and option-aware IPv4 reassembly. These changes do not enable network access or run Python.
+
 **Historical 1.0.0 validation:** [Release validation](https://github.com/DraumVisker/RScapy/actions/runs/51157858880) passed, including 1,109 workspace tests. The [offline benchmark report](development/BENCHMARKS.md) covers packet processing, rendering and synthetic recording. It does not establish live-network capacity or loss-free acquisition.
 
 [Screenshots](#screenshots) · [Quick start](#quick-start) · [Why RScapy?](#why-rscapy) · [Features](#features) · [Protocols](#protocols) · [CLI](#cli-command-index) · [API](#scripting-api-index) · [SDK](#rust-sdk-and-extensions) · [Contributing](#contributing)
@@ -52,7 +54,7 @@ RScapy is designed for network engineers, security researchers, protocol develop
 | Resource controls | Explicit limits for packet operations, collections, decoding and script evaluation | Flexible Python workflows with resource management determined by the selected APIs and application |
 | Visualization | Built-in terminal graphs, field-to-byte dissection panel, standalone SVG, and metadata-only PDF/PS field layouts | Packet graphs, plots and graphical PDF/PS dumps using supported optional dependencies |
 | Protocol extensions | Rust traits, typed schemas, catalog bindings and checked dependency graphs | Extensive Python layer definitions, field classes and bindings |
-| Protocol coverage | Growing registry of 23 entries with partial codec coverage | Much broader and more mature protocol and contributed-layer ecosystem |
+| Protocol coverage | Registry of 24 entries with partial codec coverage | Much broader and more mature protocol and contributed-layer ecosystem |
 | Live request/response | Offline response matching; live request/response not yet implemented | Established live send/receive and answer-matching APIs |
 | Distribution | Native executable and feature-selectable Rust library; Cargo publication currently disabled | Established Python package and ecosystem |
 
@@ -207,7 +209,7 @@ List views accept up to 32 packets and 128 headers. See the [visualization guide
 
 ### Dissection and analysis
 
-- **Layer navigation:** lookup by name, index, or occurrence; first and last layers; payload and parent navigation; detached layer snapshots; a virtual `Raw` view of trailing bytes; and read-only Scapy field aliases.
+- **Layer navigation:** lookup by name, index, or occurrence; first and last layers; payload and parent navigation; detached layer snapshots; a virtual `Raw` view of trailing bytes; and selected Scapy field aliases. Only supported fields are writable.
 - **Inspection:** typed field reads, field descriptions, bit and byte spans, selected-field highlighting, absolute offsets, layer trees, summaries, detailed views, annotated hex dumps, and JSON reports.
 - **Diagnostics:** structural findings, severity levels, offsets, suggested checks, checksum warnings, declared packet boundaries, capture truncation, trailing bytes, and option parsing.
 - **Display helpers:** `show2()` previews standard encoding without committing changes. `sprintf()` supports a bounded formatting subset. Hex utilities convert, compare, and display packet bytes, blobs, and supported stacks.
@@ -227,7 +229,7 @@ List views accept up to 32 packets and 128 headers. See the [visualization guide
 - **Continuous dashboard:** manual interface selection, BPF filter configuration, foreground/background switching, continuous PCAPNG recording, raw previews, packet selection, structured inspection, and display pause/resume.
 - **Recording:** received, saved, and truncated frame counters; kernel drop statistics where available; retention of truncated frames; and a bounded display cache separate from the archive. Hiding or pausing the display does not stop recording. **Ctrl+X** stops capture.
 - **Network backends:** interface discovery, selected interface addresses, transmission preview, in-memory transport, native Ethernet transmission, and Linux IPv4 transmission. Live operations depend on platform support and OS permissions. The interactive runtime requires explicit one-shot authorization.
-- **Offline responses:** UDP flow correlation, answer matching, and bounded response collections. Live request/response is not implemented.
+- **Offline responses:** In-memory candidate matching and bounded response collections. Source builds cover selected UDP, TCP acknowledgment and ICMPv4/ICMPv6 echo cases. Live request/response is not implemented.
 
 Use live features only on networks and systems you are authorized to access. Run the application as a regular user. See the [capture guide](USER_GUIDE.md) and [security policy](SECURITY.md).
 
@@ -308,7 +310,7 @@ Run `rscapy` followed by a command. The CLI, shell, workbench, and Rhai runtime 
 
 The following names come from RScapy's local API registry. They include properties and methods as well as functions. The counts are **not** a percentage of upstream Scapy compatibility. See the [generated command reference](development/COMMANDS.md) for signatures, effects, and availability. Use `api_counts()`, `help("name")`, `ls()`, or `ls(packet)` in Rhai to explore the installed build.
 
-### Implemented commands and properties
+### Selected commands and properties
 
 | Area | Registry names |
 | --- | --- |
@@ -321,7 +323,7 @@ The following names come from RScapy's local API registry. They include properti
 | Lists and captures | `PacketList.clear`, `PacketList.filter`, `PacketList.get`, `PacketList.push`, `PacketList.remove`, `PacketList.slice`, `CaptureCollection.summary` |
 | I/O and responses | `get_if_list`, `send_memory`, `send_preview`, `sniff_cancel`, `sniff_status`, `ResponseSet.responses` |
 
-### Partially supported commands and properties
+### Workflows with input or platform limits
 
 These entries support a subset of inputs, operations, interfaces, or platforms.
 

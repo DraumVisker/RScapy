@@ -131,6 +131,14 @@ pub fn register(engine: &mut Engine) {
 pub fn register_live(engine: &mut Engine, permission: LivePermission) {
     crate::capture_api::register_live(engine, permission.clone());
 
+    register_transmission(engine, permission, transmit);
+}
+
+fn register_transmission(
+    engine: &mut Engine,
+    permission: LivePermission,
+    backend: fn(&[u8], Option<&str>) -> Result<String, String>,
+) {
     let slot = Arc::new(std::sync::Mutex::new(SendSlot::default()));
     for (name, background) in [("send", false), ("send_async", true)] {
         let permission = permission.clone();
@@ -138,7 +146,7 @@ pub fn register_live(engine: &mut Engine, permission: LivePermission) {
         engine.register_fn(
             name,
             move |packet: &mut NativePacket| -> ScriptResult<String> {
-                submit(&permission, &slot, packet, None, background, transmit).map_err(error)
+                submit(&permission, &slot, packet, None, background, backend).map_err(error)
             },
         );
     }
@@ -148,15 +156,7 @@ pub fn register_live(engine: &mut Engine, permission: LivePermission) {
         engine.register_fn(
             name,
             move |packet: &mut NativePacket, iface: &str| -> ScriptResult<String> {
-                submit(
-                    &permission,
-                    &slot,
-                    packet,
-                    Some(iface),
-                    background,
-                    transmit,
-                )
-                .map_err(error)
+                submit(&permission, &slot, packet, Some(iface), background, backend).map_err(error)
             },
         );
     }
@@ -344,5 +344,67 @@ mod tests {
         assert!(!permission.is_armed());
         tx.send(()).unwrap();
         assert!(finish(slot.get_mut().unwrap()).contains("MEMORY"));
+    }
+    #[test]
+    fn all_send_forms_use_the_checked_backend_once() {
+        fn memory(bytes: &[u8], iface: Option<&str>) -> Result<String, String> {
+            let root = match iface {
+                Some("test0") => "ethernet",
+                None => "ipv4",
+                _ => return Err("Unexpected interface".into()),
+            };
+            memory_transmit(&NativePacket::from_bytes(root, bytes.to_vec())?)
+        }
+        let mut engine = Engine::new();
+        crate::native_packet::register(&mut engine);
+        crate::composition_api::register(&mut engine);
+        let permission = LivePermission::default();
+        register_transmission(&mut engine, permission.clone(), memory);
+        let mut scope = rhai::Scope::new();
+        engine
+            .run_with_scope(
+                &mut scope,
+                r#"
+            let ip = (IP("192.0.2.1","192.0.2.2")/UDP(1234,9000)/Raw("Hi")).build();
+            let frame = (Ether()/IP()/UDP()/Raw(blob(32))).build();
+        "#,
+            )
+            .unwrap();
+        for (command, len) in [
+            ("send(ip)", 30),
+            ("send_async(ip)", 30),
+            (r#"sendp(frame,"test0")"#, 74),
+            (r#"sendp_async(frame,"test0")"#, 74),
+        ] {
+            permission.arm();
+            let mut result = engine
+                .eval_with_scope::<String>(&mut scope, command)
+                .unwrap();
+            assert!(!permission.is_armed());
+            if command.contains("async") {
+                assert!(result.starts_with("Submitted"));
+                let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+                loop {
+                    result = engine.eval::<String>("send_status()").unwrap();
+                    if result != "Pending" {
+                        break;
+                    }
+                    assert!(std::time::Instant::now() < deadline);
+                    std::thread::yield_now();
+                }
+            }
+            assert!(
+                result.contains("MEMORY") && result.contains(&format!("Bytes: {len}")),
+                "{result}"
+            );
+            assert_eq!(engine.eval::<String>("send_status()").unwrap(), "Idle");
+            assert!(
+                engine
+                    .run_with_scope(&mut scope, command)
+                    .unwrap_err()
+                    .to_string()
+                    .contains("disabled")
+            );
+        }
     }
 }

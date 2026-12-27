@@ -1,5 +1,6 @@
 use rhai::{Blob, Dynamic, Engine, EvalAltResult, INT};
 
+use rscapy_packet::analysis::scapy;
 use rscapy_packet::standard::{
     construction,
     dependency::ResolutionPolicy,
@@ -8,7 +9,7 @@ use rscapy_packet::standard::{
     unified, workbench,
 };
 
-const MAX_PACKET: usize = 65535;
+use rscapy_packet::byte_engine::MAX_PACKET_BYTES as MAX_PACKET;
 const MAX_DISPLAY: usize = 65536;
 
 type ScriptResult<T> = Result<T, Box<EvalAltResult>>;
@@ -115,6 +116,11 @@ impl NativePacket {
         Ok(bounded(rscapy_packet::analysis::display::summary(&report)))
     }
 
+    pub fn scapy_summary(&self) -> Result<String, String> {
+        let packet = unified::decode(self.protocol(), self.bytes())?;
+        scapy::summary(&packet, self.bytes().len())
+    }
+
     pub fn graph(&self, format: &str) -> Result<String, String> {
         let packet = unified::decode(self.protocol(), self.bytes())?;
         rscapy_packet::analysis::graph::PacketGraph::layers(&packet)?.render(format)
@@ -124,6 +130,11 @@ impl NativePacket {
         let (_, report) = unified::inspect(&self.protocol, self.bytes())?;
 
         Ok(bounded(rscapy_packet::analysis::display::details(&report)))
+    }
+
+    pub fn scapy_show(&self) -> Result<String, String> {
+        let packet = unified::decode(self.protocol(), self.bytes())?;
+        scapy::show(&packet, self.bytes().len())
     }
 
     pub fn show2(&self) -> Result<String, String> {
@@ -140,6 +151,22 @@ impl NativePacket {
         construction::hex(self.bytes())
     }
 
+    /// Detach the payload after the specified decoded header. As on a dissected
+    /// Scapy packet, explicitly decoded length and checksum fields are retained.
+    pub fn remove_payload(&mut self, index: usize) -> Result<(), String> {
+        let decoded = unified::decode(self.protocol(), self.bytes())?;
+        let header = decoded.layers.get(index).ok_or("Unknown header index")?;
+        let end = header
+            .offset
+            .checked_add(header.length)
+            .ok_or("Header end overflow")?;
+        let prefix = self.bytes().get(..end).ok_or("Truncated header")?;
+        if prefix.len() == self.bytes().len() {
+            return Ok(());
+        }
+        self.apply_structured_bytes(prefix.to_vec())
+    }
+
     pub fn modified(&self) -> bool {
         self.document.is_modified()
     }
@@ -153,7 +180,7 @@ impl NativePacket {
 
         let layer = packet.layers.get(layer).ok_or("Unknown layer index")?;
 
-        let field = layer.fields.get(name).ok_or("Unknown field")?;
+        let field = layer.getfieldval(name).ok_or("Unknown field")?;
 
         match field {
             rscapy_fields::value::FieldValue::Unsigned(value) => {
@@ -164,12 +191,78 @@ impl NativePacket {
         }
     }
 
-    pub fn set_field(&mut self, layer: usize, name: &str, value: u128) -> Result<(), String> {
-        if !matches!(self.protocol.as_str(), "ipv4" | "ipv6") {
-            return Err("Structured editing requires raw IP packet".into());
-        }
+    /// Keep the link prefix and any Ethernet padding outside the IP editor.
+    /// A truncated capture cannot be safely normalized into a complete frame.
+    pub(crate) fn edit_ip(
+        &mut self,
+        edit: impl FnOnce(&[u8], usize) -> Result<Vec<u8>, String>,
+    ) -> Result<(), String> {
+        use rscapy_packet::standard::boundary;
+        let bytes = self.bytes();
+        let (start, end, outer) = match self.protocol() {
+            "ipv4" | "ipv6" => {
+                let expected = if self.protocol() == "ipv4" { 4 } else { 6 };
+                if bytes.first().map(|b| b >> 4) != Some(expected) {
+                    return Err("IP version mismatch".into());
+                }
+                let short_capture = self
+                    .metadata()
+                    .wirelen
+                    .is_some_and(|len| len as usize > self.original().len());
+                if (expected == 4 || short_capture)
+                    && boundary::locate(self.protocol(), bytes)?.is_some_and(|b| b.truncated)
+                {
+                    return Err("Incomplete IP datagram".into());
+                }
+                (0, bytes.len(), 0)
+            }
+            "ethernet" => {
+                let bounds =
+                    boundary::locate("ethernet", bytes)?.ok_or("Expected Ethernet IP frame")?;
+                if bounds.truncated {
+                    return Err("Truncated Ethernet payload".into());
+                }
+                let decoded = unified::decode(self.protocol(), bytes)?;
+                let outer = decoded
+                    .layers
+                    .iter()
+                    .position(|l| {
+                        l.offset == bounds.network_offset
+                            && matches!(l.protocol.as_str(), "ipv4" | "ipv6")
+                    })
+                    .ok_or("Missing IP layer")?;
+                (bounds.network_offset, bounds.captured_end, outer)
+            }
+            _ => return Err("Expected IP or Ethernet IP packet".into()),
+        };
 
-        self.document.set_unsigned_ip(layer, name, value)
+        let edited = edit(&bytes[start..end], outer)?;
+        let candidate = if start == 0 {
+            edited
+        } else {
+            [&bytes[..start], &edited, &bytes[end..]].concat()
+        };
+        self.apply_structured_bytes(candidate)
+    }
+
+    pub fn set_field(&mut self, layer: usize, name: &str, value: u128) -> Result<(), String> {
+        self.edit_ip(|data, outer| {
+            let index = layer
+                .checked_sub(outer)
+                .ok_or("Expected IP or transport layer")?;
+            let name = match (data[0] >> 4, index, name) {
+                (6, 0, "hlim") => "hop_limit",
+                (6, 0, "tc") => "traffic_class",
+                (6, 0, "fl") => "flow_label",
+                _ => name,
+            };
+            let edited =
+                rscapy_packet::standard::manipulation::edit_unsigned_ip(data, index, name, value)?;
+            if edited.len() != data.len() {
+                return Err("Field edit would discard wire data".into());
+            }
+            Ok(edited)
+        })
     }
 
     pub fn replace(&mut self, offset: usize, length: usize, data: &[u8]) -> Result<(), String> {
@@ -197,15 +290,13 @@ impl NativePacket {
     }
 
     pub fn normalize(&mut self) -> Result<(), String> {
-        if !matches!(self.protocol.as_str(), "ipv4" | "ipv6") {
-            return Err("Normalization requires raw IP".into());
-        }
-        self.document.normalize_ip()
+        use rscapy_packet::standard::normalize::{self, UdpChecksum};
+        self.edit_ip(|data, _| normalize::normalize(data, UdpChecksum::Calculate))
     }
 
     pub fn resolve(&mut self) -> Result<(), String> {
-        if self.protocol != "ipv4" {
-            return Err("Current dependency resolver requires IPv4 UDP".into());
+        if self.protocol() != "ipv4" || self.bytes().get(9) != Some(&17) {
+            return self.normalize();
         }
         self.document.resolve_ipv4_udp_dependencies(
             ExplicitIpv4Udp::default(),
@@ -287,27 +378,50 @@ pub fn register(engine: &mut Engine) {
 
     engine.register_fn("to_debug", |packet: &mut NativePacket| display(packet));
 
-    engine.register_fn("println", |packet: &mut NativePacket| {
-        println!("{}", display(packet));
-    });
-
-    engine.register_fn("println", |text: &str| {
-        println!("{text}");
-    });
-
-    engine.register_fn("println", |value: INT| {
-        println!("{value}");
-    });
+    engine.register_fn(
+        "println",
+        |ctx: rhai::NativeCallContext, value: Dynamic| -> ScriptResult<()> {
+            // Forward to the configured host sink, including the bounded TUI buffer.
+            ctx.call_fn::<()>("print", (value,))
+        },
+    );
+    engine.register_fn(
+        "println",
+        |ctx: rhai::NativeCallContext| -> ScriptResult<()> { ctx.call_fn::<()>("print", ("",)) },
+    );
 
     engine.register_fn(
         "summary",
         |packet: &mut NativePacket| -> ScriptResult<String> { packet.summary().map_err(error) },
     );
 
+    engine.register_fn("summary", |packet: &mut NativePacket, format: &str| {
+        if format != "scapy" {
+            return Err(error("Expected summary(\"scapy\") or summary()"));
+        }
+        packet.scapy_summary().map_err(error)
+    });
+
     engine.register_fn(
         "show",
         |packet: &mut NativePacket| -> ScriptResult<String> { packet.show().map_err(error) },
     );
+
+    engine.register_fn("show", |packet: &mut NativePacket, format: &str| {
+        if format != "scapy" {
+            return Err(error("Expected show(\"scapy\") or show()"));
+        }
+        packet.scapy_show().map_err(error)
+    });
+
+    engine.register_fn("show", |packet: &mut NativePacket, dump: bool| {
+        if !dump {
+            return Err(error(
+                "Only show(true) is supported; printing is not implicit",
+            ));
+        }
+        packet.scapy_show().map_err(error)
+    });
 
     engine.register_fn(
         "show2",
@@ -362,6 +476,13 @@ pub fn register(engine: &mut Engine) {
 
     engine.register_fn("resolve", |packet: &mut NativePacket| -> ScriptResult<()> {
         packet.resolve().map_err(error)
+    });
+
+    engine.register_fn("remove_payload", |packet: &mut NativePacket| {
+        packet.remove_payload(0).map_err(error)
+    });
+    engine.register_fn("remove_payload", |packet: &mut NativePacket, layer: INT| {
+        packet.remove_payload(position(layer)?).map_err(error)
     });
 
     engine.register_fn("undo", |packet: &mut NativePacket| packet.undo());

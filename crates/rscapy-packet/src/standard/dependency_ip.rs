@@ -40,17 +40,22 @@ fn ip_length(_state: &FieldState, bytes: &[u8]) -> Result<u128, String> {
     Ok(bytes.len() as u128)
 }
 
+// Called only by rules registered after IPv4 header validation.
+fn header_len(bytes: &[u8]) -> usize {
+    usize::from(bytes[0] & 15) * 4
+}
+
 fn udp_length(_state: &FieldState, bytes: &[u8]) -> Result<u128, String> {
     let length = bytes
         .len()
-        .checked_sub(20)
+        .checked_sub(header_len(bytes))
         .ok_or("Invalid UDP boundaries")?;
 
     Ok(length as u128)
 }
 
 fn ip_checksum(state: &FieldState, bytes: &[u8]) -> Result<u128, String> {
-    let mut header = bytes.get(..20).ok_or("Truncated IPv4 header")?.to_vec();
+    let mut header = bytes[..header_len(bytes)].to_vec();
 
     let length = u16::try_from(state.value("ipv4.length")?).map_err(|_| "IPv4 length overflow")?;
 
@@ -62,7 +67,7 @@ fn ip_checksum(state: &FieldState, bytes: &[u8]) -> Result<u128, String> {
 }
 
 fn udp_checksum(state: &FieldState, bytes: &[u8]) -> Result<u128, String> {
-    let mut segment = bytes.get(20..).ok_or("Missing UDP segment")?.to_vec();
+    let mut segment = bytes[header_len(bytes)..].to_vec();
 
     if segment.len() < 8 {
         return Err("Truncated UDP header".into());
@@ -116,8 +121,9 @@ pub fn resolve_ipv4_udp(
         return Err("Invalid IPv4 UDP packet size".into());
     }
 
-    if original[0] != 0x45 || original[9] != 17 {
-        return Err("Expected IPv4 UDP without IPv4 options".into());
+    let header = super::normalize::ipv4_header_len(original)?;
+    if original[9] != 17 || original.len() < header + 8 {
+        return Err("Expected a complete IPv4 UDP header".into());
     }
 
     let fragment = u16::from_be_bytes([original[6], original[7]]);
@@ -177,8 +183,8 @@ pub fn resolve_ipv4_udp(
         &[
             wire_field("ipv4.length", 2),
             wire_field("ipv4.checksum", 10),
-            wire_field("udp.length", 24),
-            wire_field("udp.checksum", 26),
+            wire_field("udp.length", header + 4),
+            wire_field("udp.checksum", header + 6),
         ],
     )?;
 

@@ -30,11 +30,19 @@ pub(crate) fn standard_id(name: &str) -> String {
     match normalized.as_str() {
         "ip" => "ipv4".into(),
         "ether" => "ethernet".into(),
-        "dot1q" => "vlan".into(),
-        "ipv6exthdrhopbyhop" => "ipv6_hop".into(),
-        "ipv6exthdrrouting" => "ipv6_routing".into(),
-        "ipv6exthdrfragment" => "ipv6_fragment".into(),
-        "ipv6exthdrdestopt" => "ipv6_destination".into(),
+        "dot1q" | "802.1q" => "vlan".into(),
+        "802.11" => "dot11".into(),
+        "dhcp options" => "dhcp".into(),
+        "ipv6exthdrhopbyhop" | "ipv6 extension header - hop-by-hop options header" => {
+            "ipv6_hop".into()
+        }
+        "ipv6exthdrrouting" | "ipv6 option header routing" => "ipv6_routing".into(),
+        "ipv6exthdrfragment" | "ipv6 extension header - fragmentation header" => {
+            "ipv6_fragment".into()
+        }
+        "ipv6exthdrdestopt" | "ipv6 extension header - destination options header" => {
+            "ipv6_destination".into()
+        }
         _ => normalized,
     }
 }

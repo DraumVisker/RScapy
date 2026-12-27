@@ -58,6 +58,9 @@ impl LayerSpec {
 #[derive(Debug, Clone)]
 pub struct LayerStack {
     layers: Vec<LayerSpec>,
+    hop_limit: Option<u8>,
+    identification: Option<u16>,
+    tcp: Option<TcpConfig>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -72,7 +75,41 @@ impl LayerStack {
 
         Ok(Self {
             layers: vec![layer],
+            hop_limit: None,
+            identification: None,
+            tcp: None,
         })
+    }
+
+    pub fn ipv4(source: Ipv4Addr, destination: Ipv4Addr, ttl: u8, id: u16) -> Result<Self, String> {
+        let mut stack = Self::new(LayerSpec::Ipv4 {
+            source,
+            destination,
+        })?;
+        stack.hop_limit = Some(ttl);
+        stack.identification = Some(id);
+        Ok(stack)
+    }
+
+    pub fn ipv6(source: Ipv6Addr, destination: Ipv6Addr, hop_limit: u8) -> Result<Self, String> {
+        let mut stack = Self::new(LayerSpec::Ipv6 {
+            source,
+            destination,
+        })?;
+        stack.hop_limit = Some(hop_limit);
+        Ok(stack)
+    }
+
+    pub fn tcp(config: TcpConfig) -> Result<Self, String> {
+        if config.checksum != ChecksumMode::Automatic {
+            return Err("Composition requires automatic TCP checksums".into());
+        }
+        let mut stack = Self::new(LayerSpec::Tcp {
+            source: config.source_port,
+            destination: config.destination_port,
+        })?;
+        stack.tcp = Some(config);
+        Ok(stack)
     }
 
     fn validate_layer(layer: &LayerSpec) -> Result<(), String> {
@@ -133,7 +170,12 @@ impl LayerStack {
             candidate.push(layer.clone());
         }
 
-        Ok(Self { layers: candidate })
+        Ok(Self {
+            layers: candidate,
+            hop_limit: self.hop_limit.or(other.hop_limit),
+            identification: self.identification.or(other.identification),
+            tcp: self.tcp.or(other.tcp),
+        })
     }
 
     pub fn build(&self) -> Result<BuiltPacket, String> {
@@ -208,11 +250,11 @@ impl LayerStack {
                 6,
                 advanced_builder::tcp(
                     network,
-                    TcpConfig {
+                    self.tcp.unwrap_or(TcpConfig {
                         source_port: *source,
                         destination_port: *destination,
                         ..TcpConfig::default()
-                    },
+                    }),
                     &[],
                     payload,
                 )?,
@@ -235,8 +277,8 @@ impl LayerStack {
                         source: *source,
                         destination: *destination,
                         protocol: number,
-                        ttl: 64,
-                        identification: 0,
+                        ttl: self.hop_limit.unwrap_or(64),
+                        identification: self.identification.unwrap_or(0),
                         flags_fragment: 0,
                         checksum: ChecksumMode::Automatic,
                     },
@@ -251,7 +293,13 @@ impl LayerStack {
             } => (
                 "ipv6",
                 0x86dd,
-                advanced_builder::ipv6(*source, *destination, number, 64, &segment)?,
+                advanced_builder::ipv6(
+                    *source,
+                    *destination,
+                    number,
+                    self.hop_limit.unwrap_or(64),
+                    &segment,
+                )?,
             ),
 
             _ => {

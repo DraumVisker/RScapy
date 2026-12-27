@@ -18,7 +18,33 @@ pub fn list() -> Result<Vec<Interface>, String> {
         .map_err(|error| error.to_string())
 }
 
+/// Linux network devices in interface-index order, without libpcap pseudo-devices.
+/// Read the kernel list directly without opening or activating a capture handle.
+#[cfg(target_os = "linux")]
+pub fn system_names() -> Result<Vec<String>, String> {
+    let mut devices = Vec::new();
+    for item in std::fs::read_dir("/sys/class/net").map_err(|e| e.to_string())? {
+        if devices.len() >= 4096 {
+            return Err("Network interface list exceeds 4096 devices".into());
+        }
+        let item = item.map_err(|e| e.to_string())?;
+        let index = std::fs::read_to_string(item.path().join("ifindex"))
+            .map_err(|e| e.to_string())?
+            .trim()
+            .parse::<u32>()
+            .map_err(|_| "Invalid interface index")?;
+        let name = item
+            .file_name()
+            .into_string()
+            .map_err(|_| "Invalid UTF-8 interface name")?;
+        devices.push((index, name));
+    }
+    devices.sort_unstable();
+    Ok(devices.into_iter().map(|(_, name)| name).collect())
+}
+
 pub fn ipv4_address(interface: &str) -> Result<String, String> {
+    validate_interface_name(interface)?;
     let devices = pcap::Device::list().map_err(|error| error.to_string())?;
 
     let device = devices
@@ -57,6 +83,11 @@ pub fn hardware_address(interface: &str) -> Result<String, String> {
         .join(interface)
         .join("address");
 
+    let kind = std::fs::read_to_string(path.with_file_name("type")).map_err(|e| e.to_string())?;
+    // ARPHRD_ETHER and Linux loopback both expose six address octets.
+    if !matches!(kind.trim(), "1" | "772") {
+        return Err("Interface has no supported Ethernet MAC".into());
+    }
     let value = std::fs::read_to_string(path).map_err(|error| error.to_string())?;
 
     let value = value.trim();

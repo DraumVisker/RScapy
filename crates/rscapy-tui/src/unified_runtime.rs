@@ -69,11 +69,15 @@ impl Default for UnifiedApp {
 
 impl UnifiedApp {
     pub fn new() -> Self {
+        Self::with_runtime(InteractiveRuntime::new())
+    }
+
+    fn with_runtime(runtime: InteractiveRuntime) -> Self {
         let mut editor = TextArea::default();
         dracula::editor_style(&mut editor);
 
         Self {
-            runtime: InteractiveRuntime::new(),
+            runtime,
             editor,
             output: String::new(),
             view: View::Editor,
@@ -702,6 +706,17 @@ impl Drop for TerminalGuard {
 }
 
 pub fn launch() -> Result<(), String> {
+    launch_app(UnifiedApp::new())
+}
+
+/// Start the full Dracula workspace with Scapy-compatible script views.
+pub fn launch_with_scapy_views() -> Result<(), String> {
+    let mut app = UnifiedApp::with_runtime(InteractiveRuntime::with_scapy_views());
+    app.status = "Offline runtime ready | Scapy views".into();
+    launch_app(app)
+}
+
+fn launch_app(mut app: UnifiedApp) -> Result<(), String> {
     enable_raw_mode().map_err(|error| error.to_string())?;
 
     let _guard = TerminalGuard;
@@ -712,8 +727,6 @@ pub fn launch() -> Result<(), String> {
     let backend = CrosstermBackend::new(io::stdout());
 
     let mut terminal = Terminal::new(backend).map_err(|error| error.to_string())?;
-
-    let mut app = UnifiedApp::new();
 
     let mut live = crate::live_dashboard::Dashboard::default();
     let mut graph: Option<GraphPanel> = None;
@@ -1393,6 +1406,18 @@ mod advanced_workspace_integration_tests {
 
     use super::*;
     use crossterm::event::KeyEvent;
+
+    #[test]
+    fn scapy_workspace_keeps_native_inspection_and_permissions() {
+        let mut app = UnifiedApp::with_runtime(InteractiveRuntime::with_scapy_views());
+        app.replace_source(
+            r#"let pkt=(IP()/UDP(9000)/Raw("Hi")).build(); hexstr(pkt.slice_bytes(28,2))"#,
+        );
+        app.execute();
+        assert_eq!(app.output().trim(), "48 69  Hi");
+        assert!(app.inspector().contains("ttl"));
+        assert!(!app.runtime.network_armed());
+    }
 
     #[test]
     fn command_popup_selects_capture_view() {

@@ -128,6 +128,30 @@ fn transport(
     Ok(())
 }
 
+/// Validate the header and options used by packet repair and response matching.
+/// The declared length may be shorter than the buffer during repair.
+pub fn ipv4_header_len(packet: &[u8]) -> Result<usize, String> {
+    if packet.len() < 20 || packet[0] >> 4 != 4 {
+        return Err("Invalid or truncated IPv4 header".into());
+    }
+    let header = usize::from(packet[0] & 15) * 4;
+    let options = packet.get(20..header).ok_or("Invalid IPv4 header length")?;
+    if usize::from(u16::from_be_bytes([packet[2], packet[3]])) > packet.len() {
+        return Err("Truncated IPv4 datagram".into());
+    }
+    for option in super::options::parse(options)? {
+        match option.kind {
+            0 if options[option.offset..].iter().any(|&b| b != 0) => {
+                return Err("Invalid IPv4 option padding".into());
+            }
+            // Source routing can change the destination used in the pseudo-header.
+            131 | 137 => return Err("IPv4 source routing requires explicit handling".into()),
+            _ => {}
+        }
+    }
+    Ok(header)
+}
+
 pub fn normalize(original: &[u8], udp_policy: UdpChecksum) -> Result<Vec<u8>, String> {
     if original.is_empty() || original.len() > 65575 {
         return Err("Invalid IP packet size".into());
@@ -137,15 +161,7 @@ pub fn normalize(original: &[u8], udp_policy: UdpChecksum) -> Result<Vec<u8>, St
 
     match packet[0] >> 4 {
         4 => {
-            if packet.len() < 20 {
-                return Err("Truncated IPv4 header".into());
-            }
-
-            let header = usize::from(packet[0] & 15) * 4;
-
-            if header != 20 {
-                return Err("IPv4 options require explicit handling".into());
-            }
+            let header = ipv4_header_len(&packet)?;
 
             let fragment = u16::from_be_bytes([packet[6], packet[7]]);
 

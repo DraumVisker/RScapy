@@ -226,3 +226,53 @@ fn selectors_validate_fields_values_and_collisions() {
         r#"let r=bind_layers("ethernet","udp","ethertype",7);split_layers(r,"ethernet","udp","ethertype",8)"#,
     ]);
 }
+
+#[test]
+fn scoped_wire_rules_and_atomic_draft_edits() {
+    check(
+        r#"
+        let r=bind_layers("ethernet","udp","ethertype",34997);
+        let d=PacketDraft();d.add_layer("udp");d.insert_layer(0,"ethernet");
+        d.replace_layer(1,"udp");
+        let b=d.build_wire("automatic",r);let p=packet("ethernet",b);
+        let imported=p.packet_draft(r);
+        let before=raw(p);imported.setfieldval(1,"sport",1234);p.apply_draft(imported,r);
+        b[12]==136 && b[13]==181 && p.haslayer("udp",r) && !p.haslayer("udp") && raw(p)!=before && p.undo() && raw(p)==before
+    "#,
+    );
+    check(
+        r#"let d=PacketDraft();d.add_layer("ipv4");d.add_layer("udp"); d.build_wire()==d.build_wire("automatic")"#,
+    );
+    reject(&[
+        r#"let d=PacketDraft();d.add_layer("not_a_layer")"#,
+        r#"let d=PacketDraft();d.insert_layer(2,"udp")"#,
+        r#"let d=PacketDraft();d.replace_layer(0,"udp")"#,
+    ]);
+}
+#[test]
+fn seeded_changes_and_gap_boundaries() {
+    check(
+        r#"let b=blob(100);corrupt_bits(b,7,10)==corrupt_bits(b,7,10) && corrupt_bytes(b,6,9)==corrupt_bytes(b,6,9) && b==blob(100)"#,
+    );
+    check(
+        r#"let a=(IP(#{id:3})/UDP()).build();let b=(IP(#{id:5})/UDP()).build();let l=PacketList([a,b]);IPID_count(l,2)==[[3,5]] && IPID_count(l,1)==[[3],[5]] && ls("udp",false)=="udp" && ls("udp",true).contains("sport") && a.get(0,"len")==28"#,
+    );
+    reject(&[
+        "IPID_count(PacketList(),-1)",
+        "IPID_count(PacketList(),65536)",
+        "corrupt_bytes(blob(1),2,7)",
+    ]);
+}
+#[test]
+fn tagged_fragments_are_isolated() {
+    check(
+        r#"
+        let b=raw(IP()/UDP()/Raw(blob(27,1)));
+        let a=packet("ethernet",hex_bytes("ffffffffffff020000000001810000010800")+b);
+        let c=packet("ethernet",hex_bytes("ffffffffffff020000000001810000020800")+b);
+        let x=fragment(a,16);let y=fragment(c,16);
+        let z=defrag(PacketList([x[1],y[0],x[0],x[2]]));
+        z[1].length==1 && raw(z[1][0])==raw(a) && z[2].length==1 && raw(z[2][0])==raw(y[0])
+    "#,
+    );
+}

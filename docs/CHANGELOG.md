@@ -6,9 +6,11 @@ All notable changes to RScapy are documented here.
 
 ## Unreleased
 
-- Add 15 offline Rhai commands for protocol discovery, local layer selectors, checksums, byte operations, PEM conversion and bounded IPv4 processing. See [supported forms and limits](development/SCAPY_COMPATIBILITY.md#offline-command-examples).
-- `lsc()` now includes descriptions after callable signatures. `hexstr` and `hexdiff` also accept blobs.
-- Expose `fragment_ipv4` and `reassemble_ipv4` under the Rust SDK's `session::fragmentation` module with the `sessions` feature.
+- Add opt-in `rscapy --scapy-views` and `rscapy script-eval --scapy-views SCRIPT` defaults for selected Rhai packet and byte views. Native defaults remain available; the registry still contains 24 protocols.
+- Extend native offline workflows with layer option maps, named field edits, stepped packet-list slices, report callbacks, capture replay and in-memory answer matching. Add chart selection, masked SVG/PNG exports and layers-only PDF/PostScript layouts.
+- Add offline Rhai helpers for protocol discovery, local layer selectors, checksums, byte operations, PEM conversion and bounded IPv4 processing. See [supported forms and limits](development/SCAPY_COMPATIBILITY.md#offline-command-examples).
+- Native `lsc()` now includes descriptions after callable signatures. `hexstr` and `hexdiff` also accept blobs.
+- Expose `fragment_ipv4` and `reassemble_ipv4` under the Rust SDK's `session::fragmentation` module with the `sessions` feature. Preserve IPv4 options on the first fragment and copy only flagged options to later fragments. Rhai also handles recognized Ethernet/VLAN prefixes and keeps conflicting groups unresolved.
 
 ## 1.1.0 - 2026-12-23
 

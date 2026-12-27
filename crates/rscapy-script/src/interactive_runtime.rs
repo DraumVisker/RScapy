@@ -1,6 +1,6 @@
 use std::sync::{Arc, Mutex};
 
-use rhai::{Dynamic, Engine, INT, Scope};
+use rhai::{Dynamic, Engine, Scope};
 
 use crate::network_api::{self, LivePermission};
 use crate::{api_inventory, native_packet::NativePacket, packet_api};
@@ -43,6 +43,11 @@ impl OutputBuffer {
         let mut output = std::mem::take(&mut self.text);
 
         if self.truncated {
+            let mut end = output.len().min(MAX_OUTPUT - "[Output truncated]\n".len());
+            while !output.is_char_boundary(end) {
+                end -= 1;
+            }
+            output.truncate(end);
             output.push_str("[Output truncated]");
             output.push(char::from(10));
         }
@@ -61,6 +66,7 @@ fn emit(buffer: &Arc<Mutex<OutputBuffer>>, value: &str) {
 
 pub struct InteractiveRuntime {
     engine: Engine,
+    budget: crate::sandbox::SubmissionBudget,
     scope: Scope<'static>,
     output: Arc<Mutex<OutputBuffer>>,
     history: Vec<Submission>,
@@ -78,7 +84,7 @@ impl InteractiveRuntime {
     pub fn new() -> Self {
         let mut engine = Engine::new();
 
-        engine.set_max_operations(100_000);
+        let budget = crate::sandbox::SubmissionBudget::install(&mut engine);
         engine.set_max_string_size(MAX_OUTPUT);
         engine.set_max_array_size(4096);
         engine.set_max_map_size(1024);
@@ -108,40 +114,22 @@ impl InteractiveRuntime {
             emit(&sink, text);
         });
 
-        let sink = Arc::clone(&output);
-
-        engine.register_fn("println", move |value: &str| {
-            emit(&sink, value);
-        });
-
-        let sink = Arc::clone(&output);
-
-        engine.register_fn("println", move |value: INT| {
-            emit(&sink, &value.to_string());
-        });
-
-        let sink = Arc::clone(&output);
-
-        engine.register_fn("println", move |packet: &mut NativePacket| {
-            let value = packet.summary().unwrap_or_else(|error| error);
-
-            emit(&sink, &value);
-        });
-
-        let sink = Arc::clone(&output);
-
-        engine.register_fn("println", move |value: bool| {
-            emit(&sink, &value.to_string());
-        });
-
         Self {
             engine,
+            budget,
             scope: Scope::new(),
             output,
             history: Vec::new(),
             permission,
             capture_jobs,
         }
+    }
+
+    /// Use the same opt-in offline display defaults as `ScriptEngine::with_scapy_views`.
+    pub fn with_scapy_views() -> Self {
+        let mut runtime = Self::new();
+        crate::common_api::register_scapy_views(&mut runtime.engine);
+        runtime
     }
 
     pub fn capture_job_status(&self) -> String {
@@ -184,6 +172,7 @@ impl InteractiveRuntime {
             };
         }
 
+        self.budget.reset();
         let result = self
             .engine
             .eval_with_scope::<Dynamic>(&mut self.scope, source);

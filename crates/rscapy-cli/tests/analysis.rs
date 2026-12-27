@@ -18,6 +18,27 @@ fn run(args: &[&str], success: bool) -> String {
 }
 
 #[test]
+fn scapy_views_are_opt_in_and_keep_the_same_script_guards() {
+    let source = r#"hexstr(hex_bytes("4869"))"#;
+    assert_eq!(
+        run(&["script-eval", "--scapy-views", source], true),
+        "48 69  Hi\n"
+    );
+    assert_eq!(run(&["script-eval", source], true), "4869\n");
+    for args in [
+        vec!["script-eval", "--scapy-views"],
+        vec!["script-eval", "--bad", source],
+    ] {
+        assert!(run(&args, false).contains("Usage: script-eval"));
+    }
+    let denied = run(
+        &["script-eval", "--scapy-views", "hexdump(blob(65536))"],
+        false,
+    );
+    assert!(denied.contains("packet limit"), "{denied}");
+}
+
+#[test]
 fn analysis_help_lists_chart_and_layout_commands() {
     let help = run(&["analysis-help"], true);
     for usage in [

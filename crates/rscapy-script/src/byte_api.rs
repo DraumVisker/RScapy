@@ -1,6 +1,6 @@
-use rhai::{Blob, Engine, EvalAltResult, INT};
+use rhai::{Array, Blob, Engine, EvalAltResult, INT};
 
-use rscapy_packet::byte_engine::{ByteEdit, packet_slice};
+use rscapy_packet::byte_engine::{ByteEdit, MAX_PACKET_BYTES, packet_slice};
 
 use crate::native_packet::NativePacket;
 
@@ -24,7 +24,42 @@ fn edited_packet(packet: &NativePacket, edit: ByteEdit) -> ScriptResult<NativePa
     packet.snapshot_with_bytes(bytes).map_err(error)
 }
 
+fn byte_array(values: Array) -> ScriptResult<Blob> {
+    if values.len() > MAX_PACKET_BYTES {
+        return Err(error("Packet exceeds byte limit"));
+    }
+    values
+        .into_iter()
+        .enumerate()
+        .map(|(i, value)| {
+            value
+                .as_int()
+                .ok()
+                .and_then(|n| u8::try_from(n).ok())
+                .ok_or_else(|| error(format!("Expected integer byte (0..255) at index {i}")))
+        })
+        .collect()
+}
+
 pub fn register(engine: &mut Engine) {
+    engine.register_fn(
+        "insert_bytes",
+        |packet: &mut NativePacket, position: INT, bytes: Array| {
+            edited_packet(
+                packet,
+                ByteEdit::insert(offset(position)?, byte_array(bytes)?),
+            )
+        },
+    );
+    engine.register_fn(
+        "replace_bytes",
+        |packet: &mut NativePacket, position: INT, length: INT, bytes: Array| {
+            edited_packet(
+                packet,
+                ByteEdit::replace(offset(position)?, offset(length)?, byte_array(bytes)?),
+            )
+        },
+    );
     engine.register_fn(
         "insert_bytes",
         |packet: &mut NativePacket, position: INT, bytes: Blob| -> ScriptResult<NativePacket> {

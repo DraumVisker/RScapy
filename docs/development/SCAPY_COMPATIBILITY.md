@@ -37,6 +37,21 @@ encoder or changing header indexes. `firstlayer`, `lastlayer`, `getlayer`,
 `getfieldval` searches public fields from the outside in. For custom bindings,
 use the packet returned by your existing `Catalog::decode` directly.
 
+## Opt-in script views
+
+These unreleased source-build options select defaults for one Rhai engine:
+
+```sh
+rscapy --scapy-views
+rscapy script-eval --scapy-views 'hexstr(hex_bytes("4869"))'
+```
+
+The first opens Dracula; the second returns `48 69  Hi`. Neither changes the 24-protocol registry, packet bytes, edit history or network permissions. Without the flag, `pkt.summary("scapy")`, `pkt.show("scapy")`, `pkt.layers("scapy")` and `hexdump(value, true)` request individual views.
+
+- The flag changes packet `summary`, `show` and `layers`, byte dumps and differences (`hexdump`, `hexstr`, `hexdiff`), and `lsc()` formatting. Layer names may include `Raw` and `Padding`. Name lookup covers more cases than full text rendering.
+- Plain-text packet views cover selected Ethernet/VLAN, ARP, IPv4/IPv6, ICMPv4 echo, TCP/UDP and raw payload layouts. Unsupported combinations, IPv4 options, incomplete headers or excessive output can raise errors. Use native inspection rather than treating a rendering error as missing data.
+- Some defaults affect values, not just formatting: `der2pem` defaults to `UNKNOWN` instead of `CERTIFICATE`, and `fletcher16_checkbytes` permits checkbyte slots extending past the input at offsets up to its length, within the packet limit. On Linux, `get_if_list()` uses system interface names. Resource limits still apply.
+
 ## Reproducible inventory
 
 Generate the local API inventory and run the offline compatibility checks from the workspace root:
@@ -44,24 +59,32 @@ Generate the local API inventory and run the offline compatibility checks from t
 ```sh
 cargo run --locked --quiet -p rscapy-script --example command_inventory
 cargo test --locked -p rscapy-sdk --no-default-features --test generic_sdk_tests
-cargo test --locked -p rscapy-script --test scapy_offline_tests
+cargo test --locked -p rscapy-script --test scapy_offline_tests --test scapy_views --test scapy_packet_views
+cargo test --locked -p rscapy-script --test offline_workflows --test scapy_collections --test implemented_contracts
+cargo test --locked -p rscapy-session fragmentation
 cargo test --locked -p rscapy-pcap --test collection_tests
 ```
 
 The Rust generator reports RScapy registry entries, not upstream declarations. For historical context, the earlier review of Scapy 2.8.0 found 397 Python modules (121 under `layers`, 185 under `contrib`). It yielded 7,044 class, 5,108 method and 663 function declarations. These are **not** distinct user features: methods appear under their defining classes, including private bases. Re-exports, dynamic registration, attributes, special methods, conditional definitions and inherited aliases require separate review. The inventory is a review queue, not evidence of support. No Python dependency is needed to run RScapy.
 
+## Native offline workflows (unreleased)
+
+- Compose supported layers with defaults, positional arguments or checked maps such as `IP(#{ttl: 17, id: 7}) / UDP(9000) / Raw("Hi")`. `p.set("IP", "ttl", 20)` edits a supported field. Raw splices may require `normalize()` or `resolve()` on supported stacks. `remove_payload()` can leave explicit header lengths unchanged.
+- Replay supplied data with `sniff(#{offline: items, lfilter: |p| p.haslayer("UDP"), count: 1})`. Offline `AsyncSniffer` processes callbacks synchronously. `sniff_start` with an offline source holds a completed batch for one `sniff_collect` call. Invalid offline inputs do not fall back to an interface.
+- `answers(reply, request)` and `sr_memory` compare supplied candidates, including selected UDP flows, TCP acknowledgments and ICMPv4/ICMPv6 echo identifiers and sequences. This is not a TCP state machine. See the [native walkthrough](../RSCAPY_HANDBOOK.md#replay-and-fragment-in-memory).
+
 ## Implemented increments
 
 | Area | Available from Rhai | Differences / limits |
 | --- | --- | --- |
-| 1. Display | `linehexdump(value)`, `linehexdump(value, onlyasc, onlyhex)`, `chexdump(value)` | Return strings like Scapy `dump=True`; no terminal side effects. Booleans for flags. Both true hide both columns. C output above 262144 bytes is rejected. |
+| 1. Display | `linehexdump(value)`, `linehexdump(value, onlyasc, onlyhex)`, `chexdump(value)` | Return strings like Scapy `dump=True`; no terminal side effects. Column flags accept booleans or 0/1. Explicit dump overloads with `false` print through the host callback. Both true hide both columns. C output above 262144 bytes is rejected. |
 | 1. Conversion | `repr_hex(value)`, `bytes_hex(value)`, `hex_bytes(text_or_blob)` | Lowercase string vs ASCII Blob; strict contiguous pairs; empty input allowed. Source values may be packets, built layer stacks or blobs up to 65535 bytes. Existing `hexstr` formatting is unchanged. |
-| 2. Collections | `PacketList([p, q])`, `for p in items`, `items[-1]`, `items.slice(start, end)` | Independent copies; capacity 32. Half-open, clamped slices; `.get()` and `.remove()` still require nonnegative positions. |
+| 2. Collections | `PacketList([p, q])`, `for p in items`, `items[-1]`, `items.slice(start, end)` | Independent copies; capacity 32. Half-open slices support steps and omitted bounds: `items.slice((), (), -1)` reverses a copy. `remove(packet)` removes the first matching protocol and current bytes. |
 | 2. Selection | `items.filter(\|p\| p.haslayer("UDP"))`, `items["IP"]`, `items.filter("TCP")` | Boolean Rhai predicates or protocol names, in original order. `IP`, `Ether`, `Dot1Q` map to `ipv4`, `ethernet`, `vlan`. |
-| 2. Projection | `items.getlayer("IP", 0)` | Zero-based occurrence. Returns layer maps with `protocol`, `index`, `offset`, `length`, `fields`, not Python packets. Skips missing layers, propagates decode errors. |
-| 2. Reports | `items.nsummary()`, `items.show()`, `items.hexdump()` | Numbered text, not Python callbacks. 4096 bytes per hex dump and 262144 bytes per combined report. |
+| 2. Projection | `items.getlayer("IP", 0)` | Zero-based occurrence. Returns layer maps with `protocol`, `index`, `offset`, `length`, `fields`, not Python packets. Skips missing layers by default. `#{nb: 1, keep_missing: true}` uses one-based selection and preserves missing positions as `()` after filtering. |
+| 2. Reports | `items.nsummary()`, `items.show()`, `items.hexdump()` | Numbered text with optional Rhai filters and captions; callbacks receive copies. 4096 bytes per hex dump and 262144 bytes per combined report. |
 | 3. Capture input | `rdpcap(path, count)`, `cap[-1]`, `PacketList(cap)` | Explicit prefix 1–32. Omitted count or -1 retains strict collection limits. No implicit truncation. Regular input files up to 64 MiB. Packet copies retain wire length, timestamp and link type. Conversion fails at the first undecodable record. |
-| 4. Packet access | `pkt[0]`, `pkt["IP"]`, `pkt.firstlayer()`, `pkt.lastlayer()`, `pkt.getfieldval("dport")`, `pkt.layers(true)` | Detached maps; missing layers raise a script error. `layers(pkt)` retains its header-only contract. `Raw.load` is a Blob. |
+| 4. Packet access | `pkt[0]`, `pkt["IP"]`, `pkt.firstlayer()`, `pkt.lastlayer()`, `pkt.getfieldval("dport")`, `pkt.layers(true)` | Detached maps; missing layers raise a script error. Native `layers(pkt)` lists headers only. `Raw.load` is a Blob. |
 
 ### Packet provenance and navigation
 
@@ -95,15 +118,15 @@ and protocols without a standard encoder are outside the scope of `show2()`.
 
 `Packet::sprintf` and Rhai `pkt.sprintf(template)` share a Rust implementation.
 Supported: `%field%`, `%Layer.field%`, one-based `%Layer:2.field%`, raw `r`,
-`s`, unsigned `d`/`x`/`X`, width, left alignment, zero padding, escaped delimiters
+`s`, unsigned `d`/`u`/`o`/`x`/`X`, width, left alignment, zero padding, escaped delimiters
 and nested positive/negative layer conditions. Missing values render as `??`.
 Templates are limited to 8192 bytes, nesting to 16, width to 1024 and output to
-65536 bytes. No Python expressions, timestamp formatting, floating-point formats,
+65536 bytes. Rhai and `Packet::sprintf_at` render `%time%` in UTC and `%r,time%` as signed Unix seconds with six fractional digits. `Packet::sprintf` alone has no capture timestamp. No Python expressions, floating-point formats,
 service database lookup or full symbolic enumeration rendering. Ports are numeric.
 
 Read aliases such as `IP.len`, `IP.proto`, `UDP.chksum`, `IPv6.hlim`, `TCP.dataofs`
 and `Dot1Q.vlan` work in formatting and typed field readers. Map keys and editing
-APIs retain native names. Unqualified `getfieldval` prefers an existing exact
+APIs use native names; selected edits also accept aliases. Unqualified `getfieldval` prefers an existing exact
 field anywhere in the packet before trying aliases, preserving custom schemas.
 
 ## Offline command examples
@@ -145,7 +168,11 @@ let packets = defragment(parts);
 let classes = IPID_count(packets);
 ```
 
-`fragment` accepts a standalone IPv4 datagram without options. Payload size defaults to 1480 and must be a positive multiple of eight. It respects DF and the 32-packet list bound. `defrag` returns three lists: unfragmented, rebuilt and unresolved. `defragment` replaces complete groups at their first input position and retains incomplete or conflicting fragments. Only standalone IPv4 is reassembled. Group by capture context before calling; a batch assumes one datagram per source, destination, protocol and ID. `IPID_count` groups sorted outer IPv4 IDs by adjacent gaps of at most 50, preserving duplicates and skipping non-IP records. It does not infer host identity.
+`fragment` takes an exact IPv4 datagram, optionally behind a recognized Ethernet/VLAN prefix. Only the declared datagram is split or reassembled. Ethernet padding stays on unchanged frames but is not copied into new fragments or rebuilt frames. Invalid option lengths, invalid option padding and already fragmented inputs are rejected by `fragment`. The payload limit defaults to 1480 bytes and must be a positive multiple of eight within IPv4 limits. Splitting respects DF and the 32-packet bound. The first header keeps all options; later headers keep only copy-flagged options, padded to a four-byte boundary. Header lengths and IPv4 checksums are recalculated.
+
+`defrag` returns three lists: untouched, rebuilt and unresolved. `defragment` replaces complete groups at their first input position and retains incomplete or conflicting fragments, including groups with inconsistent copied options. Malformed headers can fail the call. Rhai separates roots and exact link prefixes before grouping by source, destination, protocol and ID. Separate capture contexts and reused IDs before calling.
+
+`IPID_count` groups sorted outer IPv4 IDs by adjacent gaps of at most 50, preserving duplicates and skipping non-IP records. It does not infer host identity.
 
 ## Pending increments
 

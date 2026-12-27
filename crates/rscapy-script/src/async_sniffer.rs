@@ -13,7 +13,8 @@ use rscapy_pcap::{
 };
 
 use crate::{
-    capture_api::get_packet, capture_jobs_api::CaptureController, network_api::LivePermission,
+    capture_api::get_packet, capture_jobs_api::CaptureController, native_packet::NativePacket,
+    network_api::LivePermission,
 };
 
 type Result<T> = std::result::Result<T, Box<EvalAltResult>>;
@@ -60,14 +61,42 @@ impl Options {
             if lfilter.is_none() {
                 lfilter = option(&mut map, "filter")?;
             }
-            if input.is::<CaptureCollection>() {
+            if input.is::<crate::packet_list::NativePacketList>()
+                || input.is::<NativePacket>()
+                || input.is::<rhai::Array>()
+            {
+                let catalog = rscapy_packet::standard::catalog::Catalog::current()?;
+                let mut records = CaptureCollection::default();
+                let mut push = |packet: &NativePacket| -> Result<()> {
+                    records.push(crate::capture_api::record(packet, &catalog)?)?;
+                    Ok(())
+                };
+                if input.is::<NativePacket>() {
+                    push(&input.cast())?;
+                } else if input.is::<rhai::Array>() {
+                    let items = input.cast::<rhai::Array>();
+                    if items.len() > MAX_RECORDS {
+                        return Err("Too many input packets".into());
+                    }
+                    for item in items {
+                        push(
+                            &item
+                                .try_cast::<NativePacket>()
+                                .ok_or("Expected packet array")?,
+                        )?;
+                    }
+                } else {
+                    for packet in input.cast::<crate::packet_list::NativePacketList>().iter() {
+                        push(packet)?;
+                    }
+                }
+                Source::Capture(records)
+            } else if input.is::<CaptureCollection>() {
                 Source::Capture(input.cast())
             } else {
-                Source::Path(
-                    input
-                        .into_string()
-                        .map_err(|_| "offline requires a path or CaptureCollection")?,
-                )
+                Source::Path(input.into_string().map_err(
+                    |_| "offline requires a path, packet, packet list, array or CaptureCollection",
+                )?)
             }
         } else {
             Source::Live {
@@ -138,34 +167,44 @@ impl Options {
         &self,
         ctx: &NativeCallContext,
         input: &CaptureCollection,
+        on_accept: impl Fn(INT),
     ) -> Result<(CaptureCollection, INT)> {
         let mut output = CaptureCollection::default();
         let mut accepted = 0;
+        let needs_packet =
+            self.lfilter.is_some() || self.prn.is_some() || self.stop_filter.is_some();
         for (index, record) in input.records().iter().enumerate() {
             // Preserve even undecodable records when no script needs a packet.
-            let mut stop = false;
-            if self.lfilter.is_some() || self.prn.is_some() || self.stop_filter.is_some() {
+            let packet = if needs_packet {
                 let packet = get_packet(input, index)?;
                 if let Some(predicate) = &self.lfilter
                     && !self.call::<bool>(ctx, predicate, (packet.clone(),))?
                 {
                     continue;
                 }
+                Some(packet)
+            } else {
+                None
+            };
+            accepted += 1;
+            on_accept(accepted);
+            if self.store {
+                output.push(record.clone())?;
+            }
+            if let Some(packet) = packet {
                 if let Some(callback) = &self.prn {
                     let value = self.call::<Dynamic>(ctx, callback, (packet.clone(),))?;
                     if !value.is_unit() {
                         ctx.call_fn::<()>("print", (value,))?;
                     }
                 }
-                if let Some(predicate) = &self.stop_filter {
-                    stop = self.call::<bool>(ctx, predicate, (packet,))?;
+                if let Some(predicate) = &self.stop_filter
+                    && self.call::<bool>(ctx, predicate, (packet,))?
+                {
+                    break;
                 }
             }
-            if self.store {
-                output.push(record.clone())?;
-            }
-            accepted += 1;
-            if stop || accepted == self.count {
+            if accepted == self.count {
                 break;
             }
         }
@@ -175,7 +214,7 @@ impl Options {
 
 enum State {
     Idle,
-    Processing,
+    Processing(INT),
     Live(CaptureController, Rc<()>),
     Done(CaptureCollection, INT),
     Failed,
@@ -188,9 +227,9 @@ struct Sniffer {
 }
 
 impl Sniffer {
-    fn new(ctx: NativeCallContext, map: Map) -> Result<Self> {
+    fn new(ctx: &NativeCallContext, map: Map) -> Result<Self> {
         Ok(Self {
-            options: Rc::new(Options::parse(&ctx, map)?),
+            options: Rc::new(Options::parse(ctx, map)?),
             state: Rc::new(RefCell::new(State::Idle)),
         })
     }
@@ -198,7 +237,7 @@ impl Sniffer {
     fn status(&self) -> String {
         match &*self.state.borrow() {
             State::Idle => "Idle",
-            State::Processing => "Running",
+            State::Processing(_) => "Running",
             State::Live(jobs, token) if jobs.owns(token) => return jobs.status(),
             State::Live(..) => "Collected",
             State::Done(..) => "Completed",
@@ -214,7 +253,7 @@ impl Sniffer {
         jobs: &CaptureController,
     ) -> Result<()> {
         match &*self.state.borrow() {
-            State::Processing => return Err("Sniffer is processing callbacks".into()),
+            State::Processing(_) => return Err("Sniffer is processing callbacks".into()),
             State::Live(controller, token) if controller.owns(token) => {
                 return Err("Join the existing capture first".into());
             }
@@ -228,7 +267,7 @@ impl Sniffer {
                 timeout_ms,
             } => {
                 let token = jobs.start(permission, iface, filter, options.count, *timeout_ms)?;
-                self.state.replace(State::Processing);
+                self.state.replace(State::Processing(0));
                 let result = options.started(&ctx);
                 if result.is_err() && jobs.owns(&token) {
                     jobs.cancel();
@@ -252,14 +291,19 @@ impl Sniffer {
 
     // Never hold a RefCell borrow while calling back into Rhai (aliases share state).
     fn finish(&self, ctx: &NativeCallContext, input: &CaptureCollection) -> Result<()> {
-        self.state.replace(State::Processing);
-        let result = if matches!(self.options.source, Source::Live { .. }) {
-            self.options.process(ctx, input)
+        self.state.replace(State::Processing(0));
+        // Live jobs already ran started_callback on submission. Both paths publish
+        // the accepted count to aliases before prn, never a partial collection.
+        let started = if matches!(self.options.source, Source::Live { .. }) {
+            Ok(())
         } else {
-            self.options
-                .started(ctx)
-                .and_then(|()| self.options.process(ctx, input))
+            self.options.started(ctx)
         };
+        let result = started.and_then(|()| {
+            self.options.process(ctx, input, |count| {
+                self.state.replace(State::Processing(count));
+            })
+        });
         match result {
             Ok((output, count)) => {
                 self.state.replace(State::Done(output, count));
@@ -320,14 +364,33 @@ pub(crate) fn register_start(
     });
 }
 
+pub(crate) fn offline(ctx: NativeCallContext, options: Map) -> Result<CaptureCollection> {
+    if !options.contains_key("offline") {
+        return Err("Map sniff requires an offline source".into());
+    }
+    let mut sniffer = Sniffer::new(&ctx, options)?;
+    sniffer.start(
+        ctx,
+        &LivePermission::default(),
+        &CaptureController::default(),
+    )?;
+    sniffer
+        .results()
+        .try_cast()
+        .ok_or_else(|| "No offline results".into())
+}
+
 pub(crate) fn register(engine: &mut Engine) {
     engine.register_type_with_name::<Sniffer>("AsyncSniffer");
-    engine.register_fn("AsyncSniffer", Sniffer::new);
+    engine.register_fn("sniff", offline);
+    engine.register_fn("AsyncSniffer", |ctx: NativeCallContext, map: Map| {
+        Sniffer::new(&ctx, map)
+    });
     engine.register_fn(
         "AsyncSniffer",
         |ctx: NativeCallContext, iface: String, filter: String, count: INT, timeout_ms: INT| {
             Sniffer::new(
-                ctx,
+                &ctx,
                 Map::from_iter([
                     ("iface".into(), iface.into()),
                     ("filter".into(), filter.into()),
@@ -347,7 +410,7 @@ pub(crate) fn register(engine: &mut Engine) {
     });
     engine.register_get("results", |s: &mut Sniffer| s.results());
     engine.register_get("count", |s: &mut Sniffer| match &*s.state.borrow() {
-        State::Done(_, count) => *count,
+        State::Processing(count) | State::Done(_, count) => *count,
         _ => 0,
     });
     engine.register_fn("status", |s: &mut Sniffer| s.status());

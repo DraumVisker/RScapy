@@ -47,6 +47,13 @@ drafts, layer inspection and bounded byte edits.
 
 The stable contract covers the documented offline SDK subset only. See the [custom protocol walkthrough](../RSCAPY_HANDBOOK.md#extend-the-catalog) and [stable release plan](V1_RELEASE_PLAN.md).
 
+## Unreleased offline APIs (local path only)
+
+These workspace changes are not part of the published 1.1.0 contract. The standard catalog has 24 protocol entries, not 24 complete codecs. Native packet inspection remains available without the scripting feature.
+
+- **`sessions`:** `rscapy::session::fragmentation::fragment_ipv4(data, size)` takes an exact IPv4 datagram and a payload limit divisible by eight. The first fragment retains all options; later headers retain only copy-flagged options plus padding. `reassemble_ipv4(&[Option<&[u8]>])` returns an `Ipv4Part` decision per input: `Unfragmented`, `Rebuilt`, `Consumed` or `Unresolved`. Use `None` for non-IP records. Separate link prefixes and capture contexts before grouping. Both operations are bounded to 32 packets; malformed input can return an error.
+- **`scripting`:** Use `rscapy::script::evaluator::ScriptEngine::with_scapy_views()` or `rscapy::script::interactive_runtime::InteractiveRuntime::with_scapy_views()` for the defaults selected by `--scapy-views`. `new()` retains native defaults. The opt-in is engine-local, not a Cargo feature or a change to the catalog. See [view limits](SCAPY_COMPATIBILITY.md#opt-in-script-views).
+
 ## Offline compatibility checks
 
 Run `cargo xtask check-downstream` from the repository root with dependencies cached. It builds a separate consumer with only the public `rscapy-sdk` dependency, first without default features and then with scripting enabled. Both configurations run the two-byte custom codec example and the packed-field extension tests, including profile restoration, invalid registration, bit offsets and wire round trips. This checks local path compatibility, not installation from a package registry.

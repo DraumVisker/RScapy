@@ -69,6 +69,16 @@ rscapy script-eval 'help("RadioTap")'
 
 `ls(packet)` describes the outer protocol's fields, not every layer's current values. Use `packet.show()` for values. `api_counts()` describes the local registry, including incomplete and planned entries. The [command reference](development/COMMANDS.md) lists primary signatures, effects and status; planned entries cannot be called.
 
+### Choose a script view (unreleased)
+
+Source builds use native Rhai by default. Launch `rscapy --scapy-views` for Dracula or run this single evaluation:
+
+```sh
+rscapy script-eval --scapy-views 'hexstr(hex_bytes("4869"))'
+```
+
+The result is `48 69  Hi`. For one packet in a native session, use `pkt.summary("scapy")`, `pkt.show("scapy")` or `pkt.layers("scapy")`. These views do not edit the packet. Use native inspection for unsupported layouts such as IPv4 headers with options. See [view limits](development/SCAPY_COMPATIBILITY.md#opt-in-script-views).
+
 ### Dracula in one minute
 
 Press **F1** for the editor, paste a Rhai block below and press **F5**. **F2** focuses the console, **F3** history, **F4** help and **F8** completion. **Ctrl+P** searches commands. Select a packet, then use **F6** for inspection, **Ctrl+T** for the tree, arrows and Enter to expand a layer, and **F7** for hex. **Ctrl+H** toggles colors and **Ctrl+G** limits hex to the selected layer. Resize with Ctrl+arrows, reset with **Ctrl+R**, exit with **F10**. See [all shortcuts](KEYBOARD_SHORTCUTS.md).
@@ -104,8 +114,26 @@ print(items.slice(0, 1).nsummary());
 
 - `raw(pkt)` is the current byte representation; `pkt.original` is the starting snapshot. `show2()` previews standard encoding on supported stacks without committing it. `sprintf()` implements a subset, not arbitrary Python formatting.
 - `getlayer`, `payload_of` and `underlayer` navigate snapshots, not mutable header references. A virtual `Raw` exposes trailing payload without adding a stored header. Read aliases do not guarantee writable field names. Check `ls("ipv4")` before editing.
-- `PacketList` holds at most 32 independent packets. Negative indexes count from the end. Use `filter("UDP")` to retain matching packets and `items["UDP"]` for layer projection. `show`, `nsummary` and `hexdump` produce different reports.
+- `PacketList` holds at most 32 independent packets. Negative indexes count from the end. Use `filter("UDP")` to retain matching packets and `items.getlayer("UDP", 0)` for detached layer maps. `show`, `nsummary` and `hexdump` produce different reports.
 - For byte-level work use `hex_bytes`, `bytes_hex`, `linehexdump` and `replace_bytes`. Raw edits can invalidate offsets, lengths and checksums. Reinspect the result; automatic repair only covers supported stacks. In Rust, choose `WirePolicy` deliberately when preserving explicit wire values matters.
+
+## Replay and fragment in memory
+
+In a source build, run this block in the native Rhai editor. The `offline` key supplies the packets; `count` limits accepted records after filtering.
+
+```rhai
+let p = (IP(#{ttl: 32, id: 7}) / UDP(9000) / Raw(blob(29, 17))).build();
+let q = p.copy();
+q.set("IP", "ttl", 20);
+let items = PacketList([p, q]);
+let selected = sniff(#{offline: items, lfilter: |x| x.get("ttl") == 20, count: 1});
+print(selected.length);
+let parts = fragment(q, 16);
+let rebuilt = defragment(parts);
+print(raw(rebuilt[0]) == raw(q));
+```
+
+Expect `1` and `true`. The 16-byte limit applies to fragment payload, not the entire frame. The first header keeps all IPv4 options; later headers carry only copy-flagged options plus alignment padding. `defrag(parts)` separates untouched, rebuilt and unresolved packets. Use exact raw IP datagrams. Ethernet padding is excluded from new fragments and rebuilt datagrams. Keep unrelated captures separate. See [limits and grouping](development/SCAPY_COMPATIBILITY.md#offline-command-examples).
 
 ## Read and write captures
 

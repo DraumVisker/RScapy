@@ -261,7 +261,7 @@ impl PacketDraft {
 
         let network_offset = if automatic {
             infer_bindings(catalog, &mut packet)?;
-            prepare_dependencies(&mut packet)?
+            prepare_dependencies(catalog, &mut packet)?
         } else {
             None
         };
@@ -401,7 +401,7 @@ fn next_header(protocol: &str) -> Option<u128> {
     }
 }
 
-fn prepare_dependencies(packet: &mut Packet) -> Result<Option<usize>, String> {
+fn prepare_dependencies(catalog: &Catalog, packet: &mut Packet) -> Result<Option<usize>, String> {
     let names = packet
         .layers
         .iter()
@@ -424,8 +424,16 @@ fn prepare_dependencies(packet: &mut Packet) -> Result<Option<usize>, String> {
                     return Err("Ethernet must be the outermost layer".into());
                 }
 
-                let value = next
-                    .and_then(ethertype)
+                // A validated explicit selector takes precedence over default EtherTypes.
+                let selected = catalog.bindings.iter().find_map(|(key, child)| {
+                    (key.parent == layer.protocol
+                        && key.field == "ethertype"
+                        && Some(child.as_str()) == next
+                        && layer.fields.get("ethertype") == Some(&FieldValue::Unsigned(key.value)))
+                    .then_some(key.value)
+                });
+                let value = selected
+                    .or_else(|| next.and_then(ethertype))
                     .ok_or("Unsupported Ethernet or VLAN child")?;
 
                 number(&mut layer.fields, "ethertype", value);

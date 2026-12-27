@@ -29,38 +29,10 @@ pub(crate) fn register_dumps<T: Clone + Send + Sync + 'static>(
     bytes: fn(&T) -> ScriptResult<Cow<'_, [u8]>>,
 ) {
     crate::offline_tools::register_bytes(engine, bytes);
-    engine.register_fn(
-        "linehexdump",
-        move |value: &mut T| -> ScriptResult<String> {
-            Ok(display::linehexdump(&bytes(value)?, false, false))
-        },
-    );
-    engine.register_fn(
-        "linehexdump",
-        move |value: &mut T, ascii: bool| -> ScriptResult<String> {
-            Ok(display::linehexdump(&bytes(value)?, ascii, false))
-        },
-    );
-    engine.register_fn(
-        "linehexdump",
-        move |value: &mut T, ascii: bool, hex: bool| -> ScriptResult<String> {
-            Ok(display::linehexdump(&bytes(value)?, ascii, hex))
-        },
-    );
-    engine.register_fn("chexdump", move |value: &mut T| -> ScriptResult<String> {
-        let data = bytes(value)?;
-        if data.len() > (crate::interactive_runtime::MAX_OUTPUT + 2) / 6 {
-            return Err("C hex dump exceeds output limit".into());
-        }
-        Ok(display::chexdump(&data))
-    });
-    engine.register_fn("repr_hex", move |value: &mut T| -> ScriptResult<String> {
-        Ok(display::repr_hex(&bytes(value)?))
-    });
-    engine.register_fn("bytes_hex", move |value: &mut T| -> ScriptResult<Blob> {
-        Ok(display::repr_hex(&bytes(value)?).into_bytes())
-    });
+    crate::scapy_views::register_displays(engine, bytes);
 }
+
+pub use crate::scapy_views::register_scapy_views;
 
 fn hex_bytes(input: &str) -> ScriptResult<Blob> {
     if input.is_empty() {
@@ -73,6 +45,7 @@ fn hex_bytes(input: &str) -> ScriptResult<Blob> {
 }
 
 pub fn register(engine: &mut Engine) {
+    crate::scapy_views::register(engine);
     crate::offline_tools::register(engine);
     crate::layer_rules::register(engine);
     crate::ipv4_tools::register(engine);
@@ -104,6 +77,19 @@ pub fn register(engine: &mut Engine) {
     };
     engine.register_fn("protocol_info", describe);
     engine.register_fn("ls", describe);
+    engine.register_fn("ls", |query: &str, details: bool| -> ScriptResult<String> {
+        let text = crate::offline_tools::explore(query)?;
+        if details {
+            Ok(text)
+        } else {
+            Ok(text
+                .lines()
+                .filter(|s| !s.starts_with(' '))
+                .filter_map(|s| s.split_once(" | ").map(|v| v.0))
+                .collect::<Vec<_>>()
+                .join("\n"))
+        }
+    });
     engine.register_fn("ls", move |packet: &mut NativePacket| {
         describe(packet.protocol())
     });
@@ -192,7 +178,8 @@ pub fn register(engine: &mut Engine) {
         "haslayer",
         |packet: &mut NativePacket, protocol: &str| -> ScriptResult<bool> {
             let decoded = unified::decode(packet.protocol(), packet.bytes()).map_err(error)?;
-            Ok(decoded.haslayer(protocol))
+            Ok(decoded.haslayer(protocol)
+                || (protocol == "Padding" && crate::scapy_views::has_padding(packet)?))
         },
     );
 

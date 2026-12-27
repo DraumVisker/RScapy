@@ -6,6 +6,7 @@ use rscapy_packet::standard::framework::Framework;
 pub struct ScriptEngine {
     framework: Option<Framework>,
     engine: Engine,
+    budget: crate::sandbox::SubmissionBudget,
     scope: Scope<'static>,
 }
 
@@ -19,7 +20,7 @@ impl ScriptEngine {
     pub fn new() -> Self {
         let mut engine = Engine::new();
 
-        engine.set_max_operations(100_000);
+        let budget = crate::sandbox::SubmissionBudget::install(&mut engine);
         engine.set_max_call_levels(32);
         engine.set_max_string_size(1024 * 1024);
         engine.set_max_array_size(1024 * 1024);
@@ -55,6 +56,8 @@ impl ScriptEngine {
         });
 
         crate::packet_api::register(&mut engine);
+        // Standalone engines own an offline replay slot but cannot arm live capture.
+        crate::capture_jobs_api::register(&mut engine, Default::default(), Default::default());
 
         engine.register_fn(
             "inspect_packet",
@@ -75,8 +78,17 @@ impl ScriptEngine {
         Self {
             framework: None,
             engine,
+            budget,
             scope: Scope::new(),
         }
+    }
+
+    /// Opt in to Scapy 2.8 plain-text views and byte helper defaults. This does
+    /// not enable live operations or change packet provenance or resource limits.
+    pub fn with_scapy_views() -> Self {
+        let mut runtime = Self::new();
+        crate::common_api::register_scapy_views(&mut runtime.engine);
+        runtime
     }
 
     pub fn with_framework(framework: Framework) -> Self {
@@ -100,6 +112,7 @@ impl ScriptEngine {
             return Err("Script too large".into());
         }
 
+        self.budget.reset();
         let mut evaluate = || {
             self.engine
                 .eval_with_scope::<Dynamic>(&mut self.scope, code)

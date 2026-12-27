@@ -191,7 +191,7 @@ Optional explicit fields:
 Values accept decimal and 0x-prefixed hexadecimal.
 
 The current command supports unfragmented IPv4 UDP
-packets without IPv4 options.
+packets with validated options, excluding source routing.
 
 ## Interactive packet workbench
 
@@ -228,9 +228,17 @@ Supported commands:
 
 ## Native packet scripting
 
-    rscapy script-eval SCRIPT
+    rscapy script-eval [--scapy-views] SCRIPT
+    rscapy --scapy-views
 
-Example:
+In source builds, put the flag before the quoted Rhai script or use it alone to open Dracula. It is not a `shell` command. Native defaults apply without the flag.
+
+    rscapy script-eval --scapy-views 'hexstr(hex_bytes("4869"))'
+    rscapy script-eval 'let p = (IP()/UDP(9000)).build(); p.summary("scapy")'
+
+The first command returns `48 69  Hi`. The second selects a view for one call. See [supported views and limits](development/SCAPY_COMPATIBILITY.md#opt-in-script-views).
+
+Native Rhai example:
 
     let pkt = ipv4_udp(
         "192.0.2.1",
@@ -292,6 +300,23 @@ available for execution.
 
     let copy = packets[0];
 
+## Native offline operations (unreleased)
+
+Run these in Rhai after the `pkt` and `packets` examples above:
+
+    print(explore("IP"));
+    print(rfc("ipv4"));
+    print(packets.slice((), (), -1).nsummary());
+    print(packets.getlayer("UDP", #{nb: 1, keep_missing: true}));
+    let selected = sniff(#{offline: packets, count: 1});
+    sniff_start(#{offline: packets});
+    let batch = sniff_collect(0);
+    let parts = fragment(pkt, 8);
+    let groups = defrag(parts);
+    let restored = defragment(parts);
+
+Offline replay completes synchronously. Collect the pending batch once before starting another. `fragment` takes a payload size in multiples of eight (default 1480), not an MTU. It accepts exact IPv4 datagrams, including valid options, optionally under recognized Ethernet/VLAN headers. `groups` contains untouched, rebuilt and unresolved lists in that order. The packet-list limit is 32. See [fragmentation limits](development/SCAPY_COMPATIBILITY.md#offline-command-examples).
+
 ## Default interactive environment
 
     rscapy
@@ -331,8 +356,7 @@ The default TUI theme is Dracula.
 
     let response = sr1_memory(request, candidates);
 
-These operations examine supplied native packets
-and do not transmit or capture network traffic.
+These operations examine supplied native packets without network I/O. Source builds match selected reverse UDP flows, TCP replies with sequence-aware acknowledgment checks and ICMPv4/ICMPv6 echo replies. `sr_memory` separates answered, unmatched and invalid candidates; `sr1_memory` returns the first match or `()`.
 
 ## Alpha.7.1 TUI commands
 

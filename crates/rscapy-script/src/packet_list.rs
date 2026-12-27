@@ -1,4 +1,4 @@
-use rhai::{Array, Dynamic, Engine, EvalAltResult, FnPtr, INT, NativeCallContext};
+use rhai::{Array, Dynamic, Engine, EvalAltResult, FnPtr, INT, Map, NativeCallContext};
 
 use crate::{field_api::layer_map, native_packet::NativePacket};
 use rscapy_packet::{field_engine, standard::unified};
@@ -50,6 +50,33 @@ impl NativePacketList {
         self.packets.clear();
     }
 
+    fn slice(&self, start: Dynamic, end: Dynamic, step: INT) -> ScriptResult<Self> {
+        if step == 0 {
+            return Err(error("PacketList slice step cannot be zero"));
+        }
+        let len = self.len() as INT;
+        let (first, stop) = if step > 0 { (0, len) } else { (len - 1, -1) };
+        let bound = |value: Dynamic, open: INT| -> ScriptResult<INT> {
+            // An omitted reverse stop is before index 0, not the explicit index -1.
+            if value.is_unit() {
+                return Ok(open);
+            }
+            let n = value
+                .as_int()
+                .map_err(|_| error("PacketList slice bounds must be integers or ()"))?;
+            let n = if n < 0 { len + n } else { n };
+            Ok(n.clamp(first.min(stop), first.max(stop)))
+        };
+        let mut i = bound(start, first)?;
+        let end = bound(end, stop)?;
+        let mut packets = Vec::new();
+        while (step > 0 && i < end) || (step < 0 && i > end) {
+            packets.push(self.packets[i as usize].clone());
+            i = i.saturating_add(step);
+        }
+        Ok(Self { packets })
+    }
+
     pub fn filter_layer(&self, name: &str) -> Result<Self, String> {
         let mut result = Self::default();
         for packet in &self.packets {
@@ -62,16 +89,47 @@ impl NativePacketList {
 
     fn render(
         &self,
-        render_one: impl Fn(&NativePacket) -> Result<String, String>,
-    ) -> Result<String, String> {
+        context: &NativeCallContext,
+        report: Report,
+        mut options: Map,
+    ) -> ScriptResult<String> {
+        let filter = take_filter(&mut options)?;
+        let prn = take::<FnPtr>(&mut options, "prn")?;
+        let limit = if matches!(report, Report::Hexdump) {
+            take::<INT>(&mut options, "limit")?.unwrap_or(4096)
+        } else {
+            4096
+        };
+        if !(0..=4096).contains(&limit) {
+            return Err(error("PacketList hexdump limit must be 0..=4096"));
+        }
+        check_options(options)?;
         let mut output = String::new();
         for (index, packet) in self.packets.iter().enumerate() {
-            let text = render_one(packet)?;
-            let line = format!("{index:04} {}\n", text.trim_end());
-            if output.len() + line.len() > crate::interactive_runtime::MAX_OUTPUT {
-                return Err("PacketList output limit exceeded".into());
+            if !matches_filter(context, packet, &filter)? {
+                continue;
             }
-            output.push_str(&line);
+            let text = match &prn {
+                Some(callback) => {
+                    callback.call_within_context::<String>(context, (packet.clone(),))?
+                }
+                None => match report {
+                    Report::Summary => packet.summary().map_err(error)?,
+                    Report::Show => packet.show().map_err(error)?,
+                    Report::Hexdump => String::new(),
+                },
+            };
+            append(&mut output, &format!("{index:04} "))?;
+            append(&mut output, text.trim_end())?;
+            if matches!(report, Report::Hexdump) {
+                if prn.is_some() {
+                    append(&mut output, "\n")?;
+                }
+                let dump =
+                    rscapy_packet::analysis::display::hexdump(packet.bytes(), limit as usize);
+                append(&mut output, dump.trim_end())?;
+            }
+            append(&mut output, "\n")?;
         }
         Ok(output)
     }
@@ -139,14 +197,110 @@ impl IntoIterator for NativePacketList {
     }
 }
 
-fn project(list: &NativePacketList, name: &str, occurrence: usize) -> ScriptResult<Array> {
+#[derive(Clone, Copy)]
+enum Report {
+    Summary,
+    Show,
+    Hexdump,
+}
+
+fn append(output: &mut String, text: &str) -> ScriptResult<()> {
+    if text.len() > crate::interactive_runtime::MAX_OUTPUT - output.len() {
+        return Err(error("PacketList output limit exceeded"));
+    }
+    output.push_str(text);
+    Ok(())
+}
+
+fn take<T: Clone + 'static>(options: &mut Map, key: &str) -> ScriptResult<Option<T>> {
+    options
+        .remove(key)
+        .map(|value| {
+            value
+                .try_cast::<T>()
+                .ok_or_else(|| error(format!("Invalid PacketList option: {key}")))
+        })
+        .transpose()
+}
+
+fn check_options(options: Map) -> ScriptResult<()> {
+    if let Some(key) = options.keys().next() {
+        return Err(error(format!("Unknown PacketList option: {key}")));
+    }
+    Ok(())
+}
+
+enum Filter {
+    Layer(String),
+    Predicate(FnPtr),
+}
+
+fn take_filter(options: &mut Map) -> ScriptResult<Option<Filter>> {
+    let Some(value) = options
+        .remove("filter")
+        .or_else(|| options.remove("lfilter"))
+        .or_else(|| options.remove("flt"))
+    else {
+        return Ok(None);
+    };
+    if value.is_string() {
+        Ok(Some(Filter::Layer(value.into_string().map_err(error)?)))
+    } else {
+        value
+            .try_cast::<FnPtr>()
+            .map(Filter::Predicate)
+            .map(Some)
+            .ok_or_else(|| error("Expected layer name or PacketList predicate"))
+    }
+}
+
+fn matches_filter(
+    context: &NativeCallContext,
+    packet: &NativePacket,
+    filter: &Option<Filter>,
+) -> ScriptResult<bool> {
+    match filter {
+        None => Ok(true),
+        Some(Filter::Layer(name)) => Ok(unified::decode(packet.protocol(), packet.bytes())
+            .map_err(error)?
+            .haslayer(name)),
+        Some(Filter::Predicate(f)) => f.call_within_context(context, (packet.clone(),)),
+    }
+}
+
+fn project(
+    context: &NativeCallContext,
+    list: &NativePacketList,
+    name: &str,
+    mut options: Map,
+) -> ScriptResult<Array> {
+    let occurrence = match (
+        take::<INT>(&mut options, "occurrence")?,
+        take::<INT>(&mut options, "nb")?,
+    ) {
+        (None, Some(n)) if n > 0 => index(n - 1)?,
+        (n, None) => index(n.unwrap_or(0))?,
+        _ => {
+            return Err(error(
+                "Use a positive nb or a zero-based occurrence, not both",
+            ));
+        }
+    };
+    let keep = take::<bool>(&mut options, "keep_missing")?.unwrap_or(false);
+    let filter = take_filter(&mut options)?;
+    check_options(options)?;
     let mut result = Array::new();
     for packet in &list.packets {
+        if !matches_filter(context, packet, &filter)? {
+            continue;
+        }
         if let Some(layer) =
             field_engine::find_optional_layer(packet.protocol(), packet.bytes(), name, occurrence)
                 .map_err(error)?
         {
             result.push(Dynamic::from(layer_map(layer)?));
+        } else if keep {
+            result.push(Dynamic::UNIT);
         }
     }
     Ok(result)
@@ -157,6 +311,32 @@ pub fn register(engine: &mut Engine) {
 
     engine.register_iterator::<NativePacketList>();
     engine.register_fn("PacketList", NativePacketList::default);
+    engine.register_fn("PacketList", |list: &mut NativePacketList| list.clone());
+    engine.register_fn(
+        "PacketList",
+        |packet: NativePacket| -> ScriptResult<NativePacketList> {
+            let mut list = NativePacketList::default();
+            list.push(packet).map_err(error)?;
+            Ok(list)
+        },
+    );
+    engine.register_fn("copy", |list: &mut NativePacketList| list.clone());
+    engine.register_fn("len", |list: &mut NativePacketList| list.len() as INT);
+    engine.register_fn("is_empty", |list: &mut NativePacketList| list.is_empty());
+    engine.register_fn(
+        "append",
+        |list: &mut NativePacketList, packet: NativePacket| list.push(packet).map_err(error),
+    );
+    engine.register_fn(
+        "extend",
+        |list: &mut NativePacketList, other: NativePacketList| -> ScriptResult<()> {
+            if other.len() > MAX_PACKETS - list.len() {
+                return Err(error("PacketList capacity exceeded"));
+            }
+            list.packets.extend(other);
+            Ok(())
+        },
+    );
     engine.register_fn(
         "PacketList",
         |capture: &mut rscapy_pcap::collection::CaptureCollection| {
@@ -197,13 +377,27 @@ pub fn register(engine: &mut Engine) {
             Ok(result)
         },
     );
-    engine.register_fn("getlayer", |list: &mut NativePacketList, name: &str| {
-        project(list, name, 0)
-    });
     engine.register_fn(
         "getlayer",
-        |list: &mut NativePacketList, name: &str, occurrence: INT| -> ScriptResult<Array> {
-            project(list, name, index(occurrence)?)
+        |ctx: NativeCallContext, list: &mut NativePacketList, name: &str| {
+            project(&ctx, list, name, Map::new())
+        },
+    );
+    engine.register_fn(
+        "getlayer",
+        |ctx: NativeCallContext, list: &mut NativePacketList, name: &str, occurrence: INT| {
+            project(
+                &ctx,
+                list,
+                name,
+                Map::from_iter([("occurrence".into(), occurrence.into())]),
+            )
+        },
+    );
+    engine.register_fn(
+        "getlayer",
+        |ctx: NativeCallContext, list: &mut NativePacketList, name: &str, options: Map| {
+            project(&ctx, list, name, options)
         },
     );
     engine.register_fn("conversations", |list: &mut NativePacketList| {
@@ -213,24 +407,68 @@ pub fn register(engine: &mut Engine) {
         "conversations",
         |list: &mut NativePacketList, format: &str| list.conversations(format).map_err(error),
     );
-    engine.register_fn("nsummary", |list: &mut NativePacketList| {
-        list.render(NativePacket::summary).map_err(error)
-    });
-    engine.register_fn("show", |list: &mut NativePacketList| {
-        list.render(NativePacket::show).map_err(error)
-    });
-    engine.register_fn("hexdump", |list: &mut NativePacketList| {
-        list.render(|packet| Ok(packet.hexdump())).map_err(error)
-    });
+    for (name, report) in [
+        ("nsummary", Report::Summary),
+        ("show", Report::Show),
+        ("hexdump", Report::Hexdump),
+    ] {
+        engine.register_fn(
+            name,
+            move |ctx: NativeCallContext, list: &mut NativePacketList| {
+                list.render(&ctx, report, Map::new())
+            },
+        );
+        engine.register_fn(
+            name,
+            move |ctx: NativeCallContext, list: &mut NativePacketList, options: Map| {
+                list.render(&ctx, report, options)
+            },
+        );
+        engine.register_fn(
+            name,
+            move |ctx: NativeCallContext, list: &mut NativePacketList, prn: FnPtr| {
+                list.render(
+                    &ctx,
+                    report,
+                    Map::from_iter([("prn".into(), Dynamic::from(prn))]),
+                )
+            },
+        );
+        engine.register_fn(
+            name,
+            move |ctx: NativeCallContext,
+                  list: &mut NativePacketList,
+                  prn: FnPtr,
+                  filter: FnPtr| {
+                list.render(
+                    &ctx,
+                    report,
+                    Map::from_iter([
+                        ("prn".into(), Dynamic::from(prn)),
+                        ("filter".into(), Dynamic::from(filter)),
+                    ]),
+                )
+            },
+        );
+    }
+    engine.register_fn(
+        "hexdump",
+        |ctx: NativeCallContext, list: &mut NativePacketList, limit: INT| {
+            list.render(
+                &ctx,
+                Report::Hexdump,
+                Map::from_iter([("limit".into(), limit.into())]),
+            )
+        },
+    );
     engine.register_fn(
         "slice",
-        |list: &mut NativePacketList, start: INT, end: INT| {
-            let len = list.len() as INT;
-            let bound = |v: INT| if v < 0 { (len + v).max(0) } else { v.min(len) } as usize;
-            let start = bound(start);
-            NativePacketList {
-                packets: list.packets[start..bound(end).max(start)].to_vec(),
-            }
+        |list: &mut NativePacketList, start: Dynamic, end: Dynamic| list.slice(start, end, 1),
+    );
+    engine.register_fn(
+        "slice",
+        |list: &mut NativePacketList, start: Dynamic, end: Dynamic, step: INT| {
+            list.slice(start, end, step)
         },
     );
 
@@ -252,6 +490,19 @@ pub fn register(engine: &mut Engine) {
         "remove",
         |list: &mut NativePacketList, position: INT| -> ScriptResult<NativePacket> {
             list.remove(index(position)?).map_err(error)
+        },
+    );
+
+    engine.register_fn(
+        "remove",
+        |list: &mut NativePacketList, packet: NativePacket| -> ScriptResult<()> {
+            // Compare the current wire image and root protocol, not capture or edit history.
+            let position = list
+                .iter()
+                .position(|p| p.protocol() == packet.protocol() && p.bytes() == packet.bytes())
+                .ok_or_else(|| error("Packet not found in PacketList"))?;
+            list.packets.remove(position);
+            Ok(())
         },
     );
 

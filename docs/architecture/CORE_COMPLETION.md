@@ -12,7 +12,7 @@ Supported paths include TCP, UDP, ICMPv4 and ICMPv6.
 Input must begin at the IP header. All supplied bytes
 are treated as the intended IP packet, not capture padding.
 
-IPv4 options, incomplete fragments, IPv6 routing headers
+Malformed IPv4 options, source routing, fragments, IPv6 routing headers
 and special pseudo-header cases are rejected.
 
 This is not a universal checksum implementation.
