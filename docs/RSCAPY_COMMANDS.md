@@ -2,6 +2,23 @@
 
 Use `rscapy shell` for the named byte buffers below. Rhai examples belong in the default `rscapy` workspace, not the shell. See the [handbook](RSCAPY_HANDBOOK.md#choose-an-interface), [current scripting inventory](development/COMMANDS.md) and [keyboard shortcuts](KEYBOARD_SHORTCUTS.md).
 
+## Offline Rhai workflows (unreleased)
+
+Try this in Dracula. No interface or network permission is needed:
+
+```rhai
+let a = build(IP("192.0.2.1","192.0.2.2")/UDP(12345,53));
+let b = build(IP("192.0.2.2","192.0.2.1")/UDP(53,12345));
+let replies = PacketList(b);
+sr(a, replies).answered == 1
+```
+
+- `sr` (IP) and `srp` (Ethernet) match one request or a nonempty packet list against the same candidate list independently. `sr1` and `srp1` return the first match or `()`. `srloop` and `srploop` take one request and an array of 1–32 candidate lists. Matching covers selected UDP, TCP acknowledgment and ICMP echo exchanges, not arbitrary protocols.
+- `sendpfast(frames)` copies an Ethernet list through memory in order. `bridge_and_sniff(left, right)` alternates simulated forwarding starting on the left, then drains the remainder. Both return at most 32 packets. Neither uses interfaces, packet timing or external replay tools.
+- `fuzz(IP()/UDP(9000)/Raw("abc"), 42)` returns a reproducible packet without changing the stack. Omit the seed for a fresh sample. Only omitted defaults vary: IPv4 TTL/ID, IPv6 hop limit, UDP/TCP source port, TCP sequence/window, ICMP ID/sequence and DNS ID.
+- `load_layer("udp")` selects a registered layer. `load_contrib("demo", [ ["kind",4], ["code",12] ])` creates local rules for `packet_draft(#{kind:10,code:291}, rules)` or `packet_draft(bytes, rules)`. Assign the result to `rules` first. Use 1–32 unsigned fields of 1–32 bits each, most significant bit first, totaling whole bytes. Both loaders accept an optional final profile string (version 1, up to 8,192 bytes and 32 records). Neither imports executable plugins.
+- `wireshark(path)` requires a Linux embedding host to call `authorize_wireshark_once(path)` before submission. The exact-path grant expires after that submission, even on failure. F12 does not grant it. The unprivileged host validates a regular PCAP/PCAPNG file of at most 32 MiB and waits for `/usr/bin/wireshark` to close. This requires `/proc` and anonymous temporary file support in `/tmp`. Only open trusted captures.
+
 ## Workspace
 
 - raw NAME HEX

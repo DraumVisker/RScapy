@@ -117,8 +117,21 @@ impl LayerSpec {
     }
 }
 
+#[derive(Debug, Clone, Copy)]
+pub enum DefaultField {
+    HopLimit,
+    Identification,
+    SourcePort,
+    TcpSequence,
+    TcpWindow,
+    EchoId,
+    EchoSequence,
+    DnsId,
+}
+
 #[derive(Debug, Clone)]
 pub struct LayerStack {
+    defaults: u16,
     layers: Vec<LayerSpec>,
     hop_limit: Option<u8>,
     identification: Option<u16>,
@@ -137,6 +150,7 @@ impl LayerStack {
 
         Ok(Self {
             layers: vec![layer],
+            defaults: 0,
             hop_limit: None,
             identification: None,
             tcp: None,
@@ -253,10 +267,72 @@ impl LayerStack {
 
         Ok(Self {
             layers: candidate,
+            defaults: self.defaults | other.defaults,
             hop_limit: self.hop_limit.or(other.hop_limit),
             identification: self.identification.or(other.identification),
             tcp: self.tcp.or(other.tcp),
         })
+    }
+
+    /// Record omitted constructor arguments, including when an explicit value would equal the default.
+    pub fn with_defaults(mut self, fields: &[DefaultField]) -> Self {
+        for &field in fields {
+            self.defaults |= 1 << field as u16;
+        }
+        self
+    }
+
+    /// Vary only marked scalar defaults, then use normal wire validation and checksums.
+    pub fn build_fuzzed(mut self, mut seed: u64) -> Result<BuiltPacket, String> {
+        use DefaultField::*;
+        let omitted = |field: DefaultField| self.defaults & (1 << field as u16) != 0;
+        // SplitMix64 for repeatable synthetic samples, not security-sensitive randomness.
+        let mut next = || {
+            seed = seed.wrapping_add(0x9e3779b97f4a7c15);
+            let mut z = seed;
+            z = (z ^ (z >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
+            z = (z ^ (z >> 27)).wrapping_mul(0x94d049bb133111eb);
+            z ^ (z >> 31)
+        };
+        if omitted(HopLimit) {
+            self.hop_limit = Some(1 + (next() % 255) as u8);
+        }
+        if omitted(Identification) {
+            self.identification = Some(next() as u16);
+        }
+        for layer in &mut self.layers {
+            match layer {
+                LayerSpec::Tcp { source, .. } | LayerSpec::Udp { source, .. }
+                    if omitted(SourcePort) =>
+                {
+                    *source = 49152 + (next() % 16384) as u16;
+                    if let Some(tcp) = &mut self.tcp {
+                        tcp.source_port = *source;
+                    }
+                }
+                LayerSpec::Icmp { id, seq, .. } => {
+                    if omitted(EchoId) {
+                        *id = next() as u16;
+                    }
+                    if omitted(EchoSequence) {
+                        *seq = next() as u16;
+                    }
+                }
+                LayerSpec::Dns(query) if omitted(DnsId) => {
+                    query.0[..2].copy_from_slice(&(next() as u16).to_be_bytes())
+                }
+                _ => {}
+            }
+        }
+        if let Some(tcp) = &mut self.tcp {
+            if omitted(TcpSequence) {
+                tcp.sequence = next() as u32;
+            }
+            if omitted(TcpWindow) {
+                tcp.window = 1 + (next() % 65535) as u16;
+            }
+        }
+        self.build()
     }
 
     pub fn build(&self) -> Result<BuiltPacket, String> {

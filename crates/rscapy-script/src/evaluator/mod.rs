@@ -6,6 +6,7 @@ use rscapy_packet::standard::framework::Framework;
 pub struct ScriptEngine {
     framework: Option<Framework>,
     engine: Engine,
+    viewer: crate::analyzer::ViewerPermission,
     budget: crate::sandbox::SubmissionBudget,
     scope: Scope<'static>,
 }
@@ -56,6 +57,7 @@ impl ScriptEngine {
         });
 
         crate::packet_api::register(&mut engine);
+        let viewer = crate::analyzer::register(&mut engine);
         // Standalone engines own an offline replay slot but cannot arm live capture.
         crate::capture_jobs_api::register(&mut engine, Default::default(), Default::default());
 
@@ -77,6 +79,7 @@ impl ScriptEngine {
 
         Self {
             framework: None,
+            viewer,
             engine,
             budget,
             scope: Scope::new(),
@@ -107,7 +110,12 @@ impl ScriptEngine {
         while self.scope.remove::<Dynamic>(name).is_some() {}
     }
 
+    pub fn authorize_wireshark_once(&self, path: &str) {
+        self.viewer.authorize_once(path);
+    }
+
     pub fn eval(&mut self, code: &str) -> Result<Dynamic, String> {
+        let _viewer = self.viewer.revoke_on_exit();
         if code.len() > 1024 * 1024 {
             return Err("Script too large".into());
         }

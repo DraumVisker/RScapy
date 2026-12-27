@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 //! RScapy script component.
 
+pub mod analyzer;
 pub mod evaluator;
 
 pub mod bindings;

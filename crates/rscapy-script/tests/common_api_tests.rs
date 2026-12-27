@@ -99,13 +99,13 @@ fn completion_returns_array() {
 }
 
 #[test]
-fn planned_api_excluded_from_completion() {
+fn partial_replay_included_in_completion() {
     let output = engine().eval::<Array>(r#"complete("send")"#).unwrap();
 
     let names: Vec<_> = output.iter().map(|value| value.to_string()).collect();
     assert!(names.iter().any(|name| name == "send"));
 
-    assert!(!names.iter().any(|name| name == "sendpfast"));
+    assert!(names.iter().any(|name| name == "sendpfast"));
 }
 
 #[test]

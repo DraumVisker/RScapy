@@ -106,12 +106,24 @@ const LOCAL: &[(&str, &str)] = &[
     ),
     (
         "lsc",
-        r#"lsc().contains("hexdump               : ") && !lsc().contains("sendpfast")"#,
+        r#"lsc().contains("hexdump               : ") && lsc().contains("sendpfast             : ")"#,
     ),
 ];
 
 // Native extensions and alternative spellings, not upstream API names.
 const NATIVE: &[(&str, &str)] = &[
+    (
+        "load_layer",
+        r#"let h=load_layer("udp"); let b=hex_bytes("c000232800080000"); packet_draft(b,h).build_wire("manual",h)==b"#,
+    ),
+    (
+        "load_contrib",
+        r#"let h=load_contrib("demo",[["kind",4],["code",12]]); let b=packet_draft(#{kind:10,code:291},h).build_wire("manual",h); b==hex_bytes("a123") && packet_draft(b,h).build_wire("manual",h)==b"#,
+    ),
+    (
+        "fuzz",
+        r#"let stack=IP()/UDP(9000)/Raw("abc"); let before=stack.hexstr(); let b=raw(fuzz(stack,42)); b==raw(fuzz(stack,42)) && b!=raw(fuzz(stack,43)) && b[22]==35 && b[23]==40 && b.len()==31 && b[28]==97 && b[29]==98 && b[30]==99 && stack.hexstr()==before"#,
+    ),
     ("AsyncSniffer.status", r#"s.status()=="Completed""#),
     (
         "CaptureCollection.summary",

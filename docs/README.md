@@ -14,6 +14,24 @@
 ![Contributions](https://img.shields.io/badge/contributions-welcome-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)
 
+## RScapy vs Scapy — Benchmark
+
+**Historical offline benchmark (IPv4/UDP): build fresh layers and serialize to bytes, including checksums.** All three paths produced the same 40 bytes. Lower is better. Each column is the median of seven batches of 10,000 packets, in microseconds per packet.
+
+| Workflow | Run 1 (µs/packet) | Run 2 (µs/packet) | When to use it |
+| --- | ---: | ---: | --- |
+| RScapy Rust SDK, release build | 0.243 | 0.287 | Build packets repeatedly inside a Rust application |
+| RScapy Rhai, reusable engine | 6.160 | 6.122 | Experiment with `/`, inspect fields and undo edits in Dracula |
+| Scapy 2.8.0, CPython 3.14.10 | 216.776 | 212.161 | Keep existing Python tooling or use Scapy's wider protocol catalog |
+
+On this fixture, the Rhai path took about **1/35 of the Scapy time** in both runs. The Rust SDK uses compiled `LayerStack` calls. Rhai parses an expression each time; Python's `timeit` compiles its statement once. These numbers exclude startup, display, capture and transmission. They do **not** predict network throughput or the speed of other protocols. Measurements used an unreleased checkout on one Intel Core i7-12700H logical CPU under Arch Linux.
+
+[Reproduce the benchmark and see sample ranges](development/BENCHMARKS.md#scapy-comparison) · [Read the Rust example](../crates/rscapy/examples/compare_udp.rs)
+
+[Compare the three code examples](#same-packet-three-workflows)
+
+## Installation and release status
+
 **[GitHub archive: RScapy 1.0.0](https://github.com/DraumVisker/RScapy/releases/tag/v1.0.0)** · [Release notes](CHANGELOG.md) · [Install from source](#install-with-cargo)
 
 The Linux x86-64 binary requires `libpcap.so.0.8`. On Arch Linux with `libpcap.so.1`, use the source installation below.
@@ -31,7 +49,7 @@ Packet manipulation is the central purpose of RScapy. Packet capture, protocol i
 
 **Historical 1.0.0 validation:** [Release validation](https://github.com/DraumVisker/RScapy/actions/runs/51157858880) passed, including 1,109 workspace tests. The [offline benchmark report](development/BENCHMARKS.md) covers packet processing, rendering and synthetic recording. It does not establish live-network capacity or loss-free acquisition.
 
-[Screenshots](#screenshots) · [Quick start](#quick-start) · [Why RScapy?](#why-rscapy) · [Scapy benchmark](#same-packet-three-workflows) · [Features](#features) · [Protocols](#protocols) · [CLI](#cli-command-index) · [API](#scripting-api-index) · [SDK](#rust-sdk-and-extensions) · [Contributing](#contributing)
+[Screenshots](#screenshots) · [Quick start](#quick-start) · [Why RScapy?](#why-rscapy) · [Scapy benchmark](#rscapy-vs-scapy--benchmark) · [Features](#features) · [Protocols](#protocols) · [CLI](#cli-command-index) · [API](#scripting-api-index) · [SDK](#rust-sdk-and-extensions) · [Contributing](#contributing)
 
 ## Documentation
 
@@ -74,18 +92,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 ```
-
-**Offline benchmark: build fresh layers and serialize to bytes, including checksums.** All three paths produced the same 40 bytes. Lower is better. Each column is the median of seven batches of 10,000 packets, in microseconds per packet.
-
-| Workflow | Run 1 | Run 2 | When to use it |
-| --- | ---: | ---: | --- |
-| RScapy Rust SDK, release build | 0.243 | 0.287 | Build packets repeatedly inside a Rust application |
-| RScapy Rhai, reusable engine | 6.160 | 6.122 | Experiment with `/`, inspect fields and undo edits in Dracula |
-| Scapy 2.8.0, CPython 3.14.10 | 216.776 | 212.161 | Keep existing Python tooling or use Scapy's wider protocol catalog |
-
-On this fixture, the Rhai path took about **1/35 of the Scapy time** in both runs. The Rust SDK uses compiled `LayerStack` calls. Rhai parses an expression each time; Python's `timeit` compiles its statement once. These numbers exclude startup, display, capture and transmission. They do **not** predict network throughput or the speed of other protocols. Measurements used an unreleased checkout on one Intel Core i7-12700H logical CPU under Arch Linux.
-
-[Reproduce the benchmark and see sample ranges](development/BENCHMARKS.md#scapy-comparison) · [Read the Rust example](../crates/rscapy/examples/compare_udp.rs)
 
 ### Architectural and workflow advantages
 

@@ -2,6 +2,8 @@
 
 Build a packet, inspect its fields, and compare it with a saved capture. All examples below run offline. RScapy is a Rust framework with an embedded Rhai editor, not a Python Scapy interpreter. Protocol and scripting coverage are partial. The [compatibility guide](../development/SCAPY_COMPATIBILITY.md) separates unreleased source features, including `--scapy-views`, from installed releases.
 
+[RScapy vs Scapy: offline benchmark](../development/BENCHMARKS.md#scapy-comparison) · [New offline Rhai workflows](../RSCAPY_COMMANDS.md#offline-rhai-workflows-unreleased)
+
 ## Start here
 
 New to packet analysis? Follow the [eight-chapter packet course](Packet-Course.md) from installation through a final offline lab. Each chapter includes a result you can check. For individual tasks, use the [cookbook](Cookbook.md).

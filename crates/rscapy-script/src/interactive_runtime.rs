@@ -5,6 +5,8 @@ use rhai::{Dynamic, Engine, Scope};
 use crate::network_api::{self, LivePermission};
 use crate::{api_inventory, native_packet::NativePacket, packet_api};
 
+pub use crate::analyzer;
+
 pub const MAX_OUTPUT: usize = 262_144;
 pub const MAX_SOURCE: usize = 65_536;
 pub const MAX_HISTORY: usize = 64;
@@ -71,6 +73,7 @@ pub struct InteractiveRuntime {
     output: Arc<Mutex<OutputBuffer>>,
     history: Vec<Submission>,
     permission: LivePermission,
+    viewer: analyzer::ViewerPermission,
     capture_jobs: crate::capture_jobs_api::CaptureController,
 }
 
@@ -92,6 +95,7 @@ impl InteractiveRuntime {
 
         packet_api::register(&mut engine);
 
+        let viewer = analyzer::register(&mut engine);
         let permission = LivePermission::default();
 
         network_api::register_live(&mut engine, permission.clone());
@@ -121,6 +125,7 @@ impl InteractiveRuntime {
             output,
             history: Vec::new(),
             permission,
+            viewer,
             capture_jobs,
         }
     }
@@ -138,6 +143,10 @@ impl InteractiveRuntime {
 
     pub fn cancel_capture_job(&self) -> bool {
         self.capture_jobs.cancel()
+    }
+
+    pub fn authorize_wireshark_once(&self, path: &str) {
+        self.viewer.authorize_once(path);
     }
 
     pub fn arm_network(&self) {
@@ -163,6 +172,7 @@ impl InteractiveRuntime {
     }
 
     pub fn submit(&mut self, source: &str) -> Submission {
+        let _viewer = self.viewer.revoke_on_exit();
         if source.len() > MAX_SOURCE {
             self.permission.revoke();
             return Submission {

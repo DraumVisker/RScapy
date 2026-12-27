@@ -1,7 +1,11 @@
 use rhai::{Blob, Engine, EvalAltResult, INT, Map};
 use rscapy_packet::standard::advanced_builder::TcpConfig;
 
-use rscapy_packet::standard::composition::{LayerSpec, LayerStack};
+use rscapy_packet::standard::composition::{
+    DefaultField::{self, *},
+    LayerSpec, LayerStack,
+};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::native_packet::NativePacket;
 
@@ -85,7 +89,14 @@ fn ether(mut fields: Map) -> ScriptResult<LayerStack> {
     )
 }
 
+fn omitted(fields: &Map, keys: &[(&str, DefaultField)]) -> Vec<DefaultField> {
+    keys.iter()
+        .filter_map(|&(key, field)| (!fields.contains_key(key)).then_some(field))
+        .collect()
+}
+
 fn ip(mut fields: Map) -> ScriptResult<LayerStack> {
+    let defaults = omitted(&fields, &[("ttl", HopLimit), ("id", Identification)]);
     let source = text(&mut fields, "src", "127.0.0.1")?
         .parse()
         .map_err(|_| error("Invalid IPv4 source"))?;
@@ -96,7 +107,9 @@ fn ip(mut fields: Map) -> ScriptResult<LayerStack> {
     let id = number(&mut fields, "id", 0)?;
     finish(
         fields,
-        LayerStack::ipv4(source, destination, ttl, id).map_err(error)?,
+        LayerStack::ipv4(source, destination, ttl, id)
+            .map_err(error)?
+            .with_defaults(&defaults),
     )
 }
 
@@ -107,14 +120,18 @@ fn ipv6(mut fields: Map) -> ScriptResult<LayerStack> {
     let destination = text(&mut fields, "dst", "::1")?
         .parse()
         .map_err(|_| error("Invalid IPv6 destination"))?;
+    let defaults = omitted(&fields, &[("hlim", HopLimit)]);
     let limit = number(&mut fields, "hlim", 64)?;
     finish(
         fields,
-        LayerStack::ipv6(source, destination, limit).map_err(error)?,
+        LayerStack::ipv6(source, destination, limit)
+            .map_err(error)?
+            .with_defaults(&defaults),
     )
 }
 
 fn udp(mut fields: Map) -> ScriptResult<LayerStack> {
+    let defaults = omitted(&fields, &[("sport", SourcePort)]);
     let source = number(&mut fields, "sport", 49152)?;
     let destination = number(&mut fields, "dport", 53)?;
     finish(
@@ -122,11 +139,20 @@ fn udp(mut fields: Map) -> ScriptResult<LayerStack> {
         single(LayerSpec::Udp {
             source,
             destination,
-        })?,
+        })?
+        .with_defaults(&defaults),
     )
 }
 
 fn tcp(mut fields: Map) -> ScriptResult<LayerStack> {
+    let missing = omitted(
+        &fields,
+        &[
+            ("sport", SourcePort),
+            ("seq", TcpSequence),
+            ("window", TcpWindow),
+        ],
+    );
     let defaults = TcpConfig::default();
     let flags = if fields.get("flags").is_some_and(|v| v.is_string()) {
         let mut bits = 0u8;
@@ -150,7 +176,12 @@ fn tcp(mut fields: Map) -> ScriptResult<LayerStack> {
         flags,
         ..defaults
     };
-    finish(fields, LayerStack::tcp(config).map_err(error)?)
+    finish(
+        fields,
+        LayerStack::tcp(config)
+            .map_err(error)?
+            .with_defaults(&missing),
+    )
 }
 
 fn arp(mut fields: Map) -> ScriptResult<LayerStack> {
@@ -169,16 +200,18 @@ fn arp(mut fields: Map) -> ScriptResult<LayerStack> {
 }
 
 fn icmp(mut fields: Map) -> ScriptResult<LayerStack> {
+    let defaults = omitted(&fields, &[("id", EchoId), ("seq", EchoSequence)]);
     let layer = LayerSpec::Icmp {
         kind: number(&mut fields, "type", 8)?,
         code: number(&mut fields, "code", 0)?,
         id: number(&mut fields, "id", 0)?,
         seq: number(&mut fields, "seq", 0)?,
     };
-    finish(fields, single(layer)?)
+    finish(fields, single(layer)?.with_defaults(&defaults))
 }
 
 fn dns(mut fields: Map) -> ScriptResult<LayerStack> {
+    let defaults = omitted(&fields, &[("id", DnsId)]);
     let name = text(&mut fields, "qname", ".")?;
     let qtype = number(&mut fields, "qtype", 1)?;
     let id = number(&mut fields, "id", 0x1234)?;
@@ -190,11 +223,23 @@ fn dns(mut fields: Map) -> ScriptResult<LayerStack> {
     };
     finish(
         fields,
-        LayerStack::dns_query(&name, qtype, id, rd).map_err(error)?,
+        LayerStack::dns_query(&name, qtype, id, rd)
+            .map_err(error)?
+            .with_defaults(&defaults),
     )
 }
 
+fn fuzz(stack: LayerStack, seed: INT) -> ScriptResult<NativePacket> {
+    let packet = stack.build_fuzzed(seed as u64).map_err(error)?;
+    NativePacket::from_bytes(&packet.protocol, packet.bytes).map_err(error)
+}
+
 pub fn register(engine: &mut Engine) {
+    static SAMPLE: AtomicU64 = AtomicU64::new(0);
+    engine.register_fn("fuzz", fuzz);
+    engine.register_fn("fuzz", |stack: LayerStack| {
+        fuzz(stack, SAMPLE.fetch_add(1, Ordering::Relaxed) as INT)
+    });
     for (name, constructor) in [
         ("ARP", arp as fn(Map) -> ScriptResult<LayerStack>),
         ("ICMP", icmp),
@@ -260,6 +305,7 @@ pub fn register(engine: &mut Engine) {
                     .parse()
                     .map_err(|_| error("Invalid IPv4 destination"))?,
             })
+            .map(|s| s.with_defaults(&[HopLimit, Identification]))
         },
     );
 
@@ -273,6 +319,7 @@ pub fn register(engine: &mut Engine) {
                     .parse()
                     .map_err(|_| error("Invalid IPv6 destination"))?,
             })
+            .map(|s| s.with_defaults(&[HopLimit]))
         },
     );
 
@@ -299,10 +346,14 @@ pub fn register(engine: &mut Engine) {
     engine.register_fn(
         "TCP",
         |source: INT, destination: INT| -> ScriptResult<LayerStack> {
-            single(LayerSpec::Tcp {
-                source: port(source)?,
-                destination: port(destination)?,
-            })
+            let config = TcpConfig {
+                source_port: port(source)?,
+                destination_port: port(destination)?,
+                ..TcpConfig::default()
+            };
+            LayerStack::tcp(config)
+                .map_err(error)
+                .map(|s| s.with_defaults(&[TcpSequence, TcpWindow]))
         },
     );
 

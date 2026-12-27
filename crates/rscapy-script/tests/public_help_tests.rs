@@ -76,11 +76,46 @@ fn public_help_lists_registered_protocols() {
 }
 
 #[test]
-fn unavailable_commands_are_hidden() {
+fn callable_subsets_are_discoverable() {
+    use rscapy_core::api_registry::ApiEffect;
     let output = api_inventory::user_help().unwrap();
-
-    for name in ["sendpfast(", "srp1(", "srloop(", "sr1(", "load_contrib("] {
-        assert!(!output.contains(name), "{name}");
+    let registry = api_inventory::registry().unwrap();
+    for name in [
+        "sr",
+        "sr1",
+        "srp",
+        "srp1",
+        "srloop",
+        "srploop",
+        "wireshark",
+        "sendpfast",
+        "bridge_and_sniff",
+    ] {
+        let entry = registry.get(name).unwrap();
+        assert_eq!(
+            entry.effect,
+            if name == "wireshark" {
+                ApiEffect::ExternalProcess
+            } else {
+                ApiEffect::Offline
+            }
+        );
+        assert!(
+            output
+                .lines()
+                .any(|line| line.trim_start().starts_with(&format!("{name}("))),
+            "{name}"
+        );
+        assert!(
+            registry.complete(name).iter().any(|item| item == name),
+            "{name}"
+        );
+        assert!(
+            api_inventory::user_help_topic(name)
+                .unwrap()
+                .contains("Status: partial"),
+            "{name}"
+        );
     }
 }
 
@@ -89,11 +124,6 @@ fn public_inventory_excludes_planned_entries() {
     let output = api_inventory::inventory().unwrap();
 
     assert!(!output.contains(" | planned | "));
-}
-
-#[test]
-fn planned_command_help_is_rejected() {
-    assert!(api_inventory::user_help_topic("sendpfast").is_err());
 }
 
 #[test]
@@ -132,8 +162,24 @@ fn unknown_topic_is_rejected() {
 }
 
 #[test]
-fn help_does_not_remove_internal_roadmap() {
-    let registry = api_inventory::registry().unwrap();
-
-    assert!(registry.counts().planned > 0);
+fn planned_entries_remain_internal() {
+    use rscapy_core::api_registry::ApiStatus;
+    let mut registry = api_inventory::registry().unwrap();
+    let mut planned = registry.get("sendpfast").unwrap().clone();
+    planned.name = "send_future".into();
+    planned.signature = "send_future(packets)".into();
+    planned.status = ApiStatus::Planned;
+    let before = registry.counts().planned;
+    registry.register(planned).unwrap();
+    assert_eq!(registry.counts().planned, before + 1);
+    assert!(registry.get("send_future").is_some());
+    assert!(
+        !registry
+            .callable()
+            .iter()
+            .any(|entry| entry.name == "send_future")
+    );
+    let names = registry.complete("send");
+    assert!(names.iter().any(|name| name == "sendpfast"));
+    assert!(!names.iter().any(|name| name == "send_future"));
 }

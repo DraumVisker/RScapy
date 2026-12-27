@@ -1,4 +1,5 @@
-use rhai::{Dynamic, Engine, EvalAltResult, INT};
+use rhai::{Array, Dynamic, Engine, EvalAltResult, INT};
+use rscapy_io::transmit::validated::WireKind;
 
 use rscapy_packet::standard::{boundary, ipv6_extensions};
 
@@ -251,7 +252,74 @@ pub fn match_candidates(
     Ok(result)
 }
 
+fn exchange(
+    request: &NativePacket,
+    candidates: &NativePacketList,
+    ethernet: bool,
+) -> ScriptResult<ResponseSet> {
+    let kind = WireKind::from_protocol(request.protocol()).map_err(error)?;
+    if (kind == WireKind::Ethernet) != ethernet {
+        return Err(if ethernet {
+            "Expected Ethernet request"
+        } else {
+            "Expected IPv4 or IPv6 request"
+        }
+        .into());
+    }
+    crate::network_api::memory_transmit(request).map_err(error)?;
+    match_candidates(request, candidates).map_err(error)
+}
+
+fn register_exchanges(engine: &mut Engine, all: &str, first: &str, rounds: &str, ethernet: bool) {
+    engine.register_fn(
+        all,
+        move |p: &mut NativePacket, replies: NativePacketList| exchange(p, &replies, ethernet),
+    );
+    engine.register_fn(
+        all,
+        move |batch: &mut NativePacketList, replies: NativePacketList| -> ScriptResult<Array> {
+            if batch.is_empty() {
+                return Err("Expected a non-empty request batch".into());
+            }
+            batch
+                .iter()
+                .map(|p| exchange(p, &replies, ethernet).map(Dynamic::from))
+                .collect()
+        },
+    );
+    engine.register_fn(
+        first,
+        move |p: &mut NativePacket, replies: NativePacketList| -> ScriptResult<Dynamic> {
+            let mut result = exchange(p, &replies, ethernet)?;
+            if result.responses.is_empty() {
+                return Ok(Dynamic::UNIT);
+            }
+            result.responses.remove(0).map(Dynamic::from).map_err(error)
+        },
+    );
+    engine.register_fn(
+        rounds,
+        move |p: &mut NativePacket, inputs: Array| -> ScriptResult<Array> {
+            let limit = crate::packet_list::MAX_PACKETS;
+            if !(1..=limit).contains(&inputs.len()) {
+                return Err(format!("Expected 1 to {limit} memory rounds").into());
+            }
+            inputs
+                .into_iter()
+                .map(|round| {
+                    let replies = round
+                        .try_cast::<NativePacketList>()
+                        .ok_or_else(|| error("Expected PacketList for each memory round".into()))?;
+                    exchange(p, &replies, ethernet).map(Dynamic::from)
+                })
+                .collect()
+        },
+    );
+}
+
 pub fn register(engine: &mut Engine) {
+    register_exchanges(engine, "sr", "sr1", "srloop", false);
+    register_exchanges(engine, "srp", "srp1", "srploop", true);
     engine.register_type_with_name::<ResponseSet>("ResponseSet");
 
     engine.register_fn(

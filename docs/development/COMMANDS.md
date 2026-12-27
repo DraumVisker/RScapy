@@ -1,6 +1,6 @@
 # RScapy workspace command inventory
 
-173 registered entries: 161 implemented, 0 partial, 12 planned.
+173 registered entries: 164 implemented, 9 partial, 0 planned.
 
 Generated with `cargo run --locked -q -p rscapy-script --example command_inventory`. These are local registry declarations, not a count of upstream Scapy features. Runtime availability depends on the interface, platform and permissions. Planned entries are not callable. See [feature inventory](FEATURES.md).
 
@@ -93,6 +93,7 @@ Generated with `cargo run --locked -q -p rscapy-script --example command_invento
 | `fletcher16_checksum` | utility | offline | `fletcher16_checksum(data)` |
 | `fragment` | manipulation | offline | `fragment(packet [, payload_size])` |
 | `fragment6` | manipulation | offline | `fragment6(packet [, mtu [, id]])` |
+| `fuzz` | utility | offline | `fuzz(stack[, seed])` |
 | `get` | inspection | offline | `get(packet, [index_or_protocol,] field)` |
 | `get_if_addr` | utility | reads-local-state | `get_if_addr(iface)` |
 | `get_if_hwaddr` | utility | reads-local-state | `get_if_hwaddr(iface)` |
@@ -115,6 +116,8 @@ Generated with `cargo run --locked -q -p rscapy-script --example command_invento
 | `layer_bytes` | inspection | offline | `layer_bytes(packet, index)` |
 | `layers` | inspection | offline | `layers(packet [, include_raw\|"scapy"\|rules])` |
 | `linehexdump` | inspection | offline | `linehexdump(data [, onlyasc [, onlyhex [, dump]]])` |
+| `load_contrib` | protocol | offline | `load_contrib(name, fields[, profile])` |
+| `load_layer` | protocol | offline | `load_layer(name[, profile])` |
 | `ls` | discovery | offline | `ls() \| ls(name_or_packet) \| ls(query, details)` |
 | `lsc` | discovery | offline | `lsc()` |
 | `normalize` | manipulation | offline | `normalize(packet)` |
@@ -174,20 +177,17 @@ Generated with `cargo run --locked -q -p rscapy-script --example command_invento
 
 | Entry | Category | Effect | Interface |
 |---|---|---|---|
+| `bridge_and_sniff` | capture | offline | `bridge_and_sniff(left, right)` |
+| `sendpfast` | network-io | offline | `sendpfast(packets)` |
+| `sr` | request-response | offline | `sr(request, candidates)` |
+| `sr1` | request-response | offline | `sr1(request, candidates)` |
+| `srloop` | request-response | offline | `srloop(request, rounds)` |
+| `srp` | request-response | offline | `srp(request, candidates)` |
+| `srp1` | request-response | offline | `srp1(request, candidates)` |
+| `srploop` | request-response | offline | `srploop(request, rounds)` |
+| `wireshark` | utility | external-process | `wireshark(path)` |
 
 ## planned
 
 | Entry | Category | Effect | Interface |
 |---|---|---|---|
-| `bridge_and_sniff` | capture | network-transmit | — |
-| `fuzz` | utility | offline | — |
-| `load_contrib` | protocol | offline | — |
-| `load_layer` | protocol | offline | — |
-| `sendpfast` | network-io | network-transmit | — |
-| `sr` | request-response | network-transmit | — |
-| `sr1` | request-response | network-transmit | — |
-| `srloop` | request-response | network-transmit | — |
-| `srp` | request-response | network-transmit | — |
-| `srp1` | request-response | network-transmit | — |
-| `srploop` | request-response | network-transmit | — |
-| `wireshark` | utility | external-process | — |

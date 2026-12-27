@@ -18,6 +18,7 @@ use rscapy_io::{
 };
 
 use crate::native_packet::NativePacket;
+use crate::packet_list::{MAX_PACKETS, NativePacketList};
 
 type ScriptResult<T> = Result<T, Box<EvalAltResult>>;
 
@@ -87,7 +88,22 @@ pub fn memory_transmit(packet: &NativePacket) -> Result<String, String> {
 fn memory_bytes(kind: WireKind, bytes: &[u8]) -> Result<String, String> {
     let mut backend = MemoryBackend::new(kind.link_type(), 1, validated::MAX_WIRE_BYTES);
 
-    validated::transmit_one(&mut backend, kind, bytes)?;
+    memory_round_trip(&mut backend, kind, bytes)?;
+    Ok(TransmissionReport {
+        mode: "MEMORY - no network transmission".into(),
+        protocol: kind.name().into(),
+        packets: 1,
+        bytes: bytes.len(),
+    }
+    .render())
+}
+
+fn memory_round_trip(
+    backend: &mut MemoryBackend,
+    kind: WireKind,
+    bytes: &[u8],
+) -> Result<(), String> {
+    validated::transmit_one(backend, kind, bytes)?;
 
     let frame = backend
         .next_frame()?
@@ -97,16 +113,58 @@ fn memory_bytes(kind: WireKind, bytes: &[u8]) -> Result<String, String> {
         return Err("Memory transport mismatch".into());
     }
 
-    Ok(TransmissionReport {
-        mode: "MEMORY - no network transmission".into(),
-        protocol: kind.name().into(),
-        packets: 1,
-        bytes: frame.data.len(),
+    Ok(())
+}
+
+fn ethernet_queue() -> MemoryBackend {
+    MemoryBackend::new(WireKind::Ethernet.link_type(), 1, validated::MAX_WIRE_BYTES)
+}
+
+fn forward_frame(
+    source: &NativePacketList,
+    index: usize,
+    destination: &mut MemoryBackend,
+    captured: &mut NativePacketList,
+) -> ScriptResult<()> {
+    let packet = source.get(index).map_err(error)?;
+    validate_packet(&packet, WireKind::Ethernet).map_err(error)?;
+    memory_round_trip(destination, WireKind::Ethernet, packet.bytes()).map_err(error)?;
+    captured.push(packet).map_err(error)
+}
+
+fn sendpfast(input: NativePacketList) -> ScriptResult<NativePacketList> {
+    let mut queue = ethernet_queue();
+    let mut captured = NativePacketList::default();
+    for index in 0..input.len() {
+        forward_frame(&input, index, &mut queue, &mut captured)?;
     }
-    .render())
+    Ok(captured)
+}
+
+fn bridge_and_sniff(
+    left: NativePacketList,
+    right: NativePacketList,
+) -> ScriptResult<NativePacketList> {
+    if left.len().saturating_add(right.len()) > MAX_PACKETS {
+        return Err(error("Bridge exceeds PacketList capacity"));
+    }
+    let mut to_left = ethernet_queue();
+    let mut to_right = ethernet_queue();
+    let mut captured = NativePacketList::default();
+    for index in 0..left.len().max(right.len()) {
+        if index < left.len() {
+            forward_frame(&left, index, &mut to_right, &mut captured)?;
+        }
+        if index < right.len() {
+            forward_frame(&right, index, &mut to_left, &mut captured)?;
+        }
+    }
+    Ok(captured)
 }
 
 pub fn register(engine: &mut Engine) {
+    engine.register_fn("sendpfast", sendpfast);
+    engine.register_fn("bridge_and_sniff", bridge_and_sniff);
     engine.register_fn("get_if_list", || -> ScriptResult<Array> {
         Ok(interface::list()
             .map_err(error)?

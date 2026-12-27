@@ -159,16 +159,20 @@ fn runtime_completion() {
 }
 
 #[test]
-fn runtime_planned_api_excluded() {
+fn runtime_callable_api_completion() {
     let runtime = InteractiveRuntime::new();
-    assert!(runtime.complete("send").iter().any(|name| name == "send"));
-
-    assert!(
-        !runtime
-            .complete("send")
-            .iter()
-            .any(|name| name == "sendpfast")
-    );
+    for name in [
+        "send",
+        "sendpfast",
+        "bridge_and_sniff",
+        "wireshark",
+        "srploop",
+    ] {
+        assert!(
+            runtime.complete(&name[..2]).iter().any(|item| item == name),
+            "{name}"
+        );
+    }
 }
 
 #[test]
@@ -177,7 +181,7 @@ fn runtime_api_help() {
 
     assert!(runtime.api_help().contains("send(packet)"));
     assert!(runtime.api_help().contains("Registered protocols:"));
-    assert!(!runtime.api_help().contains("sendpfast("));
+    assert!(runtime.api_help().contains("sendpfast(packets)"));
 }
 
 #[test]
