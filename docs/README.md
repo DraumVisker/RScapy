@@ -31,7 +31,7 @@ Packet manipulation is the central purpose of RScapy. Packet capture, protocol i
 
 **Historical 1.0.0 validation:** [Release validation](https://github.com/DraumVisker/RScapy/actions/runs/51157858880) passed, including 1,109 workspace tests. The [offline benchmark report](development/BENCHMARKS.md) covers packet processing, rendering and synthetic recording. It does not establish live-network capacity or loss-free acquisition.
 
-[Screenshots](#screenshots) · [Quick start](#quick-start) · [Why RScapy?](#why-rscapy) · [Features](#features) · [Protocols](#protocols) · [CLI](#cli-command-index) · [API](#scripting-api-index) · [SDK](#rust-sdk-and-extensions) · [Contributing](#contributing)
+[Screenshots](#screenshots) · [Quick start](#quick-start) · [Why RScapy?](#why-rscapy) · [Scapy benchmark](#same-packet-three-workflows) · [Features](#features) · [Protocols](#protocols) · [CLI](#cli-command-index) · [API](#scripting-api-index) · [SDK](#rust-sdk-and-extensions) · [Contributing](#contributing)
 
 ## Documentation
 
@@ -40,6 +40,52 @@ Start with the [step-by-step packet course](wiki/Packet-Course.md), the [handboo
 ## Why RScapy?
 
 RScapy is designed for network engineers, security researchers, protocol developers, students and Rust applications that need controlled, repeatable packet analysis and manipulation. Its design emphasizes explicit ownership, inspectable packet revisions, composable protocol components and a unified interactive workflow.
+
+### Same packet, three workflows
+
+**You can keep the `/` syntax.** Start in Dracula or run this command to build and inspect an IPv4/UDP packet. It needs no interface, elevated privileges or Rust project. The payload is plain text, not a DNS query, even though the destination port is 53.
+
+```sh
+rscapy script-eval 'let p = (IP("192.0.2.1", "192.0.2.2") / UDP(12345, 53) / Raw("Hello Scapy!")).build(); p.show()'
+```
+
+In Scapy, the equivalent offline construction is:
+
+```python
+from scapy.all import IP, UDP, Raw
+p = IP(src="192.0.2.1", dst="192.0.2.2", id=0) / UDP(sport=12345, dport=53) / Raw(b"Hello Scapy!")
+wire = bytes(p)
+```
+
+Prefer Rust? With `cargo add rscapy-sdk`, the same packet uses typed addresses and ports. `compose` and `build` return errors for invalid stacks at runtime.
+
+```rust
+use rscapy::prelude::{LayerSpec, LayerStack};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let ip = LayerStack::new(LayerSpec::Ipv4 {
+        source: "192.0.2.1".parse()?,
+        destination: "192.0.2.2".parse()?,
+    })?;
+    let udp = LayerStack::new(LayerSpec::Udp { source: 12345, destination: 53 })?;
+    let data = LayerStack::new(LayerSpec::Raw(b"Hello Scapy!".to_vec()))?;
+    let packet = ip.compose(&udp)?.compose(&data)?.build()?;
+    assert_eq!(packet.bytes.len(), 40);
+    Ok(())
+}
+```
+
+**Offline benchmark: build fresh layers and serialize to bytes, including checksums.** All three paths produced the same 40 bytes. Lower is better. Each column is the median of seven batches of 10,000 packets, in microseconds per packet.
+
+| Workflow | Run 1 | Run 2 | When to use it |
+| --- | ---: | ---: | --- |
+| RScapy Rust SDK, release build | 0.243 | 0.287 | Build packets repeatedly inside a Rust application |
+| RScapy Rhai, reusable engine | 6.160 | 6.122 | Experiment with `/`, inspect fields and undo edits in Dracula |
+| Scapy 2.8.0, CPython 3.14.10 | 216.776 | 212.161 | Keep existing Python tooling or use Scapy's wider protocol catalog |
+
+On this fixture, the Rhai path took about **1/35 of the Scapy time** in both runs. The Rust SDK uses compiled `LayerStack` calls. Rhai parses an expression each time; Python's `timeit` compiles its statement once. These numbers exclude startup, display, capture and transmission. They do **not** predict network throughput or the speed of other protocols. Measurements used an unreleased checkout on one Intel Core i7-12700H logical CPU under Arch Linux.
+
+[Reproduce the benchmark and see sample ranges](development/BENCHMARKS.md#scapy-comparison) · [Read the Rust example](../crates/rscapy/examples/compare_udp.rs)
 
 ### Architectural and workflow advantages
 
@@ -56,7 +102,7 @@ RScapy is designed for network engineers, security researchers, protocol develop
 | Protocol extensions | Rust traits, typed schemas, catalog bindings and checked dependency graphs | Extensive Python layer definitions, field classes and bindings |
 | Protocol coverage | Registry of 24 entries with partial codec coverage | Much broader and more mature protocol and contributed-layer ecosystem |
 | Live request/response | Offline response matching; live request/response not yet implemented | Established live send/receive and answer-matching APIs |
-| Distribution | Native executable and feature-selectable Rust library; Cargo publication currently disabled | Established Python package and ecosystem |
+| Distribution | Native executable and feature-selectable Rust SDK on crates.io | Established Python package and ecosystem |
 
 These distinctions describe RScapy's design choices, not features that Scapy could never reproduce. Scapy remains the stronger choice when broad protocol coverage, mature live request-response workflows or compatibility with existing Python scripts are required. RScapy is not a drop-in replacement for Scapy and does not execute Python Scapy scripts.
 
@@ -329,12 +375,12 @@ These entries support a subset of inputs, operations, interfaces, or platforms.
 
 | Area | Registry names |
 | --- | --- |
-| Composition and drafts | `Ether`, `IP`, `IPv6`, `Raw`, `TCP`, `UDP`, `add_layer`, `apply_draft`, `build`, `build_wire`, `insert_layer`, `packet_draft`, `replace_layer` |
+| Composition and drafts | `Ether`, `IP`, `IPv6`, `Raw`, `TCP`, `UDP`, `ARP`, `ICMP`, `DNS`, `add_layer`, `apply_draft`, `build`, `build_wire`, `insert_layer`, `packet_draft`, `replace_layer` |
 | Inspection and output | `Packet.payload`, `firstlayer`, `get`, `getfieldval`, `getlayer`, `lastlayer`, `ls`, `println`, `show2`, `sprintf`, `underlayer` |
-| Editing and repair | `add_extension`, `insert_bytes`, `normalize`, `remove_bytes`, `remove_extension`, `replace_bytes`, `resolve`, `set`, `setfieldval` |
+| Editing and repair | `add_payload`, `fragment6`, `add_extension`, `insert_bytes`, `normalize`, `remove_bytes`, `remove_extension`, `replace_bytes`, `resolve`, `set`, `setfieldval` |
 | Visualization | `Packet.pdfdump`, `Packet.psdump`, `PacketList.plot`, `PacketList.multiplot`, `PacketList.diffplot`, `PacketList.afterglow`, `PacketList.sequence` |
 | Packet lists | `PacketList`, `PacketList.conversations`, `PacketList.getlayer`, `PacketList.hexdump`, `PacketList.nsummary`, `PacketList.show` |
-| Capture files | `CaptureCollection.get`, `CaptureCollection.replace`, `rdpcap`, `wrpcap`, `wrpcapng` |
+| Capture files | `CaptureCollection.get`, `CaptureCollection.replace`, `PcapReader`, `PcapWriter`, `rdpcap`, `wrpcap`, `wrpcapng` |
 | Interfaces and I/O | `AsyncSniffer`, `get_if_addr`, `get_if_hwaddr`, `send`, `sendp`, `send_async`, `sendp_async`, `send_status`, `sniff`, `sniff_collect`, `sniff_start` |
 | Offline responses | `answers`, `sr1_memory`, `sr_memory` |
 

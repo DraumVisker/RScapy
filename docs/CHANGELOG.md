@@ -6,6 +6,9 @@ All notable changes to RScapy are documented here.
 
 ## Unreleased
 
+- Add checked Rhai `ARP`, `ICMP` and `DNS` constructors, structured `add_payload`, offline `fragment6`, and incremental `PcapReader` and `PcapWriter`. The public Rust `LayerSpec` enum gains variants; downstream exhaustive matches must handle them.
+- Add a [reproducible offline SDK, Rhai and Scapy comparison](development/BENCHMARKS.md#scapy-comparison). Keep empty capture means undefined and avoid the Rust 1.101 strict Clippy diagnostic.
+
 - Add cancellable background replay with bounded intervals, direct offline `sniff` overloads and explicit memory-only `send`, `sendp`, `send_async` and `sendp_async` for packets and layer stacks. Reject truncated captures on transmission. Live operations still require authorization and separate platform testing.
 
 - Add opt-in `rscapy --scapy-views` and `rscapy script-eval --scapy-views SCRIPT` defaults for selected Rhai packet and byte views. Native defaults remain available; the registry still contains 24 protocols.

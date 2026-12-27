@@ -8,6 +8,41 @@ timeout 120s cargo bench --locked --offline -p rscapy-sdk --no-default-features 
 
 The timeout covers compilation and execution. This `harness = false` target uses only the SDK and the standard library. It opens no sockets and needs no capture files or privileges.
 
+## Scapy comparison
+
+On 2026-12-27 we compared fresh IPv4/UDP layer construction **and** serialization, not decoding or sending. The [comparison example](../../crates/rscapy/examples/compare_udp.rs) uses the working tree based on `19ca76f`, including the new layer constructors, not the published 1.1.0 SDK. The fixture uses documentation addresses, TTL 64, ID 0, ports 12345 and 53, and the 12 bytes `Hello Scapy!`. Both checksums are generated. We checked the entire serialized datagram before each timed workflow.
+
+On Linux, build once, then run the following pair twice in order. Change CPU 2 if necessary. The Scapy commands are for an existing Scapy shell, not a dependency of RScapy. Stop if any assertion fails.
+
+```sh
+cargo build --offline --locked --release -p rscapy-sdk --example compare_udp
+taskset -c 2 target/release/examples/compare_udp
+taskset -c 2 scapy -H -C -P
+```
+
+Paste into the Scapy shell:
+
+```python
+import timeit, statistics
+stmt = 'bytes(IP(src="192.0.2.1",dst="192.0.2.2",id=0)/UDP(sport=12345,dport=53)/Raw(b"Hello Scapy!"))'
+assert eval(stmt).hex() == '45000028000000004011f6c1c0000201c0000202303900350014f96c48656c6c6f20536361707921'
+timer = timeit.Timer(stmt, globals=globals())
+_ = timer.timeit(number=100)
+samples = [t * 1e6 / 10000 for t in timer.repeat(repeat=7, number=10000)]
+print(sorted(samples), statistics.median(samples))
+exit()
+```
+
+Environment: Intel Core i7-12700H, logical CPU 2, powersave governor, Arch Linux 7.3.11-arch1-2 x86-64, rustc 1.100.1, Cargo release profile (opt-level 3, thin LTO, one codegen unit), Rhai 1.27.0, Scapy 2.8.0 and CPython 3.14.10. One thread per measurement, no simultaneous benchmarks. Each path warms up with 100 operations, then measures seven batches of 10,000. Values below are median **batch means** with min–max in µs/packet, not latency percentiles.
+
+| Path | Run 1 | Run 2 |
+| --- | ---: | ---: |
+| Rust SDK | 0.2430 (0.2403–0.3967) | 0.2869 (0.2540–0.2926) |
+| Rhai | 6.1599 (5.9287–6.3003) | 6.1221 (6.0850–6.2886) |
+| Scapy | 216.7756 (213.7608–217.7485) | 212.1608 (209.9679–212.7728) |
+
+The Rust harness uses `Instant` and passes each output through `black_box`. The SDK builds typed layers; the compiler can optimize fixed inputs. `ScriptEngine::eval` reuses one engine but parses the Rhai source on every iteration. Python `timeit` reuses compiled code and disables cyclic garbage collection while timing. The comparison measures these specific APIs, not language speed. No initialization, printing, network I/O or file I/O is timed. One small repeated input, short native batches, CPU scaling and background load limit generalization. A separate preliminary Scapy-only run before the paired measurements had a higher median (271.426 µs); it was not used for a paired ratio.
+
 ## Workload
 
 `crates/rscapy/benches/framework.rs` constructs the IPv4/UDP packet with the three-byte `SDK` payload from `offline_sdk_build_and_decode` in `crates/rscapy/tests/sdk_tests.rs`. It creates one standard catalog and checks for two decoded layers, the expected payload and byte-for-byte equality on both output paths before timing.
