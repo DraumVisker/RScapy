@@ -1,5 +1,7 @@
 # Scapy compatibility tracker
 
+These examples target RScapy 1.2.0. Live networking remains experimental.
+
 Reference: Scapy 2.8.0. RScapy uses native Rust and Rhai, not the Python runtime.
 The target is equivalent offline workflows, not source compatibility with Python.
 This is a work in progress. `api_counts()` counts local registry entries; it is not a percentage of Scapy implemented.
@@ -39,7 +41,7 @@ use the packet returned by your existing `Catalog::decode` directly.
 
 ## Opt-in script views
 
-These unreleased source-build options select defaults for one Rhai engine:
+In 1.2.0, these options select defaults for one Rhai engine:
 
 ```sh
 rscapy --scapy-views
@@ -67,7 +69,7 @@ cargo test --locked -p rscapy-pcap --test collection_tests
 
 The Rust generator reports RScapy registry entries, not upstream declarations. For historical context, the earlier review of Scapy 2.8.0 found 397 Python modules (121 under `layers`, 185 under `contrib`). It yielded 7,044 class, 5,108 method and 663 function declarations. These are **not** distinct user features: methods appear under their defining classes, including private bases. Re-exports, dynamic registration, attributes, special methods, conditional definitions and inherited aliases require separate review. The inventory is a review queue, not evidence of support. No Python dependency is needed to run RScapy.
 
-## Native offline workflows (unreleased)
+## Native offline workflows
 
 - Compose supported layers with defaults, positional arguments or checked maps such as `IP(#{ttl: 17, id: 7}) / UDP(9000) / Raw("Hi")`. `p.set("IP", "ttl", 20)` edits a supported field. Raw splices may require `normalize()` or `resolve()` on supported stacks. `remove_payload()` can leave explicit header lengths unchanged.
 - Replay supplied data with `sniff(#{offline: items, lfilter: |p| p.haslayer("UDP"), count: 1})`. Offline `AsyncSniffer` runs synchronously unless `interval_ms` selects a worker; packet callbacks then run on collection. `sniff_start` with an offline map holds a completed batch for one `sniff_collect` call. Invalid offline inputs do not fall back to an interface.
@@ -131,7 +133,7 @@ field anywhere in the packet before trying aliases, preserving custom schemas.
 
 ## Offline command examples
 
-These workspace additions are **unreleased**. Use the Rhai editor or scripting runtime from a source build. `lsc()` prints callable signatures and descriptions; `api_status(name)` distinguishes implemented and partial entries. No example opens a socket or writes a file.
+Use the RScapy 1.2.0 Rhai editor or scripting runtime. `lsc()` prints callable signatures and descriptions; `api_status(name)` distinguishes implemented and partial entries. No example opens a socket or writes a file.
 
 ```rhai
 let b = hex_bytes("6162636465");

@@ -9,7 +9,7 @@ RScapy uses native Rust and Rhai, not Python. This release supports selected Sca
 - **Callable:** The unified registry covers Ethernet, VLAN, ARP, RARP, IPv4, IPv6, TCP, UDP, ICMP, ICMPv6, DNS, BOOTP, DHCP, DHCPv6 and four IPv6 extension headers: Hop-by-Hop Options, Routing, Fragment and Destination Options. Inspection includes IPv4 and TCP options, DNS message details, field byte ranges, summaries, layer trees, diagnostics and hex dumps.
 - **Callable:** Rust and Rhai expose layer lookup by name, position or occurrence, typed field reads and aliases, payload and parent navigation, and a `Raw` view of trailing payload. Layer snapshots are detached, not mutable references. `show2()` previews standard encoding without committing changes; `sprintf()` supports a bounded formatting subset.
 - **Wi-Fi (partial, decode only):** `radiotap`, `dot11`, `dot11qos`, `dot11beacon`, `dot11proberesp` and `dot11elt` bring the unified registry to 24 entries. Capture link types 105 and 127 select bare 802.11 and RadioTap respectively. Selected RadioTap fields, advertised FCS trailers, MAC addresses, QoS, beacon/probe response parameters and repeated information elements are decoded. Protected payloads stay opaque. No Wi-Fi encoder or decryption. See the [offline walkthrough](../RSCAPY_HANDBOOK.md#inspect-wi-fi-offline).
-- **Partial:** Registration does not imply a complete codec, builder or writable field set. Aliases do not rename stored fields. Source builds accept selected aliases and layer names in checked edits.
+- **Partial:** Registration does not imply a complete codec, builder or writable field set. Aliases do not rename stored fields. RScapy 1.2.0 accepts selected aliases and layer names in checked edits.
 
 ## Packet visualization
 
@@ -17,22 +17,22 @@ RScapy uses native Rust and Rhai, not Python. This release supports selected Sca
 - **Directed conversations (partial):** `PacketList.conversations` / `graph-pcap` group observed IPv4, IPv6, ARP, Ethernet and selected 802.11 endpoint pairs with counts, packet indices and transport ports where available. Opposite directions remain separate.
 - **PacketList charts and relations:** Rhai and `chart-pcap` provide numeric plots, adjacent differences, multiple series, size histograms, protocol counts, bandwidth, timelines, bidirectional sequences and Afterglow event paths. These are bounded offline observations, not reconstructed sessions.
 - **Formats:** Text and standalone SVG for all graphs and charts; DOT only for layers, conversations and Afterglow. `Packet.pdfdump` / `Packet.psdump` and the matching CLI commands write single-packet field layouts to new files, not chart conversions.
-- **Unreleased Rhai exports:** Selected charts take `start`, `stride`, `count` and `format` in an option map. `svgdump` and `pngdump` accept `"masked"`; `pdfdump` and `psdump` accept `"layers"` to omit field rows. These modes do not sanitize the source capture.
+- **1.2.0 Rhai exports:** Selected charts take `start`, `stride`, `count` and `format` in an option map. `svgdump` and `pngdump` accept `"masked"`; `pdfdump` and `psdump` accept `"layers"` to omit field rows. These modes do not sanitize the source capture.
 - **Dracula:** Alt+G opens a read-only panel with nine views, row selection, pan and zoom. See [visualization examples, controls and limits](../VISUALIZATION.md). The offline SDK exposes `PacketGraph` without default features.
 
 ## Construction and editing
 
 - **Callable:** Protocol-specific builders, ordered `LayerStack` composition and editable `PacketDraft` layers. Supported encoders calculate lengths and checksums or preserve explicit values according to wire policy.
 - **Callable:** Bounded byte slicing, insertion, replacement and deletion; raw layer-range edits; cloning, comparison, reset and bounded undo/redo. `PacketDocument` keeps original bytes and capture metadata separate from the current revision.
-- **Partial:** Stack composition covers selected Ethernet, IPv4/IPv6, TCP/UDP and raw payload combinations. Unreleased builds also construct Ethernet/IPv4 ARP, ICMPv4 echo and single-question DNS queries. Structured edits include selected IP fields, transport ports and TCP sequence, acknowledgment and window values. IPv6 insertion supports empty Hop-by-Hop and Destination Options headers. Supported extension edits repair links, lengths and checksums.
+- **Partial:** Stack composition covers selected Ethernet, IPv4/IPv6, TCP/UDP and raw payload combinations. RScapy 1.2.0 also constructs Ethernet/IPv4 ARP, ICMPv4 echo and single-question DNS queries. Structured edits include selected IP fields, transport ports and TCP sequence, acknowledgment and window values. IPv6 insertion supports empty Hop-by-Hop and Destination Options headers. Supported extension edits repair links, lengths and checksums.
 - **Framework extensions:** Metadata checks reject incompatible typed edits before commit. `Catalog::bind_layer` supports checked field dispatch and unambiguous automatic draft selectors. `Catalog::register_dependencies` attaches unsigned field computations to automatic encoding, using encoded child bytes and preserving explicit numeric targets. See [extension contracts](PROTOCOL_DEVELOPMENT.md#registering-an-extension-graph).
 - **Partial:** IP normalization is protocol-specific. Neither dependency graphs nor the IPv4/UDP adapter provide universal repair for arbitrary stacks or raw edits.
 
 ## Scripting and terminal interfaces
 
-- **Unreleased views:** `rscapy --scapy-views` (Dracula) and `rscapy script-eval --scapy-views SCRIPT` opt into [selected Rhai defaults](SCAPY_COMPATIBILITY.md#opt-in-script-views). Native views remain the default.
-- **Unreleased native workflows:** Constructor option maps, checked named edits, stepped list slices, filtered layer projections and report callbacks. Explicit `offline` replay accepts supplied packets and collections. `answers`, `sr_memory` and `sr1_memory` cover selected UDP, TCP and ICMPv4/ICMPv6 echo exchanges in memory.
-- **Unreleased:** [Offline command extensions](SCAPY_COMPATIBILITY.md#offline-command-examples) include local selectors, bounded IPv4 processing, protocol layouts, hex import, Fletcher-16, byte mutations and PEM conversion. `lsc()` includes descriptions; use `help(name)` for the supported signatures.
+- **1.2.0 views:** `rscapy --scapy-views` (Dracula) and `rscapy script-eval --scapy-views SCRIPT` opt into [selected Rhai defaults](SCAPY_COMPATIBILITY.md#opt-in-script-views). Native views remain the default.
+- **1.2.0 native workflows:** Constructor option maps, checked named edits, stepped list slices, filtered layer projections and report callbacks. Explicit `offline` replay accepts supplied packets and collections. `answers`, `sr_memory` and `sr1_memory` cover selected UDP, TCP and ICMPv4/ICMPv6 echo exchanges in memory.
+- **1.2.0:** [Offline command extensions](SCAPY_COMPATIBILITY.md#offline-command-examples) include local selectors, bounded IPv4 processing, protocol layouts, hex import, Fletcher-16, byte mutations and PEM conversion. `lsc()` includes descriptions; use `help(name)` for the supported signatures.
 
 - **Rhai:** Resource-limited evaluation, API discovery and help, packet and byte operations, `/` composition, drafts and capture access. `PacketList` holds up to 32 independent packet copies with iteration, indexing, slicing, filtering, layer projection and text reports. Background capture does not provide general asynchronous scripting.
 - **CLI:** Protocol listing, packet and PCAP inspection, capture browsing, field highlighting, JSON reports, selected builders, editing, comparison, normalization, dependency resolution, script evaluation and workbench commands.
@@ -47,7 +47,7 @@ RScapy uses native Rust and Rhai, not Python. This release supports selected Sca
 
 ## Sessions and reassembly
 
-- **Unreleased:** Bounded IPv4 fragmentation and reassembly handle copy-flagged options. Rhai preserves recognized Ethernet/VLAN prefixes and separates groups by exact prefix. The Rust `sessions` API takes bare datagrams. Incomplete or conflicting groups remain unresolved; malformed headers can fail the batch.
+- **1.2.0:** Bounded IPv4 fragmentation and reassembly handle copy-flagged options. Rhai preserves recognized Ethernet/VLAN prefixes and separates groups by exact prefix. The Rust `sessions` API takes bare datagrams. Incomplete or conflicting groups remain unresolved; malformed headers can fail the batch.
 - **Callable in Rust:** Flow statistics, bounded fragment buffers, bidirectional TCP flow tracking, sequence ordering, retransmission and overlap checks, FIN/RST observation, expiry and length-prefixed message framing.
 - **Unsupported:** A full TCP endpoint state machine and automatic capture-wide session reconstruction.
 

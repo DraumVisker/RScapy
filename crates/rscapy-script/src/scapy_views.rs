@@ -5,7 +5,7 @@ use rhai::{Array, Blob, Dynamic, Engine, EvalAltResult, INT, ImmutableString, Na
 use rscapy_packet::{
     analysis::{compare::scapy_hexdiff, display, scapy},
     byte_engine::MAX_PACKET_BYTES,
-    standard::{boundary, composition::LayerStack, unified},
+    standard::{boundary, composition::extended::LayerStack, unified},
 };
 use std::borrow::Cow;
 

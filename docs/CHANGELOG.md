@@ -4,12 +4,14 @@
 
 All notable changes to RScapy are documented here.
 
-## Unreleased
+## 1.2.0
+
+See the [SDK guide](development/SDK_RELEASE_GUIDE.md#publication) for the nine 1.2.0 packages and four unchanged 1.0.0 dependencies.
 
 - Add optional F11 Vim-style editing in Dracula, index package guides and benchmarks in the Wiki, and expand pre-I/O capture boundary tests. Live networking remains experimental.
 
-- Add scoped layer loaders, seedable default-field sampling, in-memory response and Ethernet list workflows, and a host-authorized Linux capture viewer. See [limits and examples](RSCAPY_COMMANDS.md#offline-rhai-workflows-unreleased).
-- Add checked Rhai `ARP`, `ICMP` and `DNS` constructors, structured `add_payload`, offline `fragment6`, and incremental `PcapReader` and `PcapWriter`. The public Rust `LayerSpec` enum gains variants; downstream exhaustive matches must handle them.
+- Add scoped layer loaders, seedable default-field sampling, in-memory response and Ethernet list workflows, and a host-authorized Linux capture viewer. See [limits and examples](RSCAPY_COMMANDS.md#offline-rhai-workflows).
+- Add checked Rhai `ARP`, `ICMP` and `DNS` constructors, structured `add_payload`, offline `fragment6`, and incremental `PcapReader` and `PcapWriter`. The SDK’s `LayerSpec` retains its six variants, so exhaustive matches need no changes. Extended composition uses a separate `rscapy_packet::standard::composition::extended::LayerSpec`.
 - Add a [reproducible offline SDK, Rhai and Scapy comparison](development/BENCHMARKS.md#scapy-comparison). Keep empty capture means undefined and avoid the Rust 1.101 strict Clippy diagnostic.
 
 - Add cancellable background replay with bounded intervals, direct offline `sniff` overloads and explicit memory-only `send`, `sendp`, `send_async` and `sendp_async` for packets and layer stacks. Reject truncated captures on transmission. Live operations still require authorization and separate platform testing.

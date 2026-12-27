@@ -1,8 +1,8 @@
 # Learning RScapy: a practical handbook
 
-Build a packet, inspect its fields, and compare it with a saved capture. All examples below run offline. RScapy is a Rust framework with an embedded Rhai editor, not a Python Scapy interpreter. Protocol and scripting coverage are partial. The [compatibility guide](../development/SCAPY_COMPATIBILITY.md) separates unreleased source features, including `--scapy-views`, from installed releases.
+Build a packet, inspect its fields, and compare it with a saved capture. All examples below run offline. RScapy is a Rust framework with an embedded Rhai editor, not a Python Scapy interpreter. Protocol and scripting coverage are partial. The [compatibility guide](../development/SCAPY_COMPATIBILITY.md) explains the optional `--scapy-views` defaults in RScapy 1.2.0.
 
-[RScapy vs Scapy: offline benchmark](../development/BENCHMARKS.md#scapy-comparison) · [New offline Rhai workflows](../RSCAPY_COMMANDS.md#offline-rhai-workflows-unreleased)
+[RScapy vs Scapy: offline benchmark](../development/BENCHMARKS.md#scapy-comparison) · [Offline Rhai workflows in 1.2.0](../RSCAPY_COMMANDS.md#offline-rhai-workflows)
 
 [Vim-style script editing](../KEYBOARD_SHORTCUTS.md#vim-style-editing) · [Live networking qualification](../development/STABLE_RELEASE_GATES.md#live-networking-qualification)
 

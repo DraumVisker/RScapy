@@ -1,6 +1,6 @@
 # RScapy handbook
 
-RScapy is a native Rust implementation of selected Scapy workflows, with a Rust SDK, Rhai scripting, a terminal workspace, editable packets and history. Python is not required at runtime. Python Scapy scripts are not directly executable. Version 1.1.0 covers the documented offline workflows; live features remain experimental.
+RScapy is a native Rust implementation of selected Scapy workflows, with a Rust SDK, Rhai scripting, a terminal workspace, editable packets and history. Python is not required at runtime. Python Scapy scripts are not directly executable. Version 1.2.0 covers the documented offline workflows; live features remain experimental.
 
 - **Users:** [Install](#install-and-run) → [edit a packet](#build-and-edit-a-packet) → [read a capture](#read-and-write-captures) → [inspect Wi-Fi](#inspect-wi-fi-offline).
 - **Developers:** [Rust SDK](#use-the-rust-sdk) → [custom protocol](#extend-the-catalog) → [validation](#validate-a-change).
@@ -9,14 +9,14 @@ RScapy is a native Rust implementation of selected Scapy workflows, with a Rust 
 
 ## Install and run
 
-With current stable Rust (edition 2024), a C linker, pkg-config and libpcap development files installed, install the [application](https://crates.io/crates/rscapy) and open Dracula:
+With current stable Rust (edition 2024), a C linker, pkg-config and libpcap development files installed, run `cargo install --locked --path crates/rscapy-cli` from a 1.2.0 checkout. Alternatively, when the 1.2.0 packages are available from the registry, install the [application](https://crates.io/crates/rscapy) and open Dracula:
 
 ```sh
-cargo install rscapy --locked
+cargo install rscapy --version '=1.2.0' --locked
 rscapy
 ```
 
-For the separate [Rust SDK](development/SDK_RELEASE_GUIDE.md), run `cargo add rscapy-sdk` in your Rust project.
+For the separate [Rust SDK](development/SDK_RELEASE_GUIDE.md), use a local path dependency or, when available, run `cargo add rscapy-sdk@=1.2.0` in your Rust project.
 
 The [v1.0.0 GitHub release](https://github.com/DraumVisker/RScapy/releases/tag/v1.0.0) provides a Linux x86-64 glibc binary, source archive and `SHA256SUMS`. Download both archives and the checksum file into one directory and run `sha256sum -c SHA256SUMS` before extraction. The prebuilt binary requires `libpcap.so.0.8`; use Cargo to build locally if your system provides a different ABI. Stable support covers the documented offline workflows. Live capture remains experimental and requires authorization.
 
@@ -69,9 +69,9 @@ rscapy script-eval 'help("RadioTap")'
 
 `ls(packet)` describes the outer protocol's fields, not every layer's current values. Use `packet.show()` for values. `api_counts()` describes the local registry, including incomplete and planned entries. The [command reference](development/COMMANDS.md) lists primary signatures, effects and status; planned entries cannot be called.
 
-### Choose a script view (unreleased)
+### Choose a script view
 
-Source builds use native Rhai by default. Launch `rscapy --scapy-views` for Dracula or run this single evaluation:
+RScapy 1.2.0 uses native Rhai by default. Launch `rscapy --scapy-views` for Dracula or run this single evaluation:
 
 ```sh
 rscapy script-eval --scapy-views 'hexstr(hex_bytes("4869"))'
@@ -119,7 +119,7 @@ print(items.slice(0, 1).nsummary());
 
 ## Replay and fragment in memory
 
-In a source build, run this block in the native Rhai editor. The `offline` key supplies the packets; `count` limits accepted records after filtering.
+In 1.2.0, run this block in the native Rhai editor. The `offline` key supplies the packets; `count` limits accepted records after filtering.
 
 ```rhai
 let p = (IP(#{ttl: 32, id: 7}) / UDP(9000) / Raw(blob(29, 17))).build();

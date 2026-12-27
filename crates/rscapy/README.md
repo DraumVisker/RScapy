@@ -1,12 +1,14 @@
 # RScapy Rust SDK
 
-Build, decode and inspect packets in Rust. Install with `cargo add rscapy-sdk` and use the `rscapy` library facade for application code. The other `rscapy-*` libraries are version-matched components; no CLI or terminal UI is required.
+Build, decode and inspect packets in Rust. Use the `rscapy` library facade for application code. No CLI or terminal UI is required.
 
 ## Offline use
 
+For RScapy 1.2.0, use the exact registry dependency below when available. For a local checkout, replace `version = "=1.2.0"` with `path = "/path/to/RScapy/crates/rscapy"`.
+
 ```toml
 [dependencies]
-rscapy-sdk = { version = "1.1.0", default-features = false }
+rscapy-sdk = { version = "=1.2.0", default-features = false }
 ```
 
 ```rust
@@ -31,6 +33,8 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 ```
+
+The SDK’s `LayerSpec` still has six variants: `Ethernet`, `Ipv4`, `Ipv6`, `Udp`, `Tcp` and `Raw`. The separate `rscapy_packet::standard::composition::extended::LayerSpec` requires a direct dependency on `rscapy-packet` 1.2.0.
 
 The example constructs bytes in memory and sends nothing. Default features include `network-io`, `pcap`, `sessions` and `scripting`. Install libpcap development files for the default build. Live networking is experimental and requires authorization. The stable contract covers documented offline workflows, not production monitoring or enforcement.
 

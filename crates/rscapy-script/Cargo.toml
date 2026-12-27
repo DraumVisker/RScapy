@@ -4,7 +4,7 @@ authors.workspace = true
 publish = ["crates-io"]
 readme = "../rscapy/README.md"
 name = "rscapy-script"
-version = "1.1.0"
+version = "1.2.0"
 edition.workspace = true
 repository.workspace = true
 keywords.workspace = true
@@ -14,11 +14,11 @@ description = "Rhai scripting interface for RScapy"
 [dependencies]
 base64 = "0.23.1"
 fastrand = "2.5.0"
-rscapy-session = { path = "../rscapy-session", version = "=1.0.0" }
-rscapy-pcap = { path = "../rscapy-pcap", version = "=1.0.0" }
-rscapy-io = { path = "../rscapy-io", version = "=1.0.0" }
+rscapy-session = { path = "../rscapy-session", version = "=1.2.0" }
+rscapy-pcap = { path = "../rscapy-pcap", version = "=1.2.0" }
+rscapy-io = { path = "../rscapy-io", version = "=1.2.0" }
 rscapy-fields = { path = "../rscapy-fields", version = "=1.0.0" }
-rscapy-packet = { path = "../rscapy-packet", version = "=1.1.0" }
+rscapy-packet = { path = "../rscapy-packet", version = "=1.2.0" }
 
 rscapy-core = { path = "../rscapy-core", version = "=1.0.0" }
 rhai = { version = "1.23", features = ["no_module"] }

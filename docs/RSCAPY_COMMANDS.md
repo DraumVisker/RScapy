@@ -1,8 +1,10 @@
 # RScapy Command Reference
 
+These examples target RScapy 1.2.0. Live networking remains experimental.
+
 Use `rscapy shell` for the named byte buffers below. Rhai examples belong in the default `rscapy` workspace, not the shell. See the [handbook](RSCAPY_HANDBOOK.md#choose-an-interface), [current scripting inventory](development/COMMANDS.md) and [keyboard shortcuts](KEYBOARD_SHORTCUTS.md).
 
-## Offline Rhai workflows (unreleased)
+## Offline Rhai workflows
 
 Try this in Dracula. No interface or network permission is needed:
 
@@ -248,7 +250,7 @@ Supported commands:
     rscapy script-eval [--scapy-views] SCRIPT
     rscapy --scapy-views
 
-In source builds, put the flag before the quoted Rhai script or use it alone to open Dracula. It is not a `shell` command. Native defaults apply without the flag.
+In 1.2.0, put the flag before the quoted Rhai script or use it alone to open Dracula. It is not a `shell` command. Native defaults apply without the flag.
 
     rscapy script-eval --scapy-views 'hexstr(hex_bytes("4869"))'
     rscapy script-eval 'let p = (IP()/UDP(9000)).build(); p.summary("scapy")'
@@ -317,7 +319,7 @@ available for execution.
 
     let copy = packets[0];
 
-## Native offline operations (unreleased)
+## Native offline operations
 
 Run these in Rhai after the `pkt` and `packets` examples above:
 
@@ -373,7 +375,7 @@ The default TUI theme is Dracula.
 
     let response = sr1_memory(request, candidates);
 
-These operations examine supplied native packets without network I/O. Source builds match selected reverse UDP flows, TCP replies with sequence-aware acknowledgment checks and ICMPv4/ICMPv6 echo replies. `sr_memory` separates answered, unmatched and invalid candidates; `sr1_memory` returns the first match or `()`.
+These operations examine supplied native packets without network I/O. RScapy 1.2.0 matches selected reverse UDP flows, TCP replies with sequence-aware acknowledgment checks and ICMPv4/ICMPv6 echo replies. `sr_memory` separates answered, unmatched and invalid candidates; `sr1_memory` returns the first match or `()`.
 
 ## Bounded packet transmission
 
@@ -383,7 +385,7 @@ These operations examine supplied native packets without network I/O. Source bui
 
     send(packet)
 
-Live sends require explicit F12 authorization and suitable OS privileges. In unreleased builds the following alternatives use **only memory**, without opening an interface:
+Live sends require explicit F12 authorization and suitable OS privileges. In 1.2.0, the following alternatives use **only memory**, without opening an interface:
 
 ```rhai
 let ip = IP()/UDP(9000)/Raw("Hi");
@@ -397,7 +399,7 @@ print(send_async(ip.build(), #{memory:true}));
 
 Do not arm the network for offline tests.
 
-## Additional offline commands (unreleased)
+## Additional offline commands
 
 ```rhai
 let arp = (Ether()/ARP("192.0.2.9")).build();
@@ -443,7 +445,7 @@ reader.close();
 
     wrpcapng("/tmp/new-output.pcapng",capture);
 
-In source builds, F11 toggles [Vim-style editing](KEYBOARD_SHORTCUTS.md#vim-style-editing) in the script editor. Use `print(capture.summary());` to inspect the collection.
+In 1.2.0, F11 toggles [Vim-style editing](KEYBOARD_SHORTCUTS.md#vim-style-editing) in the script editor. Use `print(capture.summary());` to inspect the collection.
 
 F12 authorizes one live network operation.
 
@@ -522,7 +524,7 @@ All draft operations are offline.
 
 ## Background capture
 
-Live start requires explicit F12 permission. For cancellable offline replay use `sniff_start(collection, interval_ms)` as described in [AsyncSniffer](ASYNC_SNIFFER.md#cancellable-replay-unreleased).
+Live start requires explicit F12 permission. For cancellable offline replay use `sniff_start(collection, interval_ms)` as described in [AsyncSniffer](ASYNC_SNIFFER.md#cancellable-replay).
 
     sniff_start(interface, filter, count, timeout_ms)
 

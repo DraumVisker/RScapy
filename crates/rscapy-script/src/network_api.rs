@@ -5,7 +5,7 @@ use std::sync::{
 };
 
 use rhai::{Array, Dynamic, Engine, EvalAltResult, Map};
-use rscapy_packet::standard::composition::LayerStack;
+use rscapy_packet::standard::composition::extended::LayerStack;
 
 use rscapy_io::{
     backend::CaptureBackend,

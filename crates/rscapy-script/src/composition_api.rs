@@ -1,7 +1,7 @@
 use rhai::{Blob, Engine, EvalAltResult, INT, Map};
 use rscapy_packet::standard::advanced_builder::TcpConfig;
 
-use rscapy_packet::standard::composition::{
+use rscapy_packet::standard::composition::extended::{
     DefaultField::{self, *},
     LayerSpec, LayerStack,
 };

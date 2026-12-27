@@ -43,9 +43,9 @@ Packet manipulation is the central purpose of RScapy. Packet capture, protocol i
 > [!WARNING]
 > **Stable for documented offline workflows.** Live capture and transmission are under active development and are not production-ready. Some protocols and scripting entries have partial support. Do not rely on RScapy for production-critical monitoring, security enforcement or other safety-critical operations.
 
-**Version 1.1.0:** 24 registered protocol entries, including six decode-only Wi-Fi entries. New: [RARP requests and replies](RSCAPY_HANDBOOK.md#inspect-rarp-offline) on Ethernet and VLAN.
+**Version 1.2.0:** 24 registered protocol entries, including six decode-only Wi-Fi entries. Since 1.1.0: [RARP requests and replies](RSCAPY_HANDBOOK.md#inspect-rarp-offline) on Ethernet and VLAN.
 
-**Unreleased offline changes (source builds):** Press **F1**, then **F11** for optional [Vim-style editing](KEYBOARD_SHORTCUTS.md#vim-style-editing). Native Rhai remains the default. Use `rscapy --scapy-views` in Dracula or `rscapy script-eval --scapy-views 'hexstr(hex_bytes("4869"))'` for selected Scapy-style defaults. Try the [native replay and fragmentation walkthrough](RSCAPY_HANDBOOK.md#replay-and-fragment-in-memory) for packet edits, filtering and option-aware IPv4 reassembly. These changes do not enable network access or run Python.
+**Offline changes in 1.2.0:** Press **F1**, then **F11** for optional [Vim-style editing](KEYBOARD_SHORTCUTS.md#vim-style-editing). Native Rhai remains the default. Use `rscapy --scapy-views` in Dracula or `rscapy script-eval --scapy-views 'hexstr(hex_bytes("4869"))'` for selected Scapy-style defaults. Try the [native replay and fragmentation walkthrough](RSCAPY_HANDBOOK.md#replay-and-fragment-in-memory) for packet edits, filtering and option-aware IPv4 reassembly. These changes do not enable network access or run Python.
 
 **Historical 1.0.0 validation:** [Release validation](https://github.com/DraumVisker/RScapy/actions/runs/51157858880) passed, including 1,109 workspace tests. The [offline benchmark report](development/BENCHMARKS.md) covers packet processing, rendering and synthetic recording. It does not establish live-network capacity or loss-free acquisition.
 
@@ -75,7 +75,7 @@ p = IP(src="192.0.2.1", dst="192.0.2.2", id=0) / UDP(sport=12345, dport=53) / Ra
 wire = bytes(p)
 ```
 
-Prefer Rust? With `cargo add rscapy-sdk`, the same packet uses typed addresses and ports. `compose` and `build` return errors for invalid stacks at runtime.
+Prefer Rust? With the [1.2.0 SDK](development/SDK_RELEASE_GUIDE.md), the same packet uses typed addresses and ports. `compose` and `build` return errors for invalid stacks at runtime.
 
 ```rust
 use rscapy::prelude::{LayerSpec, LayerStack};
@@ -148,10 +148,10 @@ This screenshot confirms the field-to-byte display for the illustrated packet; i
 
 ### Install with Cargo
 
-Use current stable Rust (edition 2024), a C linker, pkg-config and libpcap development files. Install the [RScapy application](https://crates.io/crates/rscapy) with Dracula from crates.io:
+Use current stable Rust (edition 2024), a C linker, pkg-config and libpcap development files. For the [application](https://crates.io/crates/rscapy) and SDK examples, use a 1.2.0 checkout or the exact registry versions when available:
 
 ```sh
-cargo install rscapy --locked
+cargo install rscapy --version '=1.2.0' --locked
 rscapy
 ```
 
@@ -281,7 +281,7 @@ List views accept up to 32 packets and 128 headers. See the [visualization guide
 - **Continuous dashboard:** manual interface selection, BPF filter configuration, foreground/background switching, continuous PCAPNG recording, raw previews, packet selection, structured inspection, and display pause/resume.
 - **Recording:** received, saved, and truncated frame counters; kernel drop statistics where available; retention of truncated frames; and a bounded display cache separate from the archive. Hiding or pausing the display does not stop recording. **Ctrl+X** stops capture.
 - **Network backends:** interface discovery, selected interface addresses, transmission preview, in-memory transport, native Ethernet transmission, and Linux IPv4 transmission. Live operations depend on platform support and OS permissions. The interactive runtime requires explicit one-shot authorization.
-- **Offline responses:** In-memory candidate matching and bounded response collections. Source builds cover selected UDP, TCP acknowledgment and ICMPv4/ICMPv6 echo cases. Live request/response is not implemented.
+- **Offline responses:** In-memory candidate matching and bounded response collections. RScapy 1.2.0 covers selected UDP, TCP acknowledgment and ICMPv4/ICMPv6 echo cases. Live request/response is not implemented.
 
 Use live features only on networks and systems you are authorized to access. Run the application as a regular user. See the [capture guide](USER_GUIDE.md) and [security policy](SECURITY.md).
 
@@ -307,7 +307,7 @@ Malformed, unknown and truncated network content should be retained as delivered
 
 ### AsyncSniffer
 
-The Rhai `AsyncSniffer` interface supports bounded offline replay or background live acquisition, lifecycle polling, cancellation, cached results and selected callbacks (`started_callback`, `lfilter`, `prn`, `stop_filter`). Offline processing is synchronous by default. Source builds also support cancellable offline replay with `interval_ms` and [memory-only transmission](RSCAPY_COMMANDS.md#bounded-packet-transmission). Worker packet callbacks execute on the script thread when the captured batch is collected, not continuously on the capture worker. The current batch limit is 32 records and the live timeout is at most 2,000 ms. This API is separate from continuous dashboard recording. See [AsyncSniffer](ASYNC_SNIFFER.md).
+The Rhai `AsyncSniffer` interface supports bounded offline replay or background live acquisition, lifecycle polling, cancellation, cached results and selected callbacks (`started_callback`, `lfilter`, `prn`, `stop_filter`). Offline processing is synchronous by default. RScapy 1.2.0 also supports cancellable offline replay with `interval_ms` and [memory-only transmission](RSCAPY_COMMANDS.md#bounded-packet-transmission). Worker packet callbacks execute on the script thread when the captured batch is collected, not continuously on the capture worker. The current batch limit is 32 records and the live timeout is at most 2,000 ms. This API is separate from continuous dashboard recording. See [AsyncSniffer](ASYNC_SNIFFER.md).
 
 ### Sessions and reassembly
 
@@ -315,7 +315,7 @@ The Rust SDK includes flow statistics, bounded fragment buffers, bidirectional T
 
 ### Scripting and interactive tools
 
-**Unreleased workspace changes:** `lsc()` lists callable signatures with descriptions. See the [offline command examples](development/SCAPY_COMPATIBILITY.md#offline-command-examples) for local protocol selectors, hex import, checksums, PEM conversion and IPv4 reassembly. These additions are not in the published 1.1.0 packages.
+**Rhai in 1.2.0:** `lsc()` lists callable signatures with descriptions. See the [offline command examples](development/SCAPY_COMPATIBILITY.md#offline-command-examples) for local protocol selectors, hex import, checksums, PEM conversion and IPv4 reassembly.
 
 | Interface | Features |
 | --- | --- |
@@ -326,7 +326,7 @@ The Rust SDK includes flow statistics, bounded fragment buffers, bidirectional T
 | Packet workbench | Load and inspect bytes, view fields and hex, perform raw and structured edits, resolve dependencies, normalize, compare, undo, redo, reset, and review command history |
 | Shell | Named buffers, variable listing and removal, copying, length, checksums, hex and ASCII views, append, patch, insert, remove, resize, XOR, completion, history, scrollback, and session save/restore |
 
-**Workspace shortcuts:** **F4** help · **F5** execute · **F6** inspector · **F7** hex · **F8** completion · **Ctrl+P** command palette · **Ctrl+T** protocol tree · **F10** exit. See the [complete keyboard map](KEYBOARD_SHORTCUTS.md).
+**Workspace shortcuts:** **F4** help · **F5** execute · **F6** inspector · **F7** hex · **F8** completion · **Ctrl+P** command palette · **Ctrl+T** protocol tree · **F10** exit · **F11** toggle Vim-style editing in the focused editor. See the [complete keyboard map](KEYBOARD_SHORTCUTS.md).
 
 ## Protocols
 
@@ -394,7 +394,7 @@ Only callable functionality is intended for public help and completion. The tabl
 
 ## Rust SDK and extensions
 
-Run `cargo add rscapy-sdk` in your Rust project to add the [Rust SDK](https://crates.io/crates/rscapy-sdk). The library keeps the import `use rscapy::prelude::*;`. The `rscapy` package is the application, not the SDK. See the [SDK guide](development/SDK_RELEASE_GUIDE.md) for registry and local dependency options. The minimal SDK does not require the terminal UI, live capture, or scripting. Run both examples from this checkout:
+When the registry lists 1.2.0, run `cargo add rscapy-sdk@=1.2.0` in your Rust project to add the [Rust SDK](https://crates.io/crates/rscapy-sdk). The library keeps the import `use rscapy::prelude::*;`. The `rscapy` package is the application, not the SDK. See the [SDK guide](development/SDK_RELEASE_GUIDE.md) for registry and local dependency options. The minimal SDK does not require the terminal UI, live capture, or scripting. Run both examples from this checkout:
 
 ```sh
 cargo run --locked -p rscapy-sdk --no-default-features --example offline_packet

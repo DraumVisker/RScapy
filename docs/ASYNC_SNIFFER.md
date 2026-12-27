@@ -1,6 +1,6 @@
 # AsyncSniffer in Rhai
 
-`AsyncSniffer` processes a bounded capture and returns a `CaptureCollection`. **Offline `start()` finishes synchronously by default.** In unreleased source builds, `interval_ms` selects a cancellable offline worker. Live acquisition also runs in a background worker. Rhai packet callbacks always run on the script thread.
+`AsyncSniffer` processes a bounded capture and returns a `CaptureCollection`. **Offline `start()` finishes synchronously by default.** In 1.2.0, `interval_ms` selects a cancellable offline worker. Live acquisition also runs in a background worker. Rhai packet callbacks always run on the script thread.
 
 ## Offline examples
 
@@ -62,7 +62,7 @@ started
 
 `prn` returns the frame's wire length, which the runtime prints. The ARP frame triggers `stop_filter` and counts as accepted. `store: false` leaves the result empty, not pending. The final `join()` returns the cached result without printing the frame length a second time. Here `stop()` retrieves a finished run; it cannot interrupt synchronous file processing.
 
-### Replay synthetic packets (unreleased)
+### Replay synthetic packets
 
 The standalone evaluator and interactive runtime each have an independent job slot. The map form requires `offline`; an invalid source never starts live capture.
 
@@ -76,7 +76,7 @@ result.length == 1 && raw(result[0]) == raw(packet)
 
 Map-based offline `sniff_start` completes synchronously. Collect the result once before starting another job. `sniff_collect()` polls, `sniff_collect(ms)` waits up to 2,000 ms, and collecting an idle slot is an error. A pending worker returns `()`.
 
-### Cancellable replay (unreleased)
+### Cancellable replay
 
 ```rhai
 let packet = (IP()/UDP(9000)/Raw("Hi")).build();

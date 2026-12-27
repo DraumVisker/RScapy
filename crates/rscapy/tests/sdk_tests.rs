@@ -333,3 +333,40 @@ fn external_protocol_registration_roundtrip() {
         &[42, 8, 9],
     );
 }
+
+#[test]
+fn published_layer_spec_remains_exhaustive() {
+    fn name(layer: &LayerSpec) -> &'static str {
+        match layer {
+            LayerSpec::Ethernet {
+                source: _,
+                destination: _,
+            } => "ethernet",
+            LayerSpec::Ipv4 {
+                source: _,
+                destination: _,
+            } => "ipv4",
+            LayerSpec::Ipv6 {
+                source: _,
+                destination: _,
+            } => "ipv6",
+            LayerSpec::Udp {
+                source: _,
+                destination: _,
+            } => "udp",
+            LayerSpec::Tcp {
+                source: _,
+                destination: _,
+            } => "tcp",
+            LayerSpec::Raw(_) => "raw",
+        }
+    }
+
+    let layers: fn(&LayerStack) -> &[LayerSpec] = LayerStack::layers;
+    let stack = LayerStack::new(LayerSpec::Raw(vec![1, 2])).unwrap();
+    let [layer] = layers(&stack) else {
+        panic!("expected one layer")
+    };
+    assert_eq!(name(layer), layer.name());
+    assert_eq!(layers(&stack), &[LayerSpec::Raw(vec![1, 2])]);
+}

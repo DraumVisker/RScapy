@@ -13,7 +13,7 @@
 | F8 | API completion |
 | F9 | Clear console |
 | F10 | Exit |
-| F11 | Toggle Vim-style editing in the focused script editor (source builds) |
+| F11 | Toggle Vim-style editing in the focused script editor (1.2.0) |
 | F12 | One-shot network authorization |
 | Ctrl+Shift+S | Live capture configuration |
 | Ctrl+Shift+C | Toggle live dashboard |
@@ -81,7 +81,7 @@ Graphical exports contain captured packet bytes.
 
 ## Vim-style editing
 
-In a source build, press **F1** to focus the script editor, then **F11** to enter `[NORMAL]`. Press `i`, type `print(42);`, press **Esc** and run it with **F5**. Press **F11** again to restore plain editing. The choice lasts only for this session. If the terminal captures F11 for fullscreen, change its shortcut first.
+In 1.2.0, press **F1** to focus the script editor, then **F11** to enter `[NORMAL]`. Press `i`, type `print(42);`, press **Esc** and run it with **F5**. Press **F11** again to restore plain editing. The choice lasts only for this session. If the terminal captures F11 for fullscreen, change its shortcut first.
 
 | Normal mode | Action |
 |---|---|
