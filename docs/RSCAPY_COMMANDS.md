@@ -380,6 +380,40 @@ print(send_async(ip.build(), #{memory:true}));
 
 Do not arm the network for offline tests.
 
+## Additional offline commands (unreleased)
+
+```rhai
+let arp = (Ether()/ARP("192.0.2.9")).build();
+let echo = (IP()/ICMP(#{id:42, seq:1})/Raw("abc")).build();
+let query = (IP()/UDP()/DNS(#{qname:"example.org", qtype:28})).build();
+let p = (IP()/UDP(9000)/Raw("Hi")).build();
+p.add_payload("!");
+p.undo();
+let parts = fragment6((IPv6()/UDP(9000)/Raw(blob(1500))).build(), 1280, 42);
+```
+
+- `ARP()` accepts a target IPv4 address or a map (`op` 1 or 2, `hwsrc`, `hwdst`, `psrc`, `pdst`). It does not resolve addresses. Only Ethernet/IPv4 is supported.
+- `ICMP()` accepts a type or map (`type` 8 or 0, `code` 0, `id`, `seq`). Only IPv4 echo requests and replies are constructed.
+- `DNS()` accepts an ASCII name or a map (`qname`, numeric `qtype`, `id`, Boolean `rd`). One Internet-class question, no response records, EDNS or TCP framing.
+- `add_payload(packet_or_draft, data)` appends a blob or UTF-8 string. Supported structured packet edits update lengths and checksums, preserve link padding and support undo. Invalid or truncated inputs fail. Maximum wire size: 65,535 bytes.
+- `fragment6(packet [, mtu [, id]])` uses an IPv6 MTU (default 1280, excludes Ethernet/VLAN) and a 32-bit identification (process counter if omitted). At most 32 fragments; supports UDP, TCP and ICMPv6 echo with selected extension headers. Active routing, existing fragments and jumbograms are rejected. No reassembly or transmission.
+
+### Incremental capture files
+
+```rhai
+let reader = PcapReader("input.pcapng", 1000, 10485760);
+let writer = PcapWriter("new-output.pcap", reader.link_type);
+loop {
+    let record = reader.read_record();
+    if record == () { break; }
+    writer.write(record);
+}
+writer.close();
+reader.close();
+```
+
+`PcapReader(path)` accepts regular PCAP or single-link PCAPNG input. `read_packet()` returns a decoded packet or `()` at EOF. After a decode error, `read_record()` recovers the pending frame with `data`, `seconds`, `microseconds`, `caplen`, `wirelen` and `link_type`. Structural file errors terminate iteration. `PcapWriter(path [, link_type [, snaplen]])` creates a new microsecond classic PCAP (defaults: Ethernet, 65,535 bytes). `write` accepts a packet or record. No overwrite or append. I/O failure can leave a partial file. Close explicitly; aliases share both position and close state. Limits: eight open handles per engine, 65,536 records and 64 MiB of captured bytes per stream. The reader stops at its packet limit; exceeding its byte budget is an error. Script operation limits still apply.
+
 ## Capture commands
 
     let capture = rdpcap("/tmp/example.pcap");

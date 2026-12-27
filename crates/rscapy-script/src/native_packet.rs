@@ -151,6 +151,58 @@ impl NativePacket {
         construction::hex(self.bytes())
     }
 
+    pub fn add_payload(&mut self, suffix: &[u8]) -> Result<(), String> {
+        use rscapy_packet::standard::{
+            boundary, ipv6_extensions,
+            normalize::{self, UdpChecksum},
+        };
+
+        if suffix.is_empty() {
+            return Ok(());
+        }
+        if suffix.len() > MAX_PACKET.saturating_sub(self.bytes().len()) {
+            return Err("Packet size limit exceeded".into());
+        }
+        if self
+            .metadata()
+            .wirelen
+            .is_some_and(|n| n as usize > self.original().len())
+        {
+            return Err("Cannot append to a truncated capture".into());
+        }
+        self.edit_ip(|ip, _| {
+            // Validate before growing: suffix bytes must never complete a short header.
+            let root = if ip[0] >> 4 == 4 { "ipv4" } else { "ipv6" };
+            if boundary::locate(root, ip)?.is_none_or(|b| b.declared_end != ip.len()) {
+                return Err("Expected one complete IP datagram".into());
+            }
+            let (protocol, offset) = if root == "ipv4" {
+                (ip[9], normalize::ipv4_header_len(ip)?)
+            } else {
+                let chain = ipv6_extensions::parse(ip)?;
+                (chain.upper_protocol, chain.upper_offset)
+            };
+            let segment = ip.get(offset..).ok_or("Invalid transport offset")?;
+            match protocol {
+                17 if segment.len() < 8
+                    || usize::from(u16::from_be_bytes([segment[4], segment[5]]))
+                        != segment.len() =>
+                {
+                    return Err("Inconsistent UDP length".into());
+                }
+                6 => {
+                    let header =
+                        usize::from(*segment.get(12).ok_or("Truncated TCP header")? >> 4) * 4;
+                    let options = segment.get(20..header).ok_or("Invalid TCP data offset")?;
+                    rscapy_packet::standard::options::parse(options)?;
+                }
+                1 | 58 if segment.len() < 8 => return Err("Truncated ICMP header".into()),
+                _ => {}
+            }
+            normalize::normalize(&[ip, suffix].concat(), UdpChecksum::Calculate)
+        })
+    }
+
     /// Detach the payload after the specified decoded header. As on a dissected
     /// Scapy packet, explicitly decoded length and checksum fields are retained.
     pub fn remove_payload(&mut self, index: usize) -> Result<(), String> {
@@ -476,6 +528,13 @@ pub fn register(engine: &mut Engine) {
 
     engine.register_fn("resolve", |packet: &mut NativePacket| -> ScriptResult<()> {
         packet.resolve().map_err(error)
+    });
+
+    engine.register_fn("add_payload", |packet: &mut NativePacket, bytes: Blob| {
+        packet.add_payload(&bytes).map_err(error)
+    });
+    engine.register_fn("add_payload", |packet: &mut NativePacket, text: &str| {
+        packet.add_payload(text.as_bytes()).map_err(error)
     });
 
     engine.register_fn("remove_payload", |packet: &mut NativePacket| {

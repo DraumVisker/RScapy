@@ -153,7 +153,65 @@ fn tcp(mut fields: Map) -> ScriptResult<LayerStack> {
     finish(fields, LayerStack::tcp(config).map_err(error)?)
 }
 
+fn arp(mut fields: Map) -> ScriptResult<LayerStack> {
+    let layer = LayerSpec::Arp {
+        operation: number(&mut fields, "op", 1)?,
+        sha: mac(&text(&mut fields, "hwsrc", "02:00:00:00:00:01")?)?,
+        spa: text(&mut fields, "psrc", "0.0.0.0")?
+            .parse()
+            .map_err(|_| error("Invalid psrc"))?,
+        tha: mac(&text(&mut fields, "hwdst", "00:00:00:00:00:00")?)?,
+        tpa: text(&mut fields, "pdst", "0.0.0.0")?
+            .parse()
+            .map_err(|_| error("Invalid pdst"))?,
+    };
+    finish(fields, single(layer)?)
+}
+
+fn icmp(mut fields: Map) -> ScriptResult<LayerStack> {
+    let layer = LayerSpec::Icmp {
+        kind: number(&mut fields, "type", 8)?,
+        code: number(&mut fields, "code", 0)?,
+        id: number(&mut fields, "id", 0)?,
+        seq: number(&mut fields, "seq", 0)?,
+    };
+    finish(fields, single(layer)?)
+}
+
+fn dns(mut fields: Map) -> ScriptResult<LayerStack> {
+    let name = text(&mut fields, "qname", ".")?;
+    let qtype = number(&mut fields, "qtype", 1)?;
+    let id = number(&mut fields, "id", 0x1234)?;
+    let rd = match fields.remove("rd") {
+        None => true,
+        Some(value) => value
+            .try_cast::<bool>()
+            .ok_or_else(|| error("Invalid rd"))?,
+    };
+    finish(
+        fields,
+        LayerStack::dns_query(&name, qtype, id, rd).map_err(error)?,
+    )
+}
+
 pub fn register(engine: &mut Engine) {
+    for (name, constructor) in [
+        ("ARP", arp as fn(Map) -> ScriptResult<LayerStack>),
+        ("ICMP", icmp),
+        ("DNS", dns),
+    ] {
+        engine.register_fn(name, constructor);
+        engine.register_fn(name, move || constructor(Map::new()));
+    }
+    engine.register_fn("ARP", |dst: &str| {
+        arp(Map::from_iter([("pdst".into(), dst.into())]))
+    });
+    engine.register_fn("ICMP", |kind: INT| {
+        icmp(Map::from_iter([("type".into(), kind.into())]))
+    });
+    engine.register_fn("DNS", |name: &str| {
+        dns(Map::from_iter([("qname".into(), name.into())]))
+    });
     for (name, constructor) in [
         ("Ether", ether as fn(Map) -> ScriptResult<LayerStack>),
         ("IP", ip),

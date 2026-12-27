@@ -2,6 +2,8 @@ use std::net::{Ipv4Addr, Ipv6Addr};
 
 use super::advanced_builder::{self, ChecksumMode, Ipv4Config, Network, TcpConfig, UdpConfig};
 
+use super::{FieldValue, Fields, Kind, Protocol, ResourceLimits, StandardProtocol};
+
 pub const MAX_LAYERS: usize = 32;
 pub const MAX_PAYLOAD: usize = 65507;
 
@@ -27,10 +29,67 @@ pub enum LayerSpec {
         source: u16,
         destination: u16,
     },
+    Arp {
+        operation: u16,
+        sha: [u8; 6],
+        spa: Ipv4Addr,
+        tha: [u8; 6],
+        tpa: Ipv4Addr,
+    },
+    Icmp {
+        kind: u8,
+        code: u8,
+        id: u16,
+        seq: u16,
+    },
+    Dns(DnsQuery),
     Raw(Vec<u8>),
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DnsQuery(Vec<u8>);
+
+fn encode(kind: Kind, fields: Fields, payload: &[u8]) -> Result<Vec<u8>, String> {
+    StandardProtocol::new(kind)
+        .and_then(|codec| codec.encode(&fields, payload, &ResourceLimits::default()))
+        .map_err(|e| e.to_string())
+}
+
 impl LayerSpec {
+    fn follows(&self, previous: &Self) -> bool {
+        match (previous, self) {
+            (Self::Arp { .. }, _) => false,
+            (_, Self::Arp { .. }) => matches!(previous, Self::Ethernet { .. }),
+            (_, Self::Icmp { .. }) => matches!(previous, Self::Ipv4 { .. }),
+            (_, Self::Dns(_)) => matches!(previous, Self::Udp { .. }),
+            _ => self.rank() > previous.rank(),
+        }
+    }
+
+    fn echo(&self, payload: &[u8]) -> Result<Vec<u8>, String> {
+        let Self::Icmp {
+            kind,
+            code,
+            id,
+            seq,
+        } = self
+        else {
+            return Err("Expected ICMP echo layer".into());
+        };
+        // The standard ICMP header ends at the checksum; echo fields start the body.
+        let mut body = Vec::with_capacity(4 + payload.len());
+        body.extend_from_slice(&id.to_be_bytes());
+        body.extend_from_slice(&seq.to_be_bytes());
+        body.extend_from_slice(payload);
+        encode(
+            Kind::Icmp,
+            Fields::from([
+                ("type".into(), FieldValue::Unsigned((*kind).into())),
+                ("code".into(), FieldValue::Unsigned((*code).into())),
+            ]),
+            &body,
+        )
+    }
     pub fn name(&self) -> &str {
         match self {
             Self::Ethernet { .. } => "ethernet",
@@ -38,6 +97,9 @@ impl LayerSpec {
             Self::Ipv6 { .. } => "ipv6",
             Self::Udp { .. } => "udp",
             Self::Tcp { .. } => "tcp",
+            Self::Arp { .. } => "arp",
+            Self::Icmp { .. } => "icmp",
+            Self::Dns(_) => "dns",
             Self::Raw(_) => "raw",
         }
     }
@@ -46,11 +108,11 @@ impl LayerSpec {
         match self {
             Self::Ethernet { .. } => 0,
 
-            Self::Ipv4 { .. } | Self::Ipv6 { .. } => 1,
+            Self::Ipv4 { .. } | Self::Ipv6 { .. } | Self::Arp { .. } => 1,
 
-            Self::Udp { .. } | Self::Tcp { .. } => 2,
+            Self::Udp { .. } | Self::Tcp { .. } | Self::Icmp { .. } => 2,
 
-            Self::Raw(_) => 3,
+            Self::Raw(_) | Self::Dns(_) => 3,
         }
     }
 }
@@ -112,7 +174,26 @@ impl LayerStack {
         Ok(stack)
     }
 
+    pub fn dns_query(name: &str, qtype: u16, id: u16, rd: bool) -> Result<Self, String> {
+        if name.is_empty() || qtype == 0 {
+            return Err("Expected a DNS name and a nonzero question type".into());
+        }
+        let mut query = super::construction::dns_query(name, qtype)?;
+        query[..2].copy_from_slice(&id.to_be_bytes());
+        query[2] = u8::from(rd);
+        Self::new(LayerSpec::Dns(DnsQuery(query)))
+    }
+
     fn validate_layer(layer: &LayerSpec) -> Result<(), String> {
+        match layer {
+            LayerSpec::Arp { operation, .. } if !matches!(operation, 1 | 2) => {
+                return Err("Expected ARP request or reply".into());
+            }
+            LayerSpec::Icmp { kind, code, .. } if !matches!(kind, 0 | 8) || *code != 0 => {
+                return Err("Expected ICMP echo request or reply with code zero".into());
+            }
+            _ => {}
+        }
         if let LayerSpec::Raw(data) = layer
             && data.len() > MAX_PAYLOAD
         {
@@ -158,7 +239,7 @@ impl LayerStack {
             Self::validate_layer(layer)?;
 
             if let Some(previous) = candidate.last()
-                && layer.rank() <= previous.rank()
+                && !layer.follows(previous)
             {
                 return Err(format!(
                     "Invalid composition: {} / {}",
@@ -179,6 +260,26 @@ impl LayerStack {
     }
 
     pub fn build(&self) -> Result<BuiltPacket, String> {
+        match self.layers.as_slice() {
+            [LayerSpec::Dns(query)] => {
+                return Ok(BuiltPacket {
+                    protocol: "dns".into(),
+                    bytes: query.0.clone(),
+                });
+            }
+            [icmp @ LayerSpec::Icmp { .. }, rest @ ..] => {
+                let payload = match rest {
+                    [] => &[][..],
+                    [LayerSpec::Raw(data)] => data,
+                    _ => return Err("Expected raw echo data".into()),
+                };
+                return Ok(BuiltPacket {
+                    protocol: "icmp".into(),
+                    bytes: icmp.echo(payload)?,
+                });
+            }
+            _ => {}
+        }
         let (ethernet, layers) = match self.layers.first() {
             Some(LayerSpec::Ethernet {
                 source,
@@ -188,6 +289,43 @@ impl LayerStack {
             _ => (None, self.layers.as_slice()),
         };
 
+        let (protocol, ethertype, bytes) = self.build_network(layers)?;
+        if let Some((source, destination)) = ethernet {
+            Ok(BuiltPacket {
+                protocol: "ethernet".into(),
+                bytes: advanced_builder::ethernet(source, destination, ethertype, &bytes)?,
+            })
+        } else {
+            Ok(BuiltPacket {
+                protocol: protocol.into(),
+                bytes,
+            })
+        }
+    }
+
+    fn build_network(&self, layers: &[LayerSpec]) -> Result<(&'static str, u16, Vec<u8>), String> {
+        if let [
+            LayerSpec::Arp {
+                operation,
+                sha,
+                spa,
+                tha,
+                tpa,
+            },
+        ] = layers
+        {
+            let fields = Fields::from([
+                (
+                    "operation".into(),
+                    FieldValue::Unsigned((*operation).into()),
+                ),
+                ("sha".into(), FieldValue::Bytes(sha.to_vec())),
+                ("spa".into(), FieldValue::Bytes(spa.octets().to_vec())),
+                ("tha".into(), FieldValue::Bytes(tha.to_vec())),
+                ("tpa".into(), FieldValue::Bytes(tpa.octets().to_vec())),
+            ]);
+            return Ok(("arp", 0x0806, encode(Kind::Arp, fields, &[])?));
+        }
         let (ip, transport_and_payload) = layers.split_first().ok_or("Missing network layer")?;
 
         let (transport, rest) = transport_and_payload
@@ -198,6 +336,7 @@ impl LayerStack {
             [] => &[][..],
 
             [LayerSpec::Raw(data)] => data.as_slice(),
+            [LayerSpec::Dns(query)] => query.0.as_slice(),
 
             _ => {
                 return Err("Unsupported payload composition".into());
@@ -227,6 +366,7 @@ impl LayerStack {
         };
 
         let (number, segment) = match transport {
+            LayerSpec::Icmp { .. } => (1, transport.echo(payload)?),
             LayerSpec::Udp {
                 source,
                 destination,
@@ -261,7 +401,7 @@ impl LayerStack {
             ),
 
             _ => {
-                return Err("Expected TCP or UDP layer".into());
+                return Err("Expected TCP, UDP or ICMP layer".into());
             }
         };
 
@@ -307,20 +447,6 @@ impl LayerStack {
             }
         };
 
-        match ethernet {
-            Some((source, destination)) => {
-                let frame = advanced_builder::ethernet(source, destination, ethertype, &bytes)?;
-
-                Ok(BuiltPacket {
-                    protocol: "ethernet".into(),
-                    bytes: frame,
-                })
-            }
-
-            None => Ok(BuiltPacket {
-                protocol: protocol.into(),
-                bytes,
-            }),
-        }
+        Ok((protocol, ethertype, bytes))
     }
 }

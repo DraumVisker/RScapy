@@ -1,3 +1,5 @@
+mod streaming;
+
 use std::{path::Path, sync::atomic::AtomicBool};
 
 use crate::packet_list::NativePacketList;
@@ -150,6 +152,7 @@ pub fn replace_packet(
 pub fn register(engine: &mut Engine) {
     engine.register_type_with_name::<CaptureCollection>("CaptureCollection");
     crate::async_sniffer::register(engine);
+    streaming::register(engine);
 
     engine.register_fn("rdpcap", |path: &str| -> ScriptResult<CaptureCollection> {
         CaptureCollection::read(Path::new(path)).map_err(error)

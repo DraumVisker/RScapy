@@ -234,6 +234,30 @@ const NATIVE: &[(&str, &str)] = &[
 // Bounded native operations; upstream support outside these contracts is not implied.
 const WORKFLOWS: &[(&str, &str)] = &[
     (
+        "ARP",
+        r#"let b=raw(Ether()/ARP("192.0.2.9")); b.len()==42 && b[13]==6 && b[41]==9"#,
+    ),
+    (
+        "ICMP",
+        r#"let b=raw(IP()/ICMP(#{id:42})/Raw("abc")); b.len()==31 && b[9]==1 && b[25]==42"#,
+    ),
+    (
+        "DNS",
+        r#"let b=raw(IP()/UDP()/DNS("example.org")); b.len()==57 && b[33]==1 && b[40]==7"#,
+    ),
+    (
+        "add_payload",
+        r#"let q=p.copy(); q.add_payload("!"); raw(q)==hex_bytes("4500001f000000004011f6cac0000201c0000202c0002328000b2f42486921") && q.undo() && raw(q)==wire && raw(p)==wire"#,
+    ),
+    (
+        "fragment6",
+        "let q=(IPv6()/UDP(9000)/Raw(blob(37,42))).build(); let f=fragment6(q,64,42); f.length==3 && raw(f[0])[6]==44 && raw(f[0])[47]==42 && raw(f[1])[43]==17 && raw(f[2])[43]==32",
+    ),
+    (
+        "PcapReader",
+        "let r=PcapReader(input); let a=r.read_packet(); let b=r.read_record(); let eof=r.read_packet()==(); r.close(); raw(a)==wire && b.data==wire && b.seconds==2 && eof",
+    ),
+    (
         "sniff_collect",
         r#"sniff_start(#{offline:items}); let result=sniff_collect(0); result.length==2 && result[1].time==2.125 && sniff_status()=="Idle""#,
     ),
@@ -505,6 +529,11 @@ const EXPORTS: &[(&str, &str, &[u8])] = &[
     ("Packet.pngdump", "p.pngdump(output)", b"\x89PNG\r\n\x1a\n"),
     ("Packet.pdfdump", "p.pdfdump(output)", b"%PDF-"),
     ("Packet.psdump", "p.psdump(output)", b"%!PS-Adobe-"),
+    (
+        "PcapWriter",
+        "let w=PcapWriter(output,p.link_type); w.write(p); w.write(cap[1]); w.close()",
+        b"\xd4\xc3\xb2\xa1",
+    ),
     ("wrpcap", "wrpcap(output,cap)", b"\xd4\xc3\xb2\xa1"),
     ("wrpcapng", "wrpcapng(output,cap)", b"\x0a\x0d\x0d\x0a"),
 ];
@@ -550,7 +579,7 @@ fn synthetic_exports() {
         assert!(result.success, "{name}: {}", result.output);
         let bytes = std::fs::read(&path).unwrap();
         assert!(bytes.starts_with(header), "{name}");
-        if name.starts_with("wrpcap") {
+        if name.starts_with("wrpcap") || name == "PcapWriter" {
             let check = rt.submit(&format!(
                 "{{ let c=rdpcap({path:?}); raw(c[0])==wire && c[1].time==2.125 }}"
             ));

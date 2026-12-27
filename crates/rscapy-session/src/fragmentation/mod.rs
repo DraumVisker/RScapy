@@ -1,5 +1,7 @@
-//! Bounded offline IPv4 splitting and reconstruction (RFC 791).
+//! Bounded offline IP splitting and IPv4 reconstruction.
+mod ipv6;
 use crate::reassembly::ReassemblyBuffer;
+pub use ipv6::fragment_ipv6;
 use rscapy_core::checksum::internet_checksum;
 use std::collections::BTreeMap;
 const MAX_PACKETS: usize = 32;

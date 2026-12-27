@@ -18,6 +18,29 @@ fn catalog() -> ScriptResult<std::sync::Arc<Catalog>> {
     Catalog::current().map_err(error)
 }
 
+fn add_payload(draft: &mut PacketDraft, suffix: &[u8]) -> ScriptResult<()> {
+    use rscapy_packet::generic_engine::MAX_DRAFT_BYTES;
+
+    if suffix.is_empty() {
+        return Ok(());
+    }
+    if suffix.len() > MAX_DRAFT_BYTES.saturating_sub(draft.payload().len()) {
+        return Err(error("Draft payload limit exceeded"));
+    }
+    let catalog = catalog()?;
+    let mut candidate = draft.clone();
+    candidate
+        .set_payload(&catalog, [draft.payload(), suffix].concat())
+        .map_err(error)?;
+    if !candidate.layers().is_empty() {
+        candidate
+            .build(&catalog, WirePolicy::default())
+            .map_err(error)?;
+    }
+    *draft = candidate;
+    Ok(())
+}
+
 fn index(value: INT) -> ScriptResult<usize> {
     usize::try_from(value).map_err(|_| error("Invalid layer index"))
 }
@@ -172,6 +195,13 @@ pub fn register(engine: &mut Engine) {
                 .map_err(error)
         },
     );
+
+    engine.register_fn("add_payload", |draft: &mut PacketDraft, bytes: Blob| {
+        add_payload(draft, &bytes)
+    });
+    engine.register_fn("add_payload", |draft: &mut PacketDraft, text: &str| {
+        add_payload(draft, text.as_bytes())
+    });
 
     engine.register_fn(
         "remove_payload",

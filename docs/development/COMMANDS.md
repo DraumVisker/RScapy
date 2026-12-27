@@ -1,6 +1,6 @@
 # RScapy workspace command inventory
 
-173 registered entries: 154 implemented, 0 partial, 19 planned.
+173 registered entries: 161 implemented, 0 partial, 12 planned.
 
 Generated with `cargo run --locked -q -p rscapy-script --example command_inventory`. These are local registry declarations, not a count of upstream Scapy features. Runtime availability depends on the interface, platform and permissions. Planned entries are not callable. See [feature inventory](FEATURES.md).
 
@@ -8,6 +8,7 @@ Generated with `cargo run --locked -q -p rscapy-script --example command_invento
 
 | Entry | Category | Effect | Interface |
 |---|---|---|---|
+| `ARP` | construction | offline | `ARP([pdst_or_fields])` |
 | `AsyncSniffer` | capture | offline | `AsyncSniffer(#{offline: source, ...}) \| AsyncSniffer(#{iface: name, timeout_ms: ms, ...}) \| AsyncSniffer(iface, filter, count, timeout_ms)` |
 | `AsyncSniffer.count` | capture | offline | `sniffer.count` |
 | `AsyncSniffer.join` | capture | offline | `sniffer.join([timeout_ms])` |
@@ -19,7 +20,9 @@ Generated with `cargo run --locked -q -p rscapy-script --example command_invento
 | `CaptureCollection.get` | capture | offline | `capture.get(index)` |
 | `CaptureCollection.replace` | manipulation | offline | `capture.replace(index, packet)` |
 | `CaptureCollection.summary` | capture | offline | `capture.summary()` |
+| `DNS` | construction | offline | `DNS([qname_or_fields])` |
 | `Ether` | construction | offline | `Ether() \| Ether(dst) \| Ether(src, dst) \| Ether(fields)` |
+| `ICMP` | construction | offline | `ICMP([type_or_fields])` |
 | `IP` | construction | offline | `IP() \| IP(dst) \| IP(src, dst) \| IP(fields)` |
 | `IPID_count` | inspection | offline | `IPID_count(list [, gap])` |
 | `IPv6` | construction | offline | `IPv6() \| IPv6(dst) \| IPv6(src, dst) \| IPv6(fields)` |
@@ -57,12 +60,15 @@ Generated with `cargo run --locked -q -p rscapy-script --example command_invento
 | `PacketList.show` | packet-list | offline | `list.show([options]) \| list.show(prn [, filter])` |
 | `PacketList.slice` | packet-list | offline | `list.slice(start, end [, step])` |
 | `PacketList.timeline` | packet-list | offline | `list.timeline([format])` |
+| `PcapReader` | capture | reads-files | `PcapReader(path [, max_packets, max_bytes])` |
+| `PcapWriter` | capture | writes-files | `PcapWriter(path [, link_type [, snaplen]])` |
 | `Raw` | construction | offline | `Raw() \| Raw(text_or_blob) \| Raw(#{load: text_or_blob})` |
 | `ResponseSet.responses` | request-response | offline | `result.responses()` |
 | `TCP` | construction | offline | `TCP() \| TCP(dport) \| TCP(sport, dport) \| TCP(fields)` |
 | `UDP` | construction | offline | `UDP() \| UDP(dport) \| UDP(sport, dport) \| UDP(fields)` |
 | `add_extension` | manipulation | offline | `add_extension(packet, name)` |
 | `add_layer` | manipulation | offline | `add_layer(draft, protocol [, fields])` |
+| `add_payload` | manipulation | offline | `add_payload(packet_or_draft, text_or_blob)` |
 | `answers` | request-response | offline | `answers(response, request)` |
 | `api_counts` | discovery | offline | `api_counts()` |
 | `api_inventory` | discovery | offline | `api_inventory()` |
@@ -86,6 +92,7 @@ Generated with `cargo run --locked -q -p rscapy-script --example command_invento
 | `fletcher16_checkbytes` | utility | offline | `fletcher16_checkbytes(data, offset)` |
 | `fletcher16_checksum` | utility | offline | `fletcher16_checksum(data)` |
 | `fragment` | manipulation | offline | `fragment(packet [, payload_size])` |
+| `fragment6` | manipulation | offline | `fragment6(packet [, mtu [, id]])` |
 | `get` | inspection | offline | `get(packet, [index_or_protocol,] field)` |
 | `get_if_addr` | utility | reads-local-state | `get_if_addr(iface)` |
 | `get_if_hwaddr` | utility | reads-local-state | `get_if_hwaddr(iface)` |
@@ -172,14 +179,7 @@ Generated with `cargo run --locked -q -p rscapy-script --example command_invento
 
 | Entry | Category | Effect | Interface |
 |---|---|---|---|
-| `ARP` | construction | offline | — |
-| `DNS` | construction | offline | — |
-| `ICMP` | construction | offline | — |
-| `PcapReader` | capture | reads-files | — |
-| `PcapWriter` | capture | writes-files | — |
-| `add_payload` | manipulation | offline | — |
 | `bridge_and_sniff` | capture | network-transmit | — |
-| `fragment6` | manipulation | offline | — |
 | `fuzz` | utility | offline | — |
 | `load_contrib` | protocol | offline | — |
 | `load_layer` | protocol | offline | — |
