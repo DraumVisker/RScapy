@@ -2,15 +2,16 @@
 
 **Native Rust Packet Manipulation, Dissection & Network Analysis Framework**
 
-[![Latest release](https://img.shields.io/github/v/release/DraumVisker/RScapy?label=release)](https://github.com/DraumVisker/RScapy/releases/latest)
-[![crates.io application](https://img.shields.io/crates/v/rscapy?label=rscapy&logo=rust)](https://crates.io/crates/rscapy)
+[![Latest release](https://img.shields.io/github/v/release/DraumVisker/RScapy?label=GitHub%20release&cacheSeconds=300)](https://github.com/DraumVisker/RScapy/releases/latest)
+[![crates.io application](https://img.shields.io/crates/v/rscapy?label=rscapy&logo=rust&cacheSeconds=300)](https://crates.io/crates/rscapy)
 [![Application downloads](https://img.shields.io/crates/d/rscapy?label=rscapy%20downloads)](https://crates.io/crates/rscapy)
-[![crates.io SDK](https://img.shields.io/crates/v/rscapy-sdk?label=rscapy-sdk&logo=rust)](https://crates.io/crates/rscapy-sdk)
+[![crates.io SDK](https://img.shields.io/crates/v/rscapy-sdk?label=rscapy-sdk&logo=rust&cacheSeconds=300)](https://crates.io/crates/rscapy-sdk)
 [![SDK downloads](https://img.shields.io/crates/d/rscapy-sdk?label=rscapy-sdk%20downloads)](https://crates.io/crates/rscapy-sdk)
 [![SDK documentation](https://docs.rs/rscapy-sdk/badge.svg)](https://docs.rs/rscapy-sdk/latest/rscapy/)
 ![Language](https://img.shields.io/badge/language-Rust-orange)
 [![Status: stable offline](https://img.shields.io/badge/status-stable%20%28offline%29-brightgreen)](development/RELEASE_SCOPE.md)
-![Live networking: experimental](https://img.shields.io/badge/live%20networking-experimental-orange)
+[![Live capture: loopback tested](https://img.shields.io/badge/live%20capture-loopback%20tested-blue)](development/STABLE_RELEASE_GATES.md#live-networking-qualification)
+[![Live transmission: experimental](https://img.shields.io/badge/live%20transmission-experimental-orange)](development/STABLE_RELEASE_GATES.md#live-networking-qualification)
 ![Contributions](https://img.shields.io/badge/contributions-welcome-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)
 
@@ -32,7 +33,7 @@ On this fixture, the Rhai path took about **1/35 of the Scapy time** in both run
 
 ## Installation and release status
 
-**[GitHub archive: RScapy 1.0.0](https://github.com/DraumVisker/RScapy/releases/tag/v1.0.0)** · [Release notes](CHANGELOG.md) · [Install from source](#install-with-cargo)
+**[Latest GitHub release](https://github.com/DraumVisker/RScapy/releases/latest)** · [Release notes](CHANGELOG.md) · [Install from source](#install-with-cargo)
 
 The Linux x86-64 binary requires `libpcap.so.0.8`. On Arch Linux with `libpcap.so.1`, use the source installation below.
 
@@ -148,17 +149,17 @@ This screenshot confirms the field-to-byte display for the illustrated packet; i
 
 ### Install with Cargo
 
-Use current stable Rust (edition 2024), a C linker, pkg-config and libpcap development files. For the [application](https://crates.io/crates/rscapy) and SDK examples, use a 1.2.0 checkout or the exact registry versions when available:
+Use current stable Rust (edition 2024), a C linker, pkg-config and libpcap development files. For the [application](https://crates.io/crates/rscapy) and SDK examples, install from crates.io:
 
 ```sh
-cargo install rscapy --version '=1.2.0' --locked
+cargo install rscapy --locked
 rscapy
 ```
 
-For the original GitHub release, use its historical package name `rscapy-cli`:
+To build from the matching GitHub tag:
 
 ```sh
-cargo install --locked --git https://github.com/DraumVisker/RScapy.git --tag v1.0.0 --bin rscapy rscapy-cli
+cargo install --locked --git https://github.com/DraumVisker/RScapy.git --tag v1.2.0 --bin rscapy rscapy
 rscapy --version
 rscapy --help
 ```
