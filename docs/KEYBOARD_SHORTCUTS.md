@@ -13,7 +13,7 @@
 | F8 | API completion |
 | F9 | Clear console |
 | F10 | Exit |
-| F11 | Reserved |
+| F11 | Toggle Vim-style editing in the focused script editor (source builds) |
 | F12 | One-shot network authorization |
 | Ctrl+Shift+S | Live capture configuration |
 | Ctrl+Shift+C | Toggle live dashboard |
@@ -78,3 +78,18 @@ Changing views resets navigation and zoom. **Ctrl+X** still stops an active capt
 | Esc | Leave input or comparison, then close and discard unapplied edits |
 
 Graphical exports contain captured packet bytes.
+
+## Vim-style editing
+
+In a source build, press **F1** to focus the script editor, then **F11** to enter `[NORMAL]`. Press `i`, type `print(42);`, press **Esc** and run it with **F5**. Press **F11** again to restore plain editing. The choice lasts only for this session. If the terminal captures F11 for fullscreen, change its shortcut first.
+
+| Normal mode | Action |
+|---|---|
+| `h` `j` `k` `l` or arrows | Left, down, up, right |
+| `w` / `b` | Next / previous word |
+| `0` / `$` | Line start / end insertion position |
+| `i` / `a` | Enter `[INSERT]` before / after the character |
+| `I` / `A` | Insert at line start / end |
+| `x` / `u` | Delete current character / undo |
+
+Insert mode uses the native editor. Esc returns to Normal. Workspace shortcuts still take priority. This is not a Vim subprocess: Visual mode, counts, compound commands, registers, macros and Ex commands are not supported. Cursor movement uses Unicode scalar positions, not grapheme clusters.

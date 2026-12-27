@@ -262,6 +262,37 @@ fn live_limits_rejected_before_io() {
 }
 
 #[test]
+fn capture_validates_interface_and_filter_even_when_cancelled() {
+    let cancel = AtomicBool::new(true);
+    for name in [
+        "",
+        "any",
+        ".",
+        "..",
+        "../lo",
+        "lo\0",
+        "lo 1",
+        "abcdefghijklmnop",
+    ] {
+        assert!(live::capture(name, "", 1, 1, &cancel).is_err(), "{name:?}");
+    }
+    for filter in ["udp\0tcp", &"x".repeat(1025)] {
+        assert!(live::capture("lo", filter, 1, 1, &cancel).is_err());
+    }
+    let result = live::capture("abcdefghijklmno", &"x".repeat(1024), 32, 2000, &cancel).unwrap();
+    assert_eq!(result.end, CaptureEnd::Cancelled);
+    assert!(result.capture.is_empty());
+}
+
+#[test]
+fn capture_rejects_extreme_limits_before_cancellation() {
+    let cancel = AtomicBool::new(true);
+    for (count, timeout) in [(1, 0), (1, u64::MAX), (usize::MAX, 1), (0, 0)] {
+        assert!(live::capture("lo", "", count, timeout, &cancel).is_err());
+    }
+}
+
+#[test]
 fn cancelled_capture_never_opens_interface() {
     let cancel = AtomicBool::new(true);
 

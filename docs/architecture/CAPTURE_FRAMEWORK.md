@@ -16,7 +16,7 @@ Dracula TUI without startup arguments.
     wrpcapng(path, capture)
     sniff(iface, filter, count, timeout_ms)
 
-Use F11 to view the capture variable.
+Historical shortcut: F11 previously displayed the capture variable. See the [current shortcuts](../KEYBOARD_SHORTCUTS.md).
 
 Use capture.get(index) to extract a native packet.
 

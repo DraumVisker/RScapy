@@ -17,7 +17,7 @@ Ctrl+P displays a command reference.
 Capture selection operates on the capture collection
 stored in the interactive runtime.
 
-F11, Up, Down and Enter select a decoded packet.
+Historical controls: F11, Up, Down and Enter selected a decoded packet. See the [current shortcuts](../KEYBOARD_SHORTCUTS.md).
 
 Ctrl+N and Ctrl+B select decoded protocol layers.
 

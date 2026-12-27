@@ -38,6 +38,12 @@
 - Network operation permission behavior.
 - Authorized local live network test.
 
+## Live networking qualification
+
+Live capture and transmission remain experimental. The [historical loopback run](V1_RELEASE_PLAN.md#qualification-checkpoint) covered a different executable. Memory backends and pre-cancelled capture tests cannot verify kernel permissions, libpcap behavior or actual drops.
+
+For each candidate, record its SHA256, OS, libpcap version and approved isolated test scope. Test permission denial first. On a separately authorized, non-promiscuous loopback fixture verify filter isolation, count and idle timeout, one-shot permission consumption, cancellation while idle and busy, restart, and clean shutdown. Reconcile synthetic frame bytes, order, timestamps, truncation and drop counters with the recorded segments. Check bounded memory under sustained input, storage failures and recovery. Report unavailable counters as unknown, not zero. Qualify capture and transmission separately; memory-only response matching does not establish live request/response support.
+
 ## Features outside the first stable contract
 
 - Live request-response.

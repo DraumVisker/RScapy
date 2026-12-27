@@ -91,6 +91,16 @@ fn rewrite(
 
 fn generate(root: &Path) -> io::Result<BTreeMap<String, String>> {
     let mut sources = vec![root.join("crates/rscapy-tui/LIVE_DASHBOARD.md")];
+    for entry in fs::read_dir(root.join("crates"))? {
+        let entry = entry?;
+        let readme = entry.path().join("README.md");
+        if entry.file_type()?.is_dir()
+            && readme.try_exists()?
+            && readme.symlink_metadata()?.is_file()
+        {
+            sources.push(readme);
+        }
+    }
     collect(&root.join("docs"), &mut sources)?;
     let mut pages = BTreeMap::new();
     let mut names = std::collections::BTreeSet::from([
@@ -99,7 +109,19 @@ fn generate(root: &Path) -> io::Result<BTreeMap<String, String>> {
         "footer".to_owned(),
     ]);
     for source in sources {
-        let name = slug(&source);
+        let name = if source.starts_with(root.join("crates")) && slug(&source) == "README" {
+            format!(
+                "Package-{}",
+                source
+                    .parent()
+                    .unwrap()
+                    .file_name()
+                    .unwrap()
+                    .to_string_lossy()
+            )
+        } else {
+            slug(&source)
+        };
         if !names.insert(name.to_ascii_lowercase()) {
             return Err(io::Error::other(format!("Duplicate Wiki page: {name}")));
         }
@@ -151,7 +173,7 @@ fn generate(root: &Path) -> io::Result<BTreeMap<String, String>> {
         contents.extend(rows.iter().map(String::as_str));
     }
     output.insert("Contents".into(), contents);
-    output.insert("_Sidebar".into(),format!("**[[Home]] · [[Contents]]**\n\n### Learn\n- [[Packet course|Packet-Course]]\n- [Installation]({WIKI}/RSCAPY-HANDBOOK#install-and-run)\n- [[Cookbook]]\n- [[User guide|USER-GUIDE]]\n- [[Keyboard map|KEYBOARD-SHORTCUTS]]\n\n### Analyze\n- [[Capture dashboard|LIVE-DASHBOARD]]\n- [[AsyncSniffer|ASYNC-SNIFFER]]\n- [[Visualization|VISUALIZATION]]\n\n### Reference\n- [[API|COMMANDS]]\n- [[Protocols|PROTOCOL-DEVELOPMENT]]\n- [[Rust SDK|SDK-RELEASE-GUIDE]]\n- [[Scapy differences|SCAPY-COMPATIBILITY]]\n- [[Contributing|CONTRIBUTING]]\n"));
+    output.insert("_Sidebar".into(),format!("**[[Home]] · [[Contents]]**\n\n### Learn\n- [[Packet course|Packet-Course]]\n- [Installation]({WIKI}/RSCAPY-HANDBOOK#install-and-run)\n- [[Cookbook]]\n- [[User guide|USER-GUIDE]]\n- [[Keyboard map|KEYBOARD-SHORTCUTS]]\n\n### Analyze\n- [[Capture dashboard|LIVE-DASHBOARD]]\n- [[AsyncSniffer|ASYNC-SNIFFER]]\n- [[Visualization|VISUALIZATION]]\n\n### Reference\n- [RScapy vs Scapy]({WIKI}/BENCHMARKS#scapy-comparison)\n- [[Benchmarks|BENCHMARKS]]\n- [[Live qualification|STABLE-RELEASE-GATES]]\n- [[API|COMMANDS]]\n- [[Protocols|PROTOCOL-DEVELOPMENT]]\n- [[Rust SDK|SDK-RELEASE-GUIDE]]\n- [[Scapy differences|SCAPY-COMPATIBILITY]]\n- [[Contributing|CONTRIBUTING]]\n"));
     output.insert(
         "_Footer".into(),
         format!(
@@ -207,6 +229,11 @@ mod tests {
         }
         assert!(pages["Home"].contains("/RSCAPY-HANDBOOK#install-and-run"));
         assert!(pages["README"].contains("raw.githubusercontent.com/"));
+        assert!(pages["_Sidebar"].contains("/BENCHMARKS#scapy-comparison"));
+        assert!(pages["BENCHMARKS"].contains("# Scapy comparison"));
+        for package in ["rscapy", "rscapy-cli", "rscapy-shell", "rscapy-tui"] {
+            assert!(pages.contains_key(&format!("Package-{package}")));
+        }
         assert!(pages["Home"].contains(&format!("{WIKI}/Packet-Course")));
         for name in [
             "README",

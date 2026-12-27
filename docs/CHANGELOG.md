@@ -6,6 +6,8 @@ All notable changes to RScapy are documented here.
 
 ## Unreleased
 
+- Add optional F11 Vim-style editing in Dracula, index package guides and benchmarks in the Wiki, and expand pre-I/O capture boundary tests. Live networking remains experimental.
+
 - Add scoped layer loaders, seedable default-field sampling, in-memory response and Ethernet list workflows, and a host-authorized Linux capture viewer. See [limits and examples](RSCAPY_COMMANDS.md#offline-rhai-workflows-unreleased).
 - Add checked Rhai `ARP`, `ICMP` and `DNS` constructors, structured `add_payload`, offline `fragment6`, and incremental `PcapReader` and `PcapWriter`. The public Rust `LayerSpec` enum gains variants; downstream exhaustive matches must handle them.
 - Add a [reproducible offline SDK, Rhai and Scapy comparison](development/BENCHMARKS.md#scapy-comparison). Keep empty capture means undefined and avoid the Rust 1.101 strict Clippy diagnostic.

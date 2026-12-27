@@ -443,7 +443,7 @@ reader.close();
 
     wrpcapng("/tmp/new-output.pcapng",capture);
 
-F11 is reserved. Use `print(capture.summary());` to inspect the collection.
+In source builds, F11 toggles [Vim-style editing](KEYBOARD_SHORTCUTS.md#vim-style-editing) in the script editor. Use `print(capture.summary());` to inspect the collection.
 
 F12 authorizes one live network operation.
 

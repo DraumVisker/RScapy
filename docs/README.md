@@ -45,7 +45,7 @@ Packet manipulation is the central purpose of RScapy. Packet capture, protocol i
 
 **Version 1.1.0:** 24 registered protocol entries, including six decode-only Wi-Fi entries. New: [RARP requests and replies](RSCAPY_HANDBOOK.md#inspect-rarp-offline) on Ethernet and VLAN.
 
-**Unreleased offline changes (source builds):** Native Rhai remains the default. Use `rscapy --scapy-views` in Dracula or `rscapy script-eval --scapy-views 'hexstr(hex_bytes("4869"))'` for selected Scapy-style defaults. Try the [native replay and fragmentation walkthrough](RSCAPY_HANDBOOK.md#replay-and-fragment-in-memory) for packet edits, filtering and option-aware IPv4 reassembly. These changes do not enable network access or run Python.
+**Unreleased offline changes (source builds):** Press **F1**, then **F11** for optional [Vim-style editing](KEYBOARD_SHORTCUTS.md#vim-style-editing). Native Rhai remains the default. Use `rscapy --scapy-views` in Dracula or `rscapy script-eval --scapy-views 'hexstr(hex_bytes("4869"))'` for selected Scapy-style defaults. Try the [native replay and fragmentation walkthrough](RSCAPY_HANDBOOK.md#replay-and-fragment-in-memory) for packet edits, filtering and option-aware IPv4 reassembly. These changes do not enable network access or run Python.
 
 **Historical 1.0.0 validation:** [Release validation](https://github.com/DraumVisker/RScapy/actions/runs/51157858880) passed, including 1,109 workspace tests. The [offline benchmark report](development/BENCHMARKS.md) covers packet processing, rendering and synthetic recording. It does not establish live-network capacity or loss-free acquisition.
 

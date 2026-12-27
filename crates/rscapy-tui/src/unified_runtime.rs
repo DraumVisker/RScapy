@@ -36,7 +36,25 @@ enum View {
     Capture,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum EditorMode {
+    Plain,
+    Normal,
+    Insert,
+}
+
+impl EditorMode {
+    fn title(self) -> &'static str {
+        match self {
+            Self::Plain => " Script Editor ",
+            Self::Normal => " [NORMAL] Script Editor ",
+            Self::Insert => " [INSERT] Script Editor ",
+        }
+    }
+}
+
 pub struct UnifiedApp {
+    editor_mode: EditorMode,
     runtime: InteractiveRuntime,
     editor: TextArea<'static>,
     output: String,
@@ -79,6 +97,7 @@ impl UnifiedApp {
         Self {
             runtime,
             editor,
+            editor_mode: EditorMode::Plain,
             output: String::new(),
             view: View::Editor,
             scrolls: [ScrollState::default(); 6],
@@ -104,6 +123,68 @@ impl UnifiedApp {
 
     pub fn source(&self) -> String {
         self.editor.lines().join(&char::from(10).to_string())
+    }
+
+    fn editor_key(&mut self, key: crossterm::event::KeyEvent) {
+        if self.focus != 0 {
+            return;
+        }
+        if key.code == KeyCode::F(11) && key.modifiers.is_empty() {
+            self.editor.cancel_selection();
+            self.editor_mode = match self.editor_mode {
+                EditorMode::Plain => EditorMode::Normal,
+                _ => EditorMode::Plain,
+            };
+        } else if self.editor_mode == EditorMode::Normal {
+            if key.modifiers.difference(KeyModifiers::SHIFT).is_empty() {
+                self.normal_key(key.code);
+            }
+        } else if self.editor_mode == EditorMode::Insert && key.code == KeyCode::Esc {
+            self.editor.cancel_selection();
+            self.editor_mode = EditorMode::Normal;
+        } else if self.source().len() < MAX_SOURCE {
+            self.editor.input(key);
+        } else {
+            self.status = "Editor size limit reached".into();
+        }
+    }
+
+    fn normal_key(&mut self, code: KeyCode) {
+        use tui_textarea::{CursorMove, DataCursor};
+
+        let DataCursor(row, col) = self.editor.cursor();
+        // TextArea's cursor is a character index and may sit just past the last character.
+        let has_char = || self.editor.lines()[row].chars().nth(col).is_some();
+        match code {
+            KeyCode::Char('h') | KeyCode::Left if col > 0 => {
+                self.editor.move_cursor(CursorMove::Back)
+            }
+            KeyCode::Char('l') | KeyCode::Right if has_char() => {
+                self.editor.move_cursor(CursorMove::Forward)
+            }
+            KeyCode::Char('j') | KeyCode::Down => self.editor.move_cursor(CursorMove::Down),
+            KeyCode::Char('k') | KeyCode::Up => self.editor.move_cursor(CursorMove::Up),
+            KeyCode::Char('0') | KeyCode::Home => self.editor.move_cursor(CursorMove::Head),
+            KeyCode::Char('$') | KeyCode::End => self.editor.move_cursor(CursorMove::End),
+            KeyCode::Char('w') => self.editor.move_cursor(CursorMove::WordForward),
+            KeyCode::Char('b') => self.editor.move_cursor(CursorMove::WordBack),
+            KeyCode::Char('x') if has_char() => {
+                self.editor.delete_next_char();
+            }
+            KeyCode::Char('u') => {
+                self.editor.undo();
+            }
+            KeyCode::Char(c @ ('i' | 'a' | 'I' | 'A')) => {
+                match c {
+                    'a' if has_char() => self.editor.move_cursor(CursorMove::Forward),
+                    'I' => self.editor.move_cursor(CursorMove::Head),
+                    'A' => self.editor.move_cursor(CursorMove::End),
+                    _ => {}
+                }
+                self.editor_mode = EditorMode::Insert;
+            }
+            _ => {}
+        }
     }
 
     pub fn replace_source(&mut self, source: &str) {
@@ -807,7 +888,7 @@ fn launch_app(mut app: UnifiedApp) -> Result<(), String> {
                     .split(body[1]);
 
                 app.editor.set_block(dracula::panel(
-                    " Script Editor ",
+                    app.editor_mode.title(),
                     if app.focus == 0 {
                         dracula::PURPLE
                     } else {
@@ -1381,17 +1462,7 @@ fn launch_app(mut app: UnifiedApp) -> Result<(), String> {
                     app.scrolls[slot].end();
                 }
 
-                _ => {
-                    if app.focus != 0 {
-                        continue;
-                    }
-
-                    if app.source().len() < MAX_SOURCE {
-                        app.editor.input(key);
-                    } else {
-                        app.status = "Editor size limit reached".into();
-                    }
-                }
+                _ => app.editor_key(key),
             }
         }
     }
@@ -1434,6 +1505,56 @@ mod advanced_workspace_integration_tests {
         assert_eq!(app.view, View::Capture);
         assert_eq!(app.focus, 1);
         assert!(app.command_popup.is_none());
+    }
+
+    #[test]
+    fn modal_editor_is_opt_in_and_focus_scoped() {
+        let mut app = UnifiedApp::new();
+        for c in "ix".chars() {
+            app.editor_key(KeyCode::Char(c).into());
+        }
+        app.focus = 1;
+        app.editor_key(KeyCode::F(11).into());
+        assert_eq!(app.editor_mode.title(), " Script Editor ");
+        app.focus = 0;
+        app.editor_key(KeyCode::F(11).into());
+        assert!(app.editor_mode.title().contains("NORMAL"));
+        app.editor_key(KeyCode::Char('0').into());
+        app.editor_key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::CONTROL));
+        app.editor_key(KeyCode::Char('q').into());
+        app.editor_key(KeyCode::Enter.into());
+        assert_eq!(app.source(), "ix");
+        app.editor_key(KeyCode::Char('A').into());
+        assert!(app.editor_mode.title().contains("INSERT"));
+        app.editor_key(KeyCode::F(11).into());
+        app.editor_key(KeyCode::Char('x').into());
+        assert_eq!(app.source(), "ixx");
+    }
+
+    #[test]
+    fn modal_editor_moves_and_edits_unicode_without_joining_lines() {
+        let mut app = UnifiedApp::new();
+        app.replace_source("猫🦀é\nسلام\n");
+        app.editor_key(KeyCode::F(11).into());
+        for c in "lx".chars() {
+            app.editor_key(KeyCode::Char(c).into());
+        }
+        assert_eq!(app.source(), "猫é\nسلام\n");
+        app.editor_key(KeyCode::Char('u').into());
+        assert_eq!(app.source(), "猫🦀é\nسلام\n");
+        for c in "0a界".chars() {
+            app.editor_key(KeyCode::Char(c).into());
+        }
+        app.editor_key(KeyCode::Esc.into());
+        assert_eq!(app.source(), "猫界🦀é\nسلام\n");
+        for c in "$lx".chars() {
+            app.editor_key(KeyCode::Char(c).into());
+        }
+        assert_eq!(app.editor.cursor(), tui_textarea::DataCursor(0, 4));
+        for c in "j0hxjxhki!".chars() {
+            app.editor_key(KeyCode::Char(c).into());
+        }
+        assert_eq!(app.source(), "猫界🦀é\n!لام\n");
     }
 
     #[test]
