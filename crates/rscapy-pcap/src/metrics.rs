@@ -128,7 +128,10 @@ impl LiveMetrics {
     }
 
     pub fn mean_len(&self) -> Option<f64> {
-        (self.packets != 0).then(|| self.bytes as f64 / self.packets as f64)
+        if self.packets == 0 {
+            return None;
+        }
+        Some(self.bytes as f64 / self.packets as f64)
     }
 
     /// Histogram upper bound for a nearest-rank lifetime percentile (1..=100),
