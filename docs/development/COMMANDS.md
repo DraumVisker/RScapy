@@ -1,6 +1,6 @@
 # RScapy workspace command inventory
 
-173 registered entries: 144 implemented, 10 partial, 19 planned.
+173 registered entries: 154 implemented, 0 partial, 19 planned.
 
 Generated with `cargo run --locked -q -p rscapy-script --example command_inventory`. These are local registry declarations, not a count of upstream Scapy features. Runtime availability depends on the interface, platform and permissions. Planned entries are not callable. See [feature inventory](FEATURES.md).
 
@@ -8,10 +8,14 @@ Generated with `cargo run --locked -q -p rscapy-script --example command_invento
 
 | Entry | Category | Effect | Interface |
 |---|---|---|---|
+| `AsyncSniffer` | capture | offline | `AsyncSniffer(#{offline: source, ...}) \| AsyncSniffer(#{iface: name, timeout_ms: ms, ...}) \| AsyncSniffer(iface, filter, count, timeout_ms)` |
 | `AsyncSniffer.count` | capture | offline | `sniffer.count` |
+| `AsyncSniffer.join` | capture | offline | `sniffer.join([timeout_ms])` |
 | `AsyncSniffer.results` | capture | offline | `sniffer.results` |
 | `AsyncSniffer.running` | capture | offline | `sniffer.running` |
+| `AsyncSniffer.start` | capture | network-capture | `sniffer.start()` |
 | `AsyncSniffer.status` | capture | offline | `sniffer.status()` |
+| `AsyncSniffer.stop` | capture | offline | `sniffer.stop([join])` |
 | `CaptureCollection.get` | capture | offline | `capture.get(index)` |
 | `CaptureCollection.replace` | manipulation | offline | `capture.replace(index, packet)` |
 | `CaptureCollection.summary` | capture | offline | `capture.summary()` |
@@ -129,17 +133,23 @@ Generated with `cargo run --locked -q -p rscapy-script --example command_invento
 | `reset` | manipulation | offline | `reset(packet)` |
 | `resolve` | manipulation | offline | `resolve(packet)` |
 | `rfc` | inspection | offline | `rfc(protocol)` |
+| `send` | network-io | network-transmit | `send(packet) \| send(packet, #{memory:true})` |
+| `send_async` | network-io | network-transmit | `send_async(packet) \| send_async(packet, #{memory:true})` |
 | `send_memory` | network-io | offline | `send_memory(packet)` |
 | `send_preview` | network-io | offline | `send_preview(packet)` |
 | `send_status` | network-io | offline | `send_status()` |
+| `sendp` | network-io | network-transmit | `sendp(packet, iface) \| sendp(packet, #{memory:true})` |
+| `sendp_async` | network-io | network-transmit | `sendp_async(packet, iface) \| sendp_async(packet, #{memory:true})` |
 | `set` | manipulation | offline | `set(packet, [index_or_protocol,] field, value)` |
 | `set_payload` | manipulation | offline | `set_payload(draft, bytes_or_text)` |
 | `setfieldval` | manipulation | offline | `setfieldval(packet, [index_or_protocol,] field, value) \| setfieldval(draft, index, field, value)` |
 | `show` | inspection | offline | `show(packet [, true\|"scapy"]) \| show(stack)` |
 | `show2` | inspection | offline | `show2(packet_or_stack)` |
 | `slice_bytes` | manipulation | offline | `slice_bytes(packet, offset, length)` |
+| `sniff` | capture | network-capture | `sniff(iface, filter, count, timeout_ms) \| sniff(#{offline: source, ...}) \| sniff(packet_or_list_or_capture [, count])` |
 | `sniff_cancel` | capture | offline | `sniff_cancel()` |
 | `sniff_collect` | capture | offline | `sniff_collect([timeout_ms])` |
+| `sniff_start` | capture | network-capture | `sniff_start(interface, filter, count, timeout_ms) \| sniff_start(#{offline: source, ...}) \| sniff_start(capture, interval_ms)` |
 | `sniff_status` | capture | offline | `sniff_status()` |
 | `split_layers` | protocol | offline | `split_layers(rules, parent, child, field, value)` |
 | `sprintf` | inspection | offline | `sprintf(packet, template)` |
@@ -157,16 +167,6 @@ Generated with `cargo run --locked -q -p rscapy-script --example command_invento
 
 | Entry | Category | Effect | Interface |
 |---|---|---|---|
-| `AsyncSniffer` | capture | offline | `AsyncSniffer(#{offline: source, ...}) \| AsyncSniffer(#{iface: name, timeout_ms: ms, ...}) \| AsyncSniffer(iface, filter, count, timeout_ms)` |
-| `AsyncSniffer.join` | capture | offline | `sniffer.join() or sniffer.join(timeout_ms)` |
-| `AsyncSniffer.start` | capture | network-capture | `sniffer.start()` |
-| `AsyncSniffer.stop` | capture | offline | `sniffer.stop([join])` |
-| `send` | network-io | network-transmit | `send(packet)` |
-| `send_async` | network-io | network-transmit | `send_async(packet)` |
-| `sendp` | network-io | network-transmit | `sendp(packet, iface)` |
-| `sendp_async` | network-io | network-transmit | `sendp_async(packet, iface)` |
-| `sniff` | capture | network-capture | `sniff(iface, filter, count, timeout_ms) \| sniff(#{offline: source, ...})` |
-| `sniff_start` | capture | network-capture | `sniff_start(interface, filter, count, timeout_ms) \| sniff_start(#{offline: source, ...})` |
 
 ## planned
 

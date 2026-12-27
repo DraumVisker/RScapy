@@ -486,6 +486,7 @@ fn each_implemented_entry_has_exactly_one_contract() {
         .chain(LOCAL)
         .chain(NATIVE)
         .chain(WORKFLOWS)
+        .chain(BOUNDED_IO)
         .map(|c| c.0)
         .chain(EXPORTS.iter().map(|c| c.0))
     {
@@ -600,4 +601,73 @@ fn local_discovery() {
 #[test]
 fn native_extensions_and_adapters() {
     run(NATIVE);
+}
+
+// Exercise the real slot and worker paths without authorizing live I/O.
+const BOUNDED_IO: &[(&str, &str)] = &[
+    (
+        "AsyncSniffer",
+        r#"let h=AsyncSniffer(#{offline:items,interval_ms:0}); h.status()=="Idle" && !h.running && h.results==()"#,
+    ),
+    (
+        "AsyncSniffer.start",
+        r#"let h=AsyncSniffer(#{offline:p,interval_ms:0}); h.start(); h.results==() && raw(h.join()[0])==wire"#,
+    ),
+    (
+        "AsyncSniffer.join",
+        r#"let h=AsyncSniffer(#{offline:cap,interval_ms:0,lfilter:|x| x.time>2.0}); h.start(); h.join().length==1 && h.join(0)[0].time==2.125"#,
+    ),
+    (
+        "AsyncSniffer.stop",
+        r#"let h=AsyncSniffer(#{offline:p,interval_ms:2000}); h.start(); h.stop().length==0 && !h.running && h.count==0"#,
+    ),
+    (
+        "sniff",
+        "sniff(items,1).length==1 && raw(sniff(p)[0])==wire",
+    ),
+    (
+        "sniff_start",
+        r#"sniff_start(cap,0); let batch=sniff_collect(2000); batch[1].time==2.125 && sniff_status()=="Idle""#,
+    ),
+    (
+        "send",
+        r#"send(p,#{memory:true}).contains("MEMORY - no network transmission")"#,
+    ),
+    (
+        "sendp",
+        r#"sendp(Ether()/IP()/UDP()/Raw(blob(32)),#{memory:true}).contains("Bytes: 74")"#,
+    ),
+    (
+        "send_async",
+        r#"send_async(p,#{memory:true}).starts_with("Submitted one packet")"#,
+    ),
+    (
+        "sendp_async",
+        r#"sendp_async(Ether()/IP()/UDP()/Raw(blob(32)),#{memory:true}).starts_with("Submitted one packet")"#,
+    ),
+];
+
+#[test]
+fn bounded_io_contracts() {
+    let (_dir, mut rt) = fixture();
+    for case in BOUNDED_IO {
+        check_cases(&mut rt, std::slice::from_ref(case));
+        if case.0.ends_with("_async") {
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+            loop {
+                let result = rt.submit("send_status()");
+                assert!(result.success);
+                if result.output.trim() != "Pending" {
+                    assert!(
+                        result.output.contains("MEMORY - no network transmission"),
+                        "{}",
+                        result.output
+                    );
+                    break;
+                }
+                assert!(std::time::Instant::now() < deadline);
+                std::thread::yield_now();
+            }
+        }
+    }
 }

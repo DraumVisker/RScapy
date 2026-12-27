@@ -1,9 +1,11 @@
+use std::borrow::Cow;
 use std::sync::{
     Arc,
     atomic::{AtomicU8, Ordering},
 };
 
-use rhai::{Array, Dynamic, Engine, EvalAltResult};
+use rhai::{Array, Dynamic, Engine, EvalAltResult, Map};
+use rscapy_packet::standard::composition::LayerStack;
 
 use rscapy_io::{
     backend::CaptureBackend,
@@ -66,18 +68,32 @@ impl LivePermission {
     }
 }
 
-pub fn memory_transmit(packet: &NativePacket) -> Result<String, String> {
-    let kind = WireKind::from_protocol(packet.protocol())?;
+fn check_capture(packet: &NativePacket) -> Result<(), String> {
+    if packet
+        .metadata()
+        .wirelen
+        .is_some_and(|len| len as usize > packet.original().len())
+    {
+        return Err("Cannot transmit a truncated capture".into());
+    }
+    Ok(())
+}
 
+pub fn memory_transmit(packet: &NativePacket) -> Result<String, String> {
+    check_capture(packet)?;
+    memory_bytes(WireKind::from_protocol(packet.protocol())?, packet.bytes())
+}
+
+fn memory_bytes(kind: WireKind, bytes: &[u8]) -> Result<String, String> {
     let mut backend = MemoryBackend::new(kind.link_type(), 1, validated::MAX_WIRE_BYTES);
 
-    validated::transmit_one(&mut backend, kind, packet.bytes())?;
+    validated::transmit_one(&mut backend, kind, bytes)?;
 
     let frame = backend
         .next_frame()?
         .ok_or("Memory transport produced no frame")?;
 
-    if frame.data != packet.bytes() || frame.link_type != kind.link_type() {
+    if frame.data != bytes || frame.link_type != kind.link_type() {
         return Err("Memory transport mismatch".into());
     }
 
@@ -140,32 +156,80 @@ fn register_transmission(
     backend: fn(&[u8], Option<&str>) -> Result<String, String>,
 ) {
     let slot = Arc::new(std::sync::Mutex::new(SendSlot::default()));
-    for (name, background) in [("send", false), ("send_async", true)] {
-        let permission = permission.clone();
-        let slot = slot.clone();
-        engine.register_fn(
-            name,
-            move |packet: &mut NativePacket| -> ScriptResult<String> {
-                submit(&permission, &slot, packet, None, background, backend).map_err(error)
-            },
-        );
-    }
-    for (name, background) in [("sendp", false), ("sendp_async", true)] {
-        let permission = permission.clone();
-        let slot = slot.clone();
-        engine.register_fn(
-            name,
-            move |packet: &mut NativePacket, iface: &str| -> ScriptResult<String> {
-                submit(&permission, &slot, packet, Some(iface), background, backend).map_err(error)
-            },
-        );
-    }
+    register_senders::<NativePacket>(engine, &permission, &slot, backend);
+    register_senders::<LayerStack>(engine, &permission, &slot, backend);
     engine.register_fn("send_status", move || -> ScriptResult<String> {
         Ok(slot
             .lock()
             .map_err(|_| error("Send state poisoned"))?
             .poll())
     });
+}
+
+trait SendInput: Clone + Send + Sync + 'static {
+    fn packet(&self) -> Result<Cow<'_, NativePacket>, String>;
+}
+
+impl SendInput for NativePacket {
+    fn packet(&self) -> Result<Cow<'_, NativePacket>, String> {
+        Ok(Cow::Borrowed(self))
+    }
+}
+
+impl SendInput for LayerStack {
+    fn packet(&self) -> Result<Cow<'_, NativePacket>, String> {
+        let built = self.build()?;
+        NativePacket::from_bytes(&built.protocol, built.bytes).map(Cow::Owned)
+    }
+}
+
+fn register_senders<T: SendInput>(
+    engine: &mut Engine,
+    permission: &LivePermission,
+    slot: &Arc<std::sync::Mutex<SendSlot>>,
+    backend: fn(&[u8], Option<&str>) -> Result<String, String>,
+) {
+    for (name, background) in [("send", false), ("send_async", true)] {
+        let permission = permission.clone();
+        let slot = slot.clone();
+        engine.register_fn(name, move |packet: &mut T| -> ScriptResult<String> {
+            submit(&permission, &slot, packet, None, background, backend).map_err(error)
+        });
+    }
+    for (name, background) in [("sendp", false), ("sendp_async", true)] {
+        let permission = permission.clone();
+        let slot = slot.clone();
+        engine.register_fn(
+            name,
+            move |packet: &mut T, iface: &str| -> ScriptResult<String> {
+                submit(&permission, &slot, packet, Some(iface), background, backend).map_err(error)
+            },
+        );
+    }
+    for (name, background, kind) in [
+        ("send", false, WireKind::Ipv4),
+        ("send_async", true, WireKind::Ipv4),
+        ("sendp", false, WireKind::Ethernet),
+        ("sendp_async", true, WireKind::Ethernet),
+    ] {
+        let slot = slot.clone();
+        engine.register_fn(
+            name,
+            move |input: &mut T, options: Map| -> ScriptResult<String> {
+                if options.len() != 1
+                    || options.get("memory").and_then(|v| v.as_bool().ok()) != Some(true)
+                {
+                    return Err(error("Expected exactly #{memory: true}"));
+                }
+                let packet = input.packet().map_err(error)?;
+                validate_packet(&packet, kind).map_err(error)?;
+                dispatch(&slot, packet.bytes(), background, move |bytes| {
+                    memory_bytes(kind, bytes)
+                })
+                .map_err(error)
+            },
+        );
+    }
 }
 
 type SendWorker = std::thread::JoinHandle<Result<String, String>>;
@@ -217,7 +281,7 @@ impl Drop for SendSlot {
 fn submit(
     permission: &LivePermission,
     slot: &std::sync::Mutex<SendSlot>,
-    packet: &NativePacket,
+    input: &impl SendInput,
     iface: Option<&str>,
     background: bool,
     transmit: impl FnOnce(&[u8], Option<&str>) -> Result<String, String> + Send + 'static,
@@ -225,8 +289,23 @@ fn submit(
     if !permission.consume_for(background) {
         return Err("Live transmission disabled. Use F12 in TUI.".into());
     }
-    if let Some(name) = iface {
+    let kind = if let Some(name) = iface {
         interface::validate_interface_name(name)?;
+        WireKind::Ethernet
+    } else {
+        WireKind::Ipv4
+    };
+    let packet = input.packet()?;
+    validate_packet(&packet, kind)?;
+    let iface = iface.map(str::to_owned);
+    dispatch(slot, packet.bytes(), background, move |bytes| {
+        transmit(bytes, iface.as_deref())
+    })
+}
+
+fn validate_packet(packet: &NativePacket, kind: WireKind) -> Result<(), String> {
+    check_capture(packet)?;
+    if kind == WireKind::Ethernet {
         if WireKind::from_protocol(packet.protocol())? != WireKind::Ethernet {
             return Err("sendp requires an Ethernet frame".into());
         }
@@ -237,14 +316,22 @@ fn submit(
         }
         rscapy_io::transmit::ipv4::prepare_ipv4(packet.bytes()).map_err(|e| e.to_string())?;
     }
+    Ok(())
+}
+
+fn dispatch(
+    slot: &std::sync::Mutex<SendSlot>,
+    bytes: &[u8],
+    background: bool,
+    transmit: impl FnOnce(&[u8]) -> Result<String, String> + Send + 'static,
+) -> Result<String, String> {
     if !background {
-        return transmit(packet.bytes(), iface);
+        return transmit(bytes);
     }
-    let bytes = packet.bytes().to_vec();
-    let iface = iface.map(str::to_owned);
+    let bytes = bytes.to_vec();
     slot.lock()
         .map_err(|_| "Send state poisoned")?
-        .start(move || transmit(&bytes, iface.as_deref()))
+        .start(move || transmit(&bytes))
 }
 
 fn transmit(bytes: &[u8], iface: Option<&str>) -> Result<String, String> {
@@ -345,6 +432,53 @@ mod tests {
         tx.send(()).unwrap();
         assert!(finish(slot.get_mut().unwrap()).contains("MEMORY"));
     }
+    #[test]
+    fn live_stacks_consume_permission_before_build_and_share_the_memory_slot() {
+        let mut engine = Engine::new();
+        crate::composition_api::register(&mut engine);
+        let permission = LivePermission::default();
+        register_transmission(&mut engine, permission.clone(), |_, _| {
+            panic!("unexpected live dispatch")
+        });
+        for call in [
+            "send(IP())",
+            "send_async(IP())",
+            r#"sendp(IP(), "test0")"#,
+            r#"sendp_async(IP(), "test0")"#,
+        ] {
+            assert!(
+                engine
+                    .run(call)
+                    .unwrap_err()
+                    .to_string()
+                    .contains("disabled")
+            );
+            permission.arm();
+            assert!(
+                engine
+                    .run(call)
+                    .unwrap_err()
+                    .to_string()
+                    .contains("Missing transport")
+            );
+            assert!(!permission.is_armed());
+        }
+        permission.arm();
+        permission.restrict_to_background();
+        engine
+            .run("send_async(IP()/UDP(), #{memory:true})")
+            .unwrap();
+        assert!(permission.is_armed());
+        assert!(
+            engine
+                .run(r#"sendp_async(Ether()/IP()/UDP(), "test0")"#)
+                .unwrap_err()
+                .to_string()
+                .contains("occupied")
+        );
+        assert!(!permission.is_armed());
+    }
+
     #[test]
     fn all_send_forms_use_the_checked_backend_once() {
         fn memory(bytes: &[u8], iface: Option<&str>) -> Result<String, String> {

@@ -70,7 +70,7 @@ The Rust generator reports RScapy registry entries, not upstream declarations. F
 ## Native offline workflows (unreleased)
 
 - Compose supported layers with defaults, positional arguments or checked maps such as `IP(#{ttl: 17, id: 7}) / UDP(9000) / Raw("Hi")`. `p.set("IP", "ttl", 20)` edits a supported field. Raw splices may require `normalize()` or `resolve()` on supported stacks. `remove_payload()` can leave explicit header lengths unchanged.
-- Replay supplied data with `sniff(#{offline: items, lfilter: |p| p.haslayer("UDP"), count: 1})`. Offline `AsyncSniffer` processes callbacks synchronously. `sniff_start` with an offline source holds a completed batch for one `sniff_collect` call. Invalid offline inputs do not fall back to an interface.
+- Replay supplied data with `sniff(#{offline: items, lfilter: |p| p.haslayer("UDP"), count: 1})`. Offline `AsyncSniffer` runs synchronously unless `interval_ms` selects a worker; packet callbacks then run on collection. `sniff_start` with an offline map holds a completed batch for one `sniff_collect` call. Invalid offline inputs do not fall back to an interface.
 - `answers(reply, request)` and `sr_memory` compare supplied candidates, including selected UDP flows, TCP acknowledgments and ICMPv4/ICMPv6 echo identifiers and sequences. This is not a TCP state machine. See the [native walkthrough](../RSCAPY_HANDBOOK.md#replay-and-fragment-in-memory).
 
 ## Implemented increments

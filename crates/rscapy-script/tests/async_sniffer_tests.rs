@@ -230,3 +230,106 @@ fn stored_callbacks_share_one_budget_per_submission() {
         assert_eq!(engine.eval(single).unwrap().as_int().unwrap(), 1);
     }
 }
+
+#[test]
+fn background_replay_filters_on_join_and_caches_once() {
+    let (_dir, setup) = fixture(4);
+    let mut rt = InteractiveRuntime::new();
+    let result = rt.submit(
+        &(setup
+            + r#"
+        let s=AsyncSniffer(#{offline:path,interval_ms:0,count:2,
+            started_callback:|| print("started"), lfilter:|p| p.time>1.0,
+            prn:|p| print(p.time_micros), stop_filter:|p| p.time==3.0});
+        let alias=s; s.start();"#),
+    );
+    assert!(result.success, "{}", result.output);
+    assert_eq!(result.output.trim(), "started");
+    assert!(!rt.submit("alias.start()").success);
+    assert!(!rt.submit("s.join(-1)").success);
+    let joined =
+        rt.submit("let batch=alias.join(); batch.length==2 && s.count==2 && batch[1].time==3.0");
+    assert_eq!(joined.output.trim(), "2000000\n3000000\ntrue");
+    assert_eq!(
+        rt.submit("s.stop(false).length==2 && s.join(0).length==2")
+            .output
+            .trim(),
+        "true"
+    );
+    assert_eq!(rt.capture_job_status(), "Idle");
+    assert!(!rt.network_armed());
+}
+
+#[test]
+fn pending_cancel_and_stale_handle_share_the_controller() {
+    let mut rt = InteractiveRuntime::new();
+    let result = rt.submit(
+        r#"let p=(IP()/UDP()).build(); let cap=sniff(p);
+        let s=AsyncSniffer(#{offline:cap,interval_ms:2000}); s.start();
+        s.join(0)==() && s.running && s.results==()"#,
+    );
+    assert_eq!(result.output.trim(), "true");
+    assert!(!rt.submit("sniff_start(cap,0)").success);
+    assert_eq!(
+        rt.submit("s.stop(false); s.join().length").output.trim(),
+        "0"
+    );
+    assert_eq!(
+        rt.submit("s.start(); sniff_cancel(); sniff_collect(2000).length")
+            .output
+            .trim(),
+        "0"
+    );
+    assert_eq!(
+        rt.submit(r#"sniff_start(cap,0); s.status()=="Collected""#)
+            .output
+            .trim(),
+        "true"
+    );
+    for cmd in ["s.stop()", "s.join()"] {
+        assert!(!rt.submit(cmd).success);
+    }
+    assert_eq!(
+        rt.submit("raw(sniff_collect(2000)[0])==raw(p)")
+            .output
+            .trim(),
+        "true"
+    );
+    assert!(!rt.submit("sniff_collect()").success);
+    assert!(!rt.network_armed());
+}
+
+#[test]
+fn direct_sniff_and_worker_limits_are_fail_closed() {
+    let mut rt = InteractiveRuntime::new();
+    let r = rt.submit(
+        r#"let p=(IP()/UDP()).build(); let l=PacketList([p,p]); let c=sniff(l);
+        sniff(p).length==1 && sniff(c,1).length==1 && sniff(l,2).length==2 && raw(c[1])==raw(p)"#,
+    );
+    assert_eq!(r.output.trim(), "true");
+    for cmd in [
+        "sniff(c,0)",
+        "sniff(l,33)",
+        "sniff(p,-1)",
+        "sniff_start(c,-1)",
+        "sniff_start(c,1001)",
+        "sniff(#{offline:c,interval_ms:1})",
+        "AsyncSniffer(#{offline:c,interval_ms:-1})",
+        "AsyncSniffer(#{offline:c,interval_ms:2001})",
+        "AsyncSniffer(#{offline:c,interval_ms:true})",
+        r#"AsyncSniffer(#{iface:"lo",timeout_ms:1,interval_ms:0})"#,
+        "let bad=AsyncSniffer(#{offline:c,interval_ms:1001}); bad.start()",
+    ] {
+        assert!(!rt.submit(cmd).success, "{cmd}");
+        assert_eq!(rt.capture_job_status(), "Idle");
+        assert!(!rt.network_armed());
+    }
+    assert!(
+        rt.submit(
+            "let fail=AsyncSniffer(#{offline:l,interval_ms:0,prn:|p| {throw 1;}}); fail.start();"
+        )
+        .success
+    );
+    assert!(!rt.submit("fail.join()").success);
+    assert_eq!(rt.submit(r#"fail.status()=="Failed" && fail.results==() && fail.count==0 && sniff_status()=="Idle""#).output.trim(),"true");
+}

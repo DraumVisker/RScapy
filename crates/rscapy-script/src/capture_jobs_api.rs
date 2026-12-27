@@ -2,7 +2,7 @@ use std::{cell::RefCell, rc::Rc};
 
 use rhai::{Dynamic, Engine, EvalAltResult, INT};
 
-use rscapy_pcap::jobs::CaptureJobs;
+use rscapy_pcap::{collection::CaptureCollection, jobs::CaptureJobs};
 
 use crate::network_api::LivePermission;
 
@@ -17,7 +17,7 @@ fn error(message: impl Into<String>) -> Box<EvalAltResult> {
 #[derive(Clone, Default)]
 pub struct CaptureController {
     jobs: Rc<RefCell<CaptureJobs>>,
-    offline: Rc<RefCell<Option<rscapy_pcap::collection::CaptureCollection>>>,
+    offline: Rc<RefCell<Option<CaptureCollection>>>,
     processing: Rc<std::cell::Cell<bool>>,
     // Legacy sniff_collect can drain a handle's job before it joins.
     owner: Rc<RefCell<Option<Rc<()>>>>,
@@ -42,9 +42,26 @@ impl CaptureController {
             .borrow_mut()
             .start(interface.into(), filter.into(), count, timeout_ms)
             .map_err(error)?;
+        Ok(self.claim())
+    }
+
+    pub(crate) fn start_replay(
+        &self,
+        input: CaptureCollection,
+        interval_ms: u64,
+    ) -> ScriptResult<Rc<()>> {
+        self.ensure_idle()?;
+        self.jobs
+            .borrow_mut()
+            .start_replay(input, interval_ms)
+            .map_err(error)?;
+        Ok(self.claim())
+    }
+
+    fn claim(&self) -> Rc<()> {
         let token = Rc::new(());
         self.owner.replace(Some(token.clone()));
-        Ok(token)
+        token
     }
 
     fn ensure_idle(&self) -> ScriptResult<()> {
@@ -71,9 +88,7 @@ impl CaptureController {
             .is_some_and(|active| Rc::ptr_eq(active, token))
     }
 
-    pub(crate) fn collect(
-        &self,
-    ) -> ScriptResult<Option<rscapy_pcap::collection::CaptureCollection>> {
+    pub(crate) fn collect(&self) -> ScriptResult<Option<CaptureCollection>> {
         if self.processing.get() {
             return Err(error("Cannot collect during replay callbacks"));
         }
@@ -104,6 +119,15 @@ impl CaptureController {
 
 pub fn register(engine: &mut Engine, permission: LivePermission, controller: CaptureController) {
     crate::async_sniffer::register_start(engine, permission.clone(), controller.clone());
+    let paced = controller.clone();
+    engine.register_fn(
+        "sniff_start",
+        move |input: CaptureCollection, interval_ms: INT| -> ScriptResult<()> {
+            let interval =
+                u64::try_from(interval_ms).map_err(|_| error("Invalid replay interval_ms"))?;
+            paced.start_replay(input, interval).map(|_| ())
+        },
+    );
     let replay = controller.clone();
     engine.register_fn(
         "sniff_start",

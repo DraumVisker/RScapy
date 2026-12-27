@@ -6,6 +6,8 @@ All notable changes to RScapy are documented here.
 
 ## Unreleased
 
+- Add cancellable background replay with bounded intervals, direct offline `sniff` overloads and explicit memory-only `send`, `sendp`, `send_async` and `sendp_async` for packets and layer stacks. Reject truncated captures on transmission. Live operations still require authorization and separate platform testing.
+
 - Add opt-in `rscapy --scapy-views` and `rscapy script-eval --scapy-views SCRIPT` defaults for selected Rhai packet and byte views. Native defaults remain available; the registry still contains 24 protocols.
 - Extend native offline workflows with layer option maps, named field edits, stepped packet-list slices, report callbacks, capture replay and in-memory answer matching. Add chart selection, masked SVG/PNG exports and layers-only PDF/PostScript layouts.
 - Add offline Rhai helpers for protocol discovery, local layer selectors, checksums, byte operations, PEM conversion and bounded IPv4 processing. See [supported forms and limits](development/SCAPY_COMPATIBILITY.md#offline-command-examples).

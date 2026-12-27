@@ -315,7 +315,7 @@ Run these in Rhai after the `pkt` and `packets` examples above:
     let groups = defrag(parts);
     let restored = defragment(parts);
 
-Offline replay completes synchronously. Collect the pending batch once before starting another. `fragment` takes a payload size in multiples of eight (default 1480), not an MTU. It accepts exact IPv4 datagrams, including valid options, optionally under recognized Ethernet/VLAN headers. `groups` contains untouched, rebuilt and unresolved lists in that order. The packet-list limit is 32. See [fragmentation limits](development/SCAPY_COMPATIBILITY.md#offline-command-examples).
+Map-based offline replay completes synchronously. Collect the pending batch once before starting another. `fragment` takes a payload size in multiples of eight (default 1480), not an MTU. It accepts exact IPv4 datagrams, including valid options, optionally under recognized Ethernet/VLAN headers. `groups` contains untouched, rebuilt and unresolved lists in that order. The packet-list limit is 32. See [fragmentation limits](development/SCAPY_COMPATIBILITY.md#offline-command-examples).
 
 ## Default interactive environment
 
@@ -358,7 +358,7 @@ The default TUI theme is Dracula.
 
 These operations examine supplied native packets without network I/O. Source builds match selected reverse UDP flows, TCP replies with sequence-aware acknowledgment checks and ICMPv4/ICMPv6 echo replies. `sr_memory` separates answered, unmatched and invalid candidates; `sr1_memory` returns the first match or `()`.
 
-## Alpha.7.1 TUI commands
+## Bounded packet transmission
 
     protocol_info("ipv4")
 
@@ -366,7 +366,17 @@ These operations examine supplied native packets without network I/O. Source bui
 
     send(packet)
 
-send requires explicit F12 authorization and suitable OS privileges.
+Live sends require explicit F12 authorization and suitable OS privileges. In unreleased builds the following alternatives use **only memory**, without opening an interface:
+
+```rhai
+let ip = IP()/UDP(9000)/Raw("Hi");
+let frame = Ether()/IP()/UDP(9000)/Raw(blob(32));
+print(send(ip, #{memory:true}));
+print(sendp(frame, #{memory:true}));
+print(send_async(ip.build(), #{memory:true}));
+```
+
+`sendp_async(frame, #{memory:true})` is the corresponding Ethernet worker. Poll `send_status()` until it is no longer `Pending` before submitting another background send. A completed report is consumed once. The only accepted options map is `#{memory:true}`. Invalid maps never select a live backend. Both modes accept a built packet or a complete stack and reject truncated captures. Each call processes one unfragmented unicast IPv4 datagram or one Ethernet frame, not a batch. A live acceptance report does not imply delivery.
 
 Do not arm the network for offline tests.
 
@@ -461,7 +471,7 @@ All draft operations are offline.
 
 ## Background capture
 
-Start requires explicit F12 permission.
+Live start requires explicit F12 permission. For cancellable offline replay use `sniff_start(collection, interval_ms)` as described in [AsyncSniffer](ASYNC_SNIFFER.md#cancellable-replay-unreleased).
 
     sniff_start(interface, filter, count, timeout_ms)
 

@@ -1,6 +1,6 @@
 # AsyncSniffer in Rhai
 
-`AsyncSniffer` processes a bounded capture and returns a `CaptureCollection`. **Offline `start()` finishes synchronously.** Only live acquisition runs in a background worker. Rhai packet callbacks always run on the script thread.
+`AsyncSniffer` processes a bounded capture and returns a `CaptureCollection`. **Offline `start()` finishes synchronously by default.** In unreleased source builds, `interval_ms` selects a cancellable offline worker. Live acquisition also runs in a background worker. Rhai packet callbacks always run on the script thread.
 
 ## Offline examples
 
@@ -74,7 +74,22 @@ let result = sniff_collect(0);
 result.length == 1 && raw(result[0]) == raw(packet)
 ```
 
-Offline `sniff_start` completes synchronously. Collect the result once before starting another job. `sniff_collect()` polls, `sniff_collect(ms)` waits up to 2,000 ms, and collecting an idle slot is an error. A pending worker returns `()`.
+Map-based offline `sniff_start` completes synchronously. Collect the result once before starting another job. `sniff_collect()` polls, `sniff_collect(ms)` waits up to 2,000 ms, and collecting an idle slot is an error. A pending worker returns `()`.
+
+### Cancellable replay (unreleased)
+
+```rhai
+let packet = (IP()/UDP(9000)/Raw("Hi")).build();
+let input = sniff(PacketList([packet, packet]), 2);
+let s = AsyncSniffer(#{offline: input, interval_ms: 10});
+s.start();
+let batch = s.join(2000);
+batch.length == 2 && s.count == 2
+```
+
+`sniff(source [, count])` copies a packet, packet list or capture into a bounded collection. Use the `offline` map for file paths, arrays or callbacks. For an existing collection, `sniff_start(input, 10)` followed by `sniff_collect(2000)` uses the same worker without a handle. Map-based `sniff` and `sniff_start` stay synchronous and reject `interval_ms`.
+
+The worker waits the specified number of milliseconds **before each record**, including the first; zero still selects a worker. Both the interval and the total requested delay must fit in 2,000 ms. Scheduler overhead can extend elapsed time. Files are loaded synchronously at start. Without a filter, `count` limits the input prefix; with a filter, the worker can replay up to 32 records before callback evaluation. `started_callback` runs on submission; packet callbacks run on collection. `stop` requests cancellation and returns the completed prefix after processing. An empty collection is distinct from a pending `()` result. Collect using the handle to apply its callbacks; `sniff_collect` drains the raw worker batch instead.
 
 ## Callback order
 
@@ -89,12 +104,12 @@ Packet callbacks receive decoded packets. Stored records retain their original b
 
 | Rhai expression | Behavior |
 | --- | --- |
-| `s.start()` | Start a run. Collect an outstanding live job before restarting. |
+| `s.start()` | Start a run. Collect an outstanding worker job before restarting. |
 | `s.status()` | Poll without collecting: `Idle`, `Running`, `Cancelling`, `Completed`, `Failed` or `Collected`. |
 | `s.running` | True while running or cancelling. False does not mean a live result has been collected. |
 | `s.join()` | Wait up to 2,000 ms for the worker and process its result. Does not request cancellation. |
 | `s.join(ms)` | Wait 0–2,000 ms. `s.join(0)` polls without waiting. |
-| `s.stop()` or `s.stop(true)` | Request cancellation of the live job and join it. |
+| `s.stop()` or `s.stop(true)` | Request cancellation of the worker and join it. |
 | `s.stop(false)` | Request cancellation and poll once without waiting. |
 | `s.results` | `()` until processing succeeds, then the cached `CaptureCollection`. |
 | `s.count` | Accepted count during callbacks and after processing, independent of storage. Not a live progress counter. |
@@ -108,4 +123,4 @@ If `join` or `stop` returns `()`, the worker is still pending. Call `join` again
 - **Live configuration:** The forms are `AsyncSniffer(#{iface: name, filter: bpf, count: n, timeout_ms: ms})` and `AsyncSniffer(name, bpf, n, ms)`. The map requires `iface` and `timeout_ms` (1–2,000 ms). Live `filter` is an optional BPF string (default empty, at most 1,024 bytes, no NUL). Interface names are 1–15 ASCII letters, digits, dots, underscores or hyphens; `any`, `.` and `..` are rejected. Do not mix live options with `offline`.
 - **Permission:** Construction does not authorize or start capture. In the TUI, press F12 immediately before submitting a live `s.start()`. Authorization is single-use, is consumed even if the live job fails validation, and expires at the end of the submission. Restarting requires fresh authorization. OS permissions still apply. The offline script evaluator cannot grant live access.
 - **Live processing:** The worker applies BPF. Rhai `lfilter`, `prn` and `stop_filter` run only when `join` or `stop` collects the batch. `stop_filter` shortens the processed result; it cannot stop the worker early. Use `stop()` to request cancellation.
-- **Shared controls:** One background capture job is available per controller, shared with `sniff_start()`. The existing status and cancellation controls still apply. Use the handle to collect its job: if `sniff_collect()` drains it first, the handle reports `Collected` and cannot retrieve that batch or cancel a newer job.
+- **Shared controls:** One live or offline background capture job is available per controller, shared with `sniff_start()`. The existing status and cancellation controls still apply. Use the handle to collect its job: if `sniff_collect()` drains it first, the handle reports `Collected` and cannot retrieve that batch or cancel a newer job.

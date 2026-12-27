@@ -31,6 +31,7 @@ enum Source {
 
 struct Options {
     source: Source,
+    interval_ms: Option<u64>,
     count: INT,
     store: bool,
     functions: Option<AST>,
@@ -120,7 +121,20 @@ impl Options {
         } else {
             None
         };
+        let interval_ms = if matches!(source, Source::Live { .. }) {
+            None
+        } else {
+            option::<INT>(&mut map, "interval_ms")?
+                .map(|ms| {
+                    if !(0..=MAX_TIMEOUT_MS as INT).contains(&ms) {
+                        return Err("Invalid replay interval_ms");
+                    }
+                    Ok(ms as u64)
+                })
+                .transpose()?
+        };
         let options = Self {
+            interval_ms,
             functions,
             source,
             count,
@@ -215,7 +229,7 @@ impl Options {
 enum State {
     Idle,
     Processing(INT),
-    Live(CaptureController, Rc<()>),
+    Worker(CaptureController, Rc<()>),
     Done(CaptureCollection, INT),
     Failed,
 }
@@ -238,8 +252,8 @@ impl Sniffer {
         match &*self.state.borrow() {
             State::Idle => "Idle",
             State::Processing(_) => "Running",
-            State::Live(jobs, token) if jobs.owns(token) => return jobs.status(),
-            State::Live(..) => "Collected",
+            State::Worker(jobs, token) if jobs.owns(token) => return jobs.status(),
+            State::Worker(..) => "Collected",
             State::Done(..) => "Completed",
             State::Failed => "Failed",
         }
@@ -254,47 +268,59 @@ impl Sniffer {
     ) -> Result<()> {
         match &*self.state.borrow() {
             State::Processing(_) => return Err("Sniffer is processing callbacks".into()),
-            State::Live(controller, token) if controller.owns(token) => {
+            State::Worker(controller, token) if controller.owns(token) => {
                 return Err("Join the existing capture first".into());
             }
             _ => (),
         }
         let options = &self.options;
-        match &options.source {
+        let limit = if options.lfilter.is_some() {
+            MAX_RECORDS
+        } else {
+            options.count as usize
+        };
+        let token = match &options.source {
             Source::Live {
                 iface,
                 filter,
                 timeout_ms,
-            } => {
-                let token = jobs.start(permission, iface, filter, options.count, *timeout_ms)?;
-                self.state.replace(State::Processing(0));
-                let result = options.started(&ctx);
-                if result.is_err() && jobs.owns(&token) {
-                    jobs.cancel();
-                }
-                self.state.replace(State::Live(jobs.clone(), token));
-                result
-            }
+            } => jobs.start(permission, iface, filter, options.count, *timeout_ms)?,
             Source::Path(path) => {
                 self.state.replace(State::Failed);
-                let limit = if options.lfilter.is_some() {
-                    MAX_RECORDS
-                } else {
-                    options.count as usize
+                let batch = CaptureCollection::read_prefix(Path::new(path), limit)?;
+                let Some(interval) = options.interval_ms else {
+                    return self.finish(&ctx, &batch);
                 };
-                let input = CaptureCollection::read_prefix(Path::new(path), limit)?;
-                self.finish(&ctx, &input)
+                jobs.start_replay(batch, interval)?
             }
-            Source::Capture(input) => self.finish(&ctx, input),
+            Source::Capture(input) => {
+                let Some(interval) = options.interval_ms else {
+                    return self.finish(&ctx, input);
+                };
+                let mut batch = CaptureCollection::default();
+                for record in input.records().iter().take(limit) {
+                    batch.push(record.clone())?;
+                }
+                jobs.start_replay(batch, interval)?
+            }
+        };
+        self.state.replace(State::Processing(0));
+        let result = options.started(&ctx);
+        if result.is_err() && jobs.owns(&token) {
+            jobs.cancel();
         }
+        self.state.replace(State::Worker(jobs.clone(), token));
+        result
     }
 
     // Never hold a RefCell borrow while calling back into Rhai (aliases share state).
     fn finish(&self, ctx: &NativeCallContext, input: &CaptureCollection) -> Result<()> {
         self.state.replace(State::Processing(0));
-        // Live jobs already ran started_callback on submission. Both paths publish
+        // Worker jobs already ran started_callback on submission. Both paths publish
         // the accepted count to aliases before prn, never a partial collection.
-        let started = if matches!(self.options.source, Source::Live { .. }) {
+        let started = if matches!(self.options.source, Source::Live { .. })
+            || self.options.interval_ms.is_some()
+        {
             Ok(())
         } else {
             self.options.started(ctx)
@@ -329,8 +355,8 @@ impl Sniffer {
         }
         let jobs = match &*self.state.borrow() {
             State::Done(..) => return Ok(self.results()),
-            State::Live(jobs, token) if jobs.owns(token) => jobs.clone(),
-            State::Live(..) => return Err("Capture already collected elsewhere".into()),
+            State::Worker(jobs, token) if jobs.owns(token) => jobs.clone(),
+            State::Worker(..) => return Err("Capture already collected elsewhere".into()),
             _ => return Err("No joinable capture".into()),
         };
         if cancel {
@@ -368,6 +394,9 @@ pub(crate) fn offline(ctx: NativeCallContext, options: Map) -> Result<CaptureCol
     if !options.contains_key("offline") {
         return Err("Map sniff requires an offline source".into());
     }
+    if options.contains_key("interval_ms") {
+        return Err("Use AsyncSniffer for paced replay".into());
+    }
     let mut sniffer = Sniffer::new(&ctx, options)?;
     sniffer.start(
         ctx,
@@ -380,9 +409,30 @@ pub(crate) fn offline(ctx: NativeCallContext, options: Map) -> Result<CaptureCol
         .ok_or_else(|| "No offline results".into())
 }
 
+fn register_source<T: Clone + 'static>(engine: &mut Engine) {
+    engine.register_fn("sniff", |ctx: NativeCallContext, source: T| {
+        offline(
+            ctx,
+            Map::from_iter([("offline".into(), Dynamic::from(source))]),
+        )
+    });
+    engine.register_fn("sniff", |ctx: NativeCallContext, source: T, count: INT| {
+        offline(
+            ctx,
+            Map::from_iter([
+                ("offline".into(), Dynamic::from(source)),
+                ("count".into(), count.into()),
+            ]),
+        )
+    });
+}
+
 pub(crate) fn register(engine: &mut Engine) {
     engine.register_type_with_name::<Sniffer>("AsyncSniffer");
     engine.register_fn("sniff", offline);
+    register_source::<CaptureCollection>(engine);
+    register_source::<crate::packet_list::NativePacketList>(engine);
+    register_source::<NativePacket>(engine);
     engine.register_fn("AsyncSniffer", |ctx: NativeCallContext, map: Map| {
         Sniffer::new(&ctx, map)
     });

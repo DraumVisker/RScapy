@@ -5,6 +5,7 @@ use std::{
         mpsc::{self, Receiver, TryRecvError},
     },
     thread::{self, JoinHandle},
+    time::Duration,
 };
 
 use crate::{
@@ -151,6 +152,43 @@ impl Drop for CaptureJob {
     }
 }
 
+fn replay(
+    input: CaptureCollection,
+    interval_ms: u64,
+    cancel: &AtomicBool,
+    mut sleep: impl FnMut(Duration),
+) -> Result<LiveCaptureResult, String> {
+    const POLL_MS: u64 = 5;
+
+    for completed in 0..input.len() {
+        let mut remaining = interval_ms;
+        loop {
+            if cancel.load(Ordering::Acquire) {
+                // Only cancellation needs a new collection; normal completion reuses the input.
+                let mut capture = CaptureCollection::default();
+                for record in &input.records()[..completed] {
+                    capture.push(record.clone())?;
+                }
+                return Ok(LiveCaptureResult {
+                    capture,
+                    end: live::CaptureEnd::Cancelled,
+                });
+            }
+            if remaining == 0 {
+                break;
+            }
+            let step = remaining.min(POLL_MS);
+            sleep(Duration::from_millis(step));
+            remaining -= step;
+        }
+    }
+
+    Ok(LiveCaptureResult {
+        capture: input,
+        end: live::CaptureEnd::CountReached,
+    })
+}
+
 #[derive(Default)]
 pub struct CaptureJobs {
     active: Option<CaptureJob>,
@@ -170,6 +208,35 @@ impl CaptureJobs {
 
         self.active = Some(CaptureJob::spawn(interface, filter, count, timeout_ms)?);
 
+        Ok(())
+    }
+
+    /// Replay in memory, waiting before each record (including the first).
+    /// Both the interval and total requested delay must fit within `MAX_TIMEOUT_MS`.
+    /// Zero skips the delay. Cancellation leaves the completed prefix for collection.
+    pub fn start_replay(
+        &mut self,
+        input: CaptureCollection,
+        interval_ms: u64,
+    ) -> Result<(), String> {
+        if self.active.is_some() {
+            return Err("Collect or finish the existing capture first".into());
+        }
+
+        if interval_ms > live::MAX_TIMEOUT_MS
+            || interval_ms
+                .checked_mul(input.len() as u64)
+                .is_none_or(|total| total > live::MAX_TIMEOUT_MS)
+        {
+            return Err(format!(
+                "Replay interval and total delay must not exceed {} ms",
+                live::MAX_TIMEOUT_MS
+            ));
+        }
+
+        self.active = Some(CaptureJob::spawn_worker(move |cancel| {
+            replay(input, interval_ms, cancel, thread::sleep)
+        })?);
         Ok(())
     }
 
@@ -219,7 +286,8 @@ mod tests {
 
     use super::*;
     use crate::live::CaptureEnd;
-    use std::time::{Duration, Instant};
+    use crate::reader::CaptureRecord;
+    use std::time::Instant;
 
     fn wait(job: &mut CaptureJob) -> CaptureJobStatus {
         let start = Instant::now();
@@ -241,6 +309,129 @@ mod tests {
 
             thread::sleep(Duration::from_millis(1));
         }
+    }
+
+    fn batch() -> CaptureCollection {
+        let mut input = CaptureCollection::default();
+        for id in [2_u8, 1] {
+            input
+                .push(CaptureRecord {
+                    seconds: i64::from(id),
+                    microseconds: 999_999,
+                    original_length: 64,
+                    captured_length: 2,
+                    link_type: 101,
+                    data: vec![id, 0xff],
+                })
+                .unwrap();
+        }
+        input
+    }
+
+    #[test]
+    fn empty_replay_completes_and_can_only_be_collected_once() {
+        let mut jobs = CaptureJobs::default();
+        jobs.start_replay(CaptureCollection::default(), live::MAX_TIMEOUT_MS)
+            .unwrap();
+        assert_eq!(
+            wait(jobs.active.as_mut().unwrap()),
+            CaptureJobStatus::Completed
+        );
+        assert!(jobs.collect().unwrap().unwrap().is_empty());
+        assert_eq!(jobs.collect().unwrap_err(), "No capture job");
+        assert_eq!(jobs.status(), "Idle");
+    }
+
+    #[test]
+    fn zero_delay_replay_preserves_order_and_metadata() {
+        let mut jobs = CaptureJobs::default();
+        jobs.start_replay(batch(), 0).unwrap();
+        assert_eq!(
+            wait(jobs.active.as_mut().unwrap()),
+            CaptureJobStatus::Completed
+        );
+        let output = jobs.collect().unwrap().unwrap();
+        assert_eq!(output.len(), 2);
+        assert_eq!(output.bytes(), 4);
+        for (record, id) in output.records().iter().zip([2_u8, 1]) {
+            assert_eq!(record.data, [id, 0xff]);
+            assert_eq!(record.seconds, i64::from(id));
+            assert_eq!(record.microseconds, 999_999);
+            assert_eq!(record.original_length, 64);
+            assert_eq!(record.captured_length, 2);
+            assert_eq!(record.link_type, 101);
+        }
+    }
+
+    #[test]
+    fn cancellation_during_second_wait_returns_only_first_record() {
+        let cancel = AtomicBool::new(false);
+        let mut elapsed = Duration::ZERO;
+        let result = replay(batch(), 13, &cancel, |step| {
+            assert!(step > Duration::ZERO && step <= Duration::from_millis(5));
+            elapsed += step;
+            if elapsed > Duration::from_millis(13) {
+                cancel.store(true, Ordering::Release);
+            }
+        })
+        .unwrap();
+        assert!(elapsed <= Duration::from_millis(18));
+        assert_eq!(result.end, CaptureEnd::Cancelled);
+        assert_eq!(result.capture.len(), 1);
+        assert_eq!(result.capture.bytes(), 2);
+        assert_eq!(result.capture.records()[0].data, [2, 0xff]);
+    }
+
+    #[test]
+    fn replay_checks_cancellation_before_first_record_even_at_zero_delay() {
+        let result = replay(batch(), 0, &AtomicBool::new(true), |_| {
+            panic!("unexpected sleep")
+        })
+        .unwrap();
+        assert_eq!(result.end, CaptureEnd::Cancelled);
+        assert!(result.capture.is_empty());
+    }
+
+    #[test]
+    fn replay_rejects_excess_delays_without_occupying_slot() {
+        let mut jobs = CaptureJobs::default();
+        assert!(
+            jobs.start_replay(CaptureCollection::default(), live::MAX_TIMEOUT_MS + 1)
+                .is_err()
+        );
+        assert!(
+            jobs.start_replay(batch(), live::MAX_TIMEOUT_MS / 2 + 1)
+                .is_err()
+        );
+        assert!(jobs.start_replay(batch(), u64::MAX).is_err());
+        assert_eq!(jobs.status(), "Idle");
+        jobs.start_replay(batch(), live::MAX_TIMEOUT_MS / 2)
+            .unwrap();
+        assert!(jobs.cancel());
+        assert_eq!(
+            wait(jobs.active.as_mut().unwrap()),
+            CaptureJobStatus::Completed
+        );
+        assert!(jobs.collect().unwrap().is_some());
+    }
+
+    #[test]
+    fn replay_holds_slot_until_collected() {
+        let mut jobs = CaptureJobs::default();
+        jobs.start_replay(batch(), 0).unwrap();
+        assert!(jobs.start_replay(CaptureCollection::default(), 0).is_err());
+        assert_eq!(
+            wait(jobs.active.as_mut().unwrap()),
+            CaptureJobStatus::Completed
+        );
+        assert!(jobs.start_replay(CaptureCollection::default(), 0).is_err());
+        assert_eq!(jobs.collect().unwrap().unwrap().len(), 2);
+        jobs.start_replay(CaptureCollection::default(), 0).unwrap();
+        assert_eq!(
+            wait(jobs.active.as_mut().unwrap()),
+            CaptureJobStatus::Completed
+        );
+        assert!(jobs.collect().unwrap().unwrap().is_empty());
     }
 
     #[test]

@@ -255,7 +255,7 @@ Malformed, unknown and truncated network content should be retained as delivered
 
 ### AsyncSniffer
 
-The Rhai `AsyncSniffer` interface supports bounded offline replay or background live acquisition, lifecycle polling, cancellation, cached results and selected callbacks (`started_callback`, `lfilter`, `prn`, `stop_filter`). Offline processing is synchronous; live callbacks execute on the script thread when the captured batch is collected, not continuously on the capture worker. The current batch limit is 32 records and the live timeout is at most 2,000 ms. This API is separate from continuous dashboard recording. See [AsyncSniffer](ASYNC_SNIFFER.md).
+The Rhai `AsyncSniffer` interface supports bounded offline replay or background live acquisition, lifecycle polling, cancellation, cached results and selected callbacks (`started_callback`, `lfilter`, `prn`, `stop_filter`). Offline processing is synchronous by default. Source builds also support cancellable offline replay with `interval_ms` and [memory-only transmission](RSCAPY_COMMANDS.md#bounded-packet-transmission). Worker packet callbacks execute on the script thread when the captured batch is collected, not continuously on the capture worker. The current batch limit is 32 records and the live timeout is at most 2,000 ms. This API is separate from continuous dashboard recording. See [AsyncSniffer](ASYNC_SNIFFER.md).
 
 ### Sessions and reassembly
 

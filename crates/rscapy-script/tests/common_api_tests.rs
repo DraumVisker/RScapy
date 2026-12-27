@@ -57,8 +57,10 @@ fn list_callable_apis() {
 fn api_help() {
     let output = engine().eval::<String>(r#"help("send")"#).unwrap();
 
-    assert!(output.contains("Status: partial"));
+    assert!(output.contains("Status: implemented"));
     assert!(output.contains("Effect: network-transmit"));
+    assert!(output.contains("one-shot permission"));
+    assert!(output.contains("memory:true"));
 }
 
 #[test]
@@ -74,10 +76,10 @@ fn unknown_api_help_rejected() {
 }
 
 #[test]
-fn planned_api_status() {
+fn bounded_sniff_api_status() {
     assert_eq!(
         engine().eval::<String>(r#"api_status("sniff")"#).unwrap(),
-        "partial",
+        "implemented",
     );
 }
 
@@ -199,7 +201,7 @@ fn api_counts_report() {
 fn full_api_inventory_report() {
     let output = engine().eval::<String>("api_inventory()").unwrap();
 
-    assert!(output.contains("send | partial"));
+    assert!(output.contains("send | implemented"));
     assert!(output.contains("raw | implemented"));
 }
 

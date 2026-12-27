@@ -128,13 +128,17 @@ fn raw_ip_cannot_use_ethernet_sender() {
 }
 
 #[test]
-fn layer_three_send_is_partial() {
+fn layer_three_send_has_an_executable_bounded_contract() {
     let mut runtime = InteractiveRuntime::new();
 
     let result = runtime.submit(r#"api_status("send")"#);
 
     assert!(result.success);
-    assert_eq!(result.output.trim(), "partial");
+    assert_eq!(result.output.trim(), "implemented");
+    assert!(runtime.submit(BUILD).success);
+    let report = runtime.submit("send(pkt, #{memory:true})");
+    assert!(report.success && report.output.contains("MEMORY - no network transmission"));
+    assert!(!runtime.network_armed());
 }
 
 #[test]
