@@ -12,7 +12,6 @@
 [![Status: stable offline](https://img.shields.io/badge/status-stable%20%28offline%29-brightgreen)](development/RELEASE_SCOPE.md)
 [![Live capture: loopback tested](https://img.shields.io/badge/live%20capture-loopback%20tested-blue)](development/STABLE_RELEASE_GATES.md#live-networking-qualification)
 [![Live transmission: experimental](https://img.shields.io/badge/live%20transmission-experimental-orange)](development/STABLE_RELEASE_GATES.md#live-networking-qualification)
-![Contributions](https://img.shields.io/badge/contributions-welcome-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)
 
 ## RScapy vs Scapy — Benchmark
@@ -50,7 +49,7 @@ Packet manipulation is the central purpose of RScapy. Packet capture, protocol i
 
 **Historical 1.0.0 validation:** [Release validation](https://github.com/DraumVisker/RScapy/actions/runs/51157858880) passed, including 1,109 workspace tests. The [offline benchmark report](development/BENCHMARKS.md) covers packet processing, rendering and synthetic recording. It does not establish live-network capacity or loss-free acquisition.
 
-[Screenshots](#screenshots) · [Quick start](#quick-start) · [Why RScapy?](#why-rscapy) · [Scapy benchmark](#rscapy-vs-scapy--benchmark) · [Features](#features) · [Protocols](#protocols) · [CLI](#cli-command-index) · [API](#scripting-api-index) · [SDK](#rust-sdk-and-extensions) · [Contributing](#contributing)
+[Screenshots](#screenshots) · [Quick start](#quick-start) · [Why RScapy?](#why-rscapy) · [Scapy benchmark](#rscapy-vs-scapy--benchmark) · [Features](#features) · [Protocols](#protocols) · [CLI](#cli-command-index) · [API](#scripting-api-index) · [SDK](#rust-sdk-and-extensions) · [Feedback](#independent-development)
 
 ## Documentation
 
@@ -445,7 +444,7 @@ cargo doc --locked -p rscapy-sdk --all-features --no-deps
 | Interfaces and analysis | [Workbench](architecture/INTERACTIVE_WORKBENCH.md) · [Shell](architecture/RSCAPY_SHELL_SPEC.md) · [Continuous capture](architecture/CONTINUOUS_CAPTURE.md) · [TCP sessions](architecture/TCP_SESSION_ENGINE.md) · [IPv6 extensions](architecture/IPV6_EXTENSIONS.md) · [Application protocols](architecture/APPLICATION_PROTOCOLS.md) |
 | Framework validation | [Offline benchmarks](development/BENCHMARKS.md) · [Independent consumer check](../xtask/src/main.rs) · [Document history checks](../crates/rscapy/tests/document_properties.rs) |
 | Releases | [Release scope](development/RELEASE_SCOPE.md) · [Road to stable 1.0](development/V1_RELEASE_PLAN.md) · [Stable release gates](development/STABLE_RELEASE_GATES.md) · [Changelog](CHANGELOG.md) |
-| Project policies | [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [CI workflow](../.github/workflows/rscapy-ci.yml) |
+| Project policies | [Feedback policy](CONTRIBUTING.md) · [Security](SECURITY.md) · [CI workflow](../.github/workflows/rscapy-ci.yml) |
 
 ## Current limitations and release readiness
 
@@ -456,15 +455,11 @@ cargo doc --locked -p rscapy-sdk --all-features --no-deps
 - **Experimental dissection:** press **Alt+D** to explore [linked fields, hex and ASCII](VISUALIZATION.md#graphical-packet-dissection). SVG and PNG exports include captured bytes, unlike metadata-only PDF/PS layouts. Use synthetic data for shared examples. Manual UI and malformed live-capture acceptance remain pending.
 - Interactive and live capture acceptance, dependency and release-security review, full fuzzing and stable API review remain necessary before production readiness or public package distribution.
 
-## Contributing
+## Independent development
 
-**Contributions are welcome.** RScapy is being developed as an open-source project under a permissive dual license. Participation is currently subject to repository access while the project remains private.
+RScapy is independently developed and maintained by DraumVisker. External code contributions are not currently accepted. Bug reports, feature suggestions, and responsible security disclosures are welcome.
 
-Useful contributions include protocol codecs, synthetic packet fixtures, regression tests, Rust SDK extensions, packet visualization, accessibility and terminal UX improvements, performance benchmarks, documentation and security reviews.
-
-Please read [CONTRIBUTING.md](CONTRIBUTING.md) and the [protocol development guide](development/PROTOCOL_DEVELOPMENT.md). Keep packet behavior in the shared Rust SDK rather than duplicating protocol logic in each interface. Include tests for valid, truncated and malformed inputs, document resource limits, and avoid committing real captures, credentials or confidential network data. Run the development quality gates before submitting changes.
-
-Report vulnerabilities through the process described in [SECURITY.md](SECURITY.md). Use only authorized environments for live network testing.
+See [how to report a bug or suggest a feature](CONTRIBUTING.md). For vulnerabilities, follow the [private reporting process](SECURITY.md#reporting-vulnerabilities).
 
 ## License
 

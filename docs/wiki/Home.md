@@ -6,6 +6,8 @@ Build a packet, inspect its fields, and compare it with a saved capture. All exa
 
 [Vim-style script editing](../KEYBOARD_SHORTCUTS.md#vim-style-editing) · [Live networking qualification](../development/STABLE_RELEASE_GATES.md#live-networking-qualification)
 
+RScapy is independently developed and maintained by DraumVisker. External code contributions are not currently accepted. Bug reports, feature suggestions, and responsible security disclosures are welcome.
+
 ## Start here
 
 New to packet analysis? Follow the [eight-chapter packet course](Packet-Course.md) from installation through a final offline lab. Each chapter includes a result you can check. For individual tasks, use the [cookbook](Cookbook.md).
@@ -35,6 +37,6 @@ Find IPv4 at offset 0, UDP at 20 and Raw at 28. The payload adds five bytes for 
 | Look up a method | [Scripting reference](../development/COMMANDS.md) · [CLI reference](../README.md#cli-command-index) |
 | Migrate from Scapy | [Compatibility](../development/SCAPY_COMPATIBILITY.md) · [Feature status](../development/FEATURES.md) |
 | Debug a problem | [Troubleshooting](../RSCAPY_HANDBOOK.md#troubleshooting-and-safety) |
-| Contribute | [Contribution guide](../CONTRIBUTING.md) · [Quality gates](../development/QUALITY_GATES.md) · [Security](../SECURITY.md) |
+| Feedback | [Reporting guide](../CONTRIBUTING.md) · [Quality gates](../development/QUALITY_GATES.md) · [Security](../SECURITY.md) |
 
 Use the current command reference to check availability. Older architecture notes and milestone reports document earlier versions, not promises about the current release.

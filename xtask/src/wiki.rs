@@ -104,6 +104,8 @@ fn generate(root: &Path) -> io::Result<BTreeMap<String, String>> {
     collect(&root.join("docs"), &mut sources)?;
     let mut pages = BTreeMap::new();
     let mut names = std::collections::BTreeSet::from([
+        // Maintained only in the Wiki repository, never in the generated tree.
+        "support-rscapy".to_owned(),
         "contents".to_owned(),
         "sidebar".to_owned(),
         "footer".to_owned(),
@@ -173,7 +175,7 @@ fn generate(root: &Path) -> io::Result<BTreeMap<String, String>> {
         contents.extend(rows.iter().map(String::as_str));
     }
     output.insert("Contents".into(), contents);
-    output.insert("_Sidebar".into(),format!("**[[Home]] · [[Contents]]**\n\n### Learn\n- [[Packet course|Packet-Course]]\n- [Installation]({WIKI}/RSCAPY-HANDBOOK#install-and-run)\n- [[Cookbook]]\n- [[User guide|USER-GUIDE]]\n- [[Keyboard map|KEYBOARD-SHORTCUTS]]\n\n### Analyze\n- [[Capture dashboard|LIVE-DASHBOARD]]\n- [[AsyncSniffer|ASYNC-SNIFFER]]\n- [[Visualization|VISUALIZATION]]\n\n### Reference\n- [RScapy vs Scapy]({WIKI}/BENCHMARKS#scapy-comparison)\n- [[Benchmarks|BENCHMARKS]]\n- [[Live qualification|STABLE-RELEASE-GATES]]\n- [[API|COMMANDS]]\n- [[Protocols|PROTOCOL-DEVELOPMENT]]\n- [[Rust SDK|SDK-RELEASE-GUIDE]]\n- [[Scapy differences|SCAPY-COMPATIBILITY]]\n- [[Contributing|CONTRIBUTING]]\n"));
+    output.insert("_Sidebar".into(),format!("**[[Home]] · [[Contents]]**\n\n### Learn\n- [[Packet course|Packet-Course]]\n- [Installation]({WIKI}/RSCAPY-HANDBOOK#install-and-run)\n- [[Cookbook]]\n- [[User guide|USER-GUIDE]]\n- [[Keyboard map|KEYBOARD-SHORTCUTS]]\n\n### Analyze\n- [[Capture dashboard|LIVE-DASHBOARD]]\n- [[AsyncSniffer|ASYNC-SNIFFER]]\n- [[Visualization|VISUALIZATION]]\n\n### Reference\n- [RScapy vs Scapy]({WIKI}/BENCHMARKS#scapy-comparison)\n- [[Benchmarks|BENCHMARKS]]\n- [[Live qualification|STABLE-RELEASE-GATES]]\n- [[API|COMMANDS]]\n- [[Protocols|PROTOCOL-DEVELOPMENT]]\n- [[Rust SDK|SDK-RELEASE-GUIDE]]\n- [[Scapy differences|SCAPY-COMPATIBILITY]]\n- [[Feedback policy|CONTRIBUTING]]\n\n### Independent development\n- [☕ Buy Me a Coffee]({WIKI}/Support-RScapy)\n"));
     output.insert(
         "_Footer".into(),
         format!(
@@ -215,6 +217,30 @@ pub fn build() -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn independent_development_and_wiki_only_support() {
+        let pages = generate(Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap()).unwrap();
+        let support = format!("[☕ Buy Me a Coffee]({WIKI}/Support-RScapy)");
+        assert!(!pages.contains_key("Support-RScapy"));
+        assert!(!pages["README"].contains("Buy Me a Coffee"));
+        assert!(!pages["README"].contains("contributions-welcome"));
+        for name in ["_Sidebar", "Package-rscapy-cli", "Package-rscapy"] {
+            assert_eq!(pages[name].matches(&support).count(), 1, "{name}");
+        }
+        for name in [
+            "README",
+            "Home",
+            "CONTRIBUTING",
+            "Package-rscapy-cli",
+            "Package-rscapy",
+        ] {
+            assert!(
+                pages[name].contains("External code contributions are not currently accepted."),
+                "{name}"
+            );
+        }
+    }
+
     #[test]
     fn navigation_resolves() {
         let pages = generate(Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap()).unwrap();

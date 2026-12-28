@@ -1,7 +1,20 @@
+# Independent development and feedback
 
-# Contributing to RScapy
+RScapy is independently developed and maintained by DraumVisker. External code contributions are not currently accepted. Bug reports, feature suggestions, and responsible security disclosures are welcome.
 
-RScapy is a native Rust packet manipulation framework.
+This policy describes how the upstream project is maintained. Please do not submit pull requests or patches. It does not restrict your rights to use, modify, fork or redistribute RScapy under either the [MIT](../LICENSE-MIT) or [Apache-2.0](../LICENSE-APACHE) license.
+
+## Report a bug or suggest a feature
+
+Search [GitHub Issues](https://github.com/DraumVisker/RScapy/issues) for an existing report. For a new bug, include the RScapy version, operating system, minimal offline reproduction, expected behavior and actual result. Use synthetic data and redact sensitive details. For a feature suggestion or constructive feedback, describe the task, where the current workflow falls short and the outcome you need.
+
+## Report a vulnerability privately
+
+Follow the [security policy](SECURITY.md#reporting-vulnerabilities). Do not post vulnerability details, credentials or private captures in public issues.
+
+## Engineering reference
+
+The following checks document the maintainer's workflow and are also useful for independent review and downstream development.
 
 ## Architecture
 
@@ -11,7 +24,7 @@ pipeline, typed fields and resource limits.
 Avoid creating competing encoders or independent
 implementations of existing core functions.
 
-## Protocol contributions
+## Protocol implementation
 
 Protocol implementations should include:
 
@@ -23,7 +36,7 @@ Protocol implementations should include:
 - Valid and malformed input tests.
 - Explicit limitations.
 
-Contributed protocol code must not execute
+Protocol code must not execute
 network operations during ordinary offline tests.
 
 ## Quality gates
