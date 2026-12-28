@@ -37,14 +37,23 @@ impl CaptureJob {
         count: usize,
         timeout_ms: u64,
     ) -> Result<Self, String> {
-        live::validate_limits(count, timeout_ms)?;
+        Self::spawn_configured(interface, filter, count, timeout_ms, 65535, false)
+    }
 
-        if interface.is_empty()
-            || interface.len() > 15
-            || matches!(interface.as_str(), "any" | "." | "..")
-            || !interface
-                .bytes()
-                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, 45 | 46 | 95))
+    fn spawn_configured(
+        interface: String,
+        filter: String,
+        count: usize,
+        timeout_ms: u64,
+        snaplen: i32,
+        monitor: bool,
+    ) -> Result<Self, String> {
+        live::validate_limits(count, timeout_ms)?;
+        if !(1..=65535).contains(&snaplen) {
+            return Err("Invalid snapshot length".into());
+        }
+
+        if !crate::wireless::valid_name(&interface)
             || filter.len() > 1024
             || filter.contains(char::from(0))
         {
@@ -52,7 +61,9 @@ impl CaptureJob {
         }
 
         Self::spawn_worker(move |cancel| {
-            live::capture(&interface, &filter, count, timeout_ms, cancel)
+            live::capture_configured(
+                &interface, &filter, count, timeout_ms, cancel, snaplen, monitor,
+            )
         })
     }
 
@@ -202,11 +213,25 @@ impl CaptureJobs {
         count: usize,
         timeout_ms: u64,
     ) -> Result<(), String> {
+        self.start_configured(interface, filter, count, timeout_ms, 65535, false)
+    }
+
+    pub fn start_configured(
+        &mut self,
+        interface: String,
+        filter: String,
+        count: usize,
+        timeout_ms: u64,
+        snaplen: i32,
+        monitor: bool,
+    ) -> Result<(), String> {
         if self.active.is_some() {
             return Err("Collect or finish the existing capture first".into());
         }
 
-        self.active = Some(CaptureJob::spawn(interface, filter, count, timeout_ms)?);
+        self.active = Some(CaptureJob::spawn_configured(
+            interface, filter, count, timeout_ms, snaplen, monitor,
+        )?);
 
         Ok(())
     }
@@ -326,6 +351,53 @@ mod tests {
                 .unwrap();
         }
         input
+    }
+
+    #[test]
+    fn wireless_cancellation_preserves_prefix_across_capture_formats() {
+        let dir = tempfile::tempdir().unwrap();
+        for link_type in [105, 127] {
+            for ext in ["pcap", "pcapng"] {
+                let mut input = CaptureCollection::default();
+                for record in batch().records() {
+                    input
+                        .push(CaptureRecord {
+                            link_type,
+                            ..record.clone()
+                        })
+                        .unwrap();
+                }
+                let save = |capture: &CaptureCollection, name: &str| {
+                    let path = dir.path().join(format!("{link_type}-{name}.{ext}"));
+                    if ext == "pcap" {
+                        capture.write_pcap(&path)
+                    } else {
+                        capture.write_pcapng(&path)
+                    }
+                    .unwrap();
+                    CaptureCollection::read(&path).unwrap()
+                };
+                let cancel = AtomicBool::new(false);
+                let mut waits = 0;
+                let result = replay(save(&input, "input"), 1, &cancel, |_| {
+                    waits += 1;
+                    if waits == 2 {
+                        cancel.store(true, Ordering::Release);
+                    }
+                })
+                .unwrap();
+                assert_eq!(result.end, CaptureEnd::Cancelled);
+                let prefix = save(&result.capture, "prefix");
+                assert_eq!(prefix.len(), 1);
+                let first = &prefix.records()[0];
+                assert_eq!(
+                    (first.link_type, first.seconds, first.microseconds),
+                    (link_type, 2, 999_999)
+                );
+                assert_eq!((first.captured_length, first.original_length), (2, 64));
+                assert_eq!(first.data, [2, 0xff]);
+            }
+        }
     }
 
     #[test]
@@ -502,6 +574,18 @@ mod tests {
         assert_eq!(wait(&mut job), CaptureJobStatus::Failed);
 
         assert!(job.collect().is_err());
+    }
+
+    #[test]
+    fn configured_job_rejects_invalid_snaplen_without_a_worker() {
+        let mut jobs = CaptureJobs::default();
+        for snaplen in [0, 65536] {
+            assert!(
+                jobs.start_configured("synthetic".into(), String::new(), 1, 1, snaplen, true)
+                    .is_err()
+            );
+            assert_eq!(jobs.status(), "Idle");
+        }
     }
 
     #[test]

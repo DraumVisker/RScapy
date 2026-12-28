@@ -4,6 +4,7 @@ use rscapy_core::checksum::internet_checksum;
 use rscapy_packet::standard::framework::Framework;
 
 pub struct ScriptEngine {
+    config: crate::config::Config,
     framework: Option<Framework>,
     engine: Engine,
     viewer: crate::analyzer::ViewerPermission,
@@ -19,6 +20,15 @@ impl Default for ScriptEngine {
 
 impl ScriptEngine {
     pub fn new() -> Self {
+        Self::with_config(Default::default())
+    }
+
+    /// Share settings without sharing the engine's permissions or script scope.
+    pub fn config(&self) -> crate::config::Config {
+        self.config.clone()
+    }
+
+    pub fn with_config(config: crate::config::Config) -> Self {
         let mut engine = Engine::new();
 
         let budget = crate::sandbox::SubmissionBudget::install(&mut engine);
@@ -77,19 +87,25 @@ impl ScriptEngine {
                 .unwrap_or_else(|error| format!("Analysis failed: {error}"))
         });
 
+        let scope = crate::config_api::register(&mut engine, config.clone());
         Self {
+            config,
             framework: None,
             viewer,
             engine,
             budget,
-            scope: Scope::new(),
+            scope,
         }
     }
 
     /// Opt in to Scapy 2.8 plain-text views and byte helper defaults. This does
     /// not enable live operations or change packet provenance or resource limits.
     pub fn with_scapy_views() -> Self {
-        let mut runtime = Self::new();
+        Self::with_scapy_config(Default::default())
+    }
+
+    pub fn with_scapy_config(config: crate::config::Config) -> Self {
+        let mut runtime = Self::with_config(config);
         crate::common_api::register_scapy_views(&mut runtime.engine);
         runtime
     }
@@ -124,6 +140,7 @@ impl ScriptEngine {
         let mut evaluate = || {
             self.engine
                 .eval_with_scope::<Dynamic>(&mut self.scope, code)
+                .map(crate::config_api::display)
                 .map_err(|error| error.to_string())
         };
         match &self.framework {

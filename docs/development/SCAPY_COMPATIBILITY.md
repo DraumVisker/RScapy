@@ -48,11 +48,17 @@ rscapy --scapy-views
 rscapy script-eval --scapy-views 'hexstr(hex_bytes("4869"))'
 ```
 
-The first opens Dracula; the second returns `48 69  Hi`. Neither changes the 24-protocol registry, packet bytes, edit history or network permissions. Without the flag, `pkt.summary("scapy")`, `pkt.show("scapy")`, `pkt.layers("scapy")` and `hexdump(value, true)` request individual views.
+The first opens Dracula; the second returns `48 69  Hi`. Neither changes the protocol registry (24 entries in 1.2.0), packet bytes, edit history or network permissions. Without the flag, `pkt.summary("scapy")`, `pkt.show("scapy")`, `pkt.layers("scapy")` and `hexdump(value, true)` request individual views.
 
 - The flag changes packet `summary`, `show` and `layers`, byte dumps and differences (`hexdump`, `hexstr`, `hexdiff`), and `lsc()` formatting. Layer names may include `Raw` and `Padding`. Name lookup covers more cases than full text rendering.
 - Plain-text packet views cover selected Ethernet/VLAN, ARP, IPv4/IPv6, ICMPv4 echo, TCP/UDP and raw payload layouts. Unsupported combinations, IPv4 options, incomplete headers or excessive output can raise errors. Use native inspection rather than treating a rendering error as missing data.
 - Some defaults affect values, not just formatting: `der2pem` defaults to `UNKNOWN` instead of `CERTIFICATE`, and `fletcher16_checkbytes` permits checkbyte slots extending past the input at offsets up to its length, within the packet limit. On Linux, `get_if_list()` uses system interface names. Resource limits still apply.
+
+## Passive Wi-Fi decoding (unreleased)
+
+The standard registry now has 28 entries, including ten decode-only Wi-Fi layers. `Dot11AssoReq`, `Dot11AssoResp`, `Dot11ReassoReq` and `Dot11ReassoResp` resolve to the four new codecs. A probe request is represented by `dot11` followed directly by its information elements, not a separate `Dot11ProbeReq` layer.
+
+Scapy CLI 2.8.0, TShark and tcpdump agreed with RScapy on [six synthetic management frame types](../RSCAPY_HANDBOOK.md#synthetic-offline-comparison). RScapy stores the RadioTap rate in 500 kbit/s units (`12` for Scapy's `6.0` Mb/s). This checks selected decoded values, not identical layer trees, constructors, decryption or live capture behavior.
 
 ## Reproducible inventory
 

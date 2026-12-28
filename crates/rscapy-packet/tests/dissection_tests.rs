@@ -205,3 +205,24 @@ fn repeated_layers_keep_sources_after_span_sort_and_truncation() {
     assert_eq!(data.fields[1].byte_range(), None);
     assert_eq!(data.bytes, [0, 1]);
 }
+
+#[test]
+fn shared_bits_have_separate_rows_and_an_intact_ascii_dump() {
+    let mut diagram = Dissection::raw(b"E<&", "fixture".into());
+    for offset in [0, 4] {
+        diagram.fields.push(DissectionField {
+            layer: "ipv4".into(),
+            name: "part".into(),
+            bit_offset: Some(offset),
+            bit_length: Some(4),
+            color: 0,
+        });
+    }
+    let svg = diagram.svg().unwrap();
+    for label in ["0.0 +4b", "0.4 +4b", "ASCII", "E", "&lt;", "&amp;"] {
+        assert!(svg.contains(&format!(">{label}</text>")));
+    }
+    assert_eq!(svg.matches(">0..0</text>").count(), 2);
+    assert!(svg.contains("M 530 119 h 50"));
+    assert!(svg.contains("M 530 144 h 50"));
+}

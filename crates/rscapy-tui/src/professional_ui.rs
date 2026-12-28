@@ -182,7 +182,7 @@ pub fn render_shortcuts(frame: &mut Frame, area: Rect, capture: bool) {
     ];
 
     if capture {
-        shortcuts.push(("C-S-C", "Live Capture"));
+        shortcuts.push(("Ctrl+4", "Live Capture"));
     }
 
     shortcuts.push(("F12", "Network"));

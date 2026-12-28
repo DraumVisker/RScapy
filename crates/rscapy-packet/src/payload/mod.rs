@@ -32,6 +32,10 @@ pub(crate) fn standard_id(name: &str) -> String {
         "ether" => "ethernet".into(),
         "dot1q" | "802.1q" => "vlan".into(),
         "802.11" => "dot11".into(),
+        "dot11assoreq" => "dot11assocreq".into(),
+        "dot11assoresp" => "dot11assocresp".into(),
+        "dot11reassoreq" => "dot11reassocreq".into(),
+        "dot11reassoresp" => "dot11reassocresp".into(),
         "dhcp options" => "dhcp".into(),
         "ipv6exthdrhopbyhop" | "ipv6 extension header - hop-by-hop options header" => {
             "ipv6_hop".into()

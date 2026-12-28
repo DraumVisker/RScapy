@@ -12,6 +12,8 @@ pub use rscapy_pcap as pcap;
 pub use rscapy_registry as registry;
 #[cfg(feature = "scripting")]
 pub use rscapy_script as script;
+#[cfg(feature = "scripting")]
+pub use rscapy_script::{config, config_catalog};
 #[cfg(feature = "sessions")]
 pub use rscapy_session as session;
 

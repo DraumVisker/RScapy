@@ -202,6 +202,10 @@ fn previews_respect_capture_selection_and_list_precedence_without_submitting_cod
     let selected = rt.hex("selected_packet").unwrap();
     let layers = rt.graph_preview("layers").unwrap();
     assert_ne!(layers, first);
+    assert_eq!(
+        rt.graph_export("layers", "svg").unwrap().trim(),
+        run(&mut rt, "selected_packet.graph(\"svg\")")
+    );
     assert_eq!(layers.trim(), run(&mut rt, "selected_packet.graph()"));
     assert!(rt.graph_preview("timeline").unwrap().contains("2 packets"));
     run(&mut rt, "let packets = PacketList([capture[0]]);");
@@ -219,6 +223,7 @@ fn previews_respect_capture_selection_and_list_precedence_without_submitting_cod
         let expected = run(&mut rt, &format!("packets.{method}()"));
         let history = rt.history().len();
         assert_eq!(rt.graph_preview(mode).unwrap().trim(), expected, "{mode}");
+        assert!(rt.graph_export(mode, "svg").unwrap().contains("<svg"));
         assert_eq!(rt.history().len(), history);
     }
     assert!(rt.graph_preview("unknown").is_err());

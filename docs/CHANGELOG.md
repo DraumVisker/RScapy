@@ -4,6 +4,12 @@
 
 All notable changes to RScapy are documented here.
 
+## Unreleased
+
+- Export a graph or packet dissection from Dracula with **x**. Choose a format and a new path; successful saves show the absolute path. Dissection exports now separate byte ranges from the full hex and ASCII dump.
+- Add shared configuration, named profiles, Dracula settings and read-only wireless inventory. Passive monitor capture is experimental and has not been hardware-qualified.
+- Extend decode-only Wi-Fi management and Radiotap inspection. See the [keyboard guide](KEYBOARD_SHORTCUTS.md) for workspace controls.
+
 ## 1.2.0
 
 See the [SDK guide](development/SDK_RELEASE_GUIDE.md#publication) for the nine 1.2.0 packages and four unchanged 1.0.0 dependencies.

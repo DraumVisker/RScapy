@@ -48,6 +48,9 @@ pub struct Dashboard {
     pub capture: Option<ContinuousCapture>,
     pub devices: Vec<String>,
     device: usize,
+    defaults_loaded: bool,
+    device_edited: bool,
+    filter_edited: bool,
     filter: String,
     output: String,
     settings: bool,
@@ -90,6 +93,10 @@ impl Dashboard {
 
         self.history = None;
         self.settings = true;
+        self.defaults_loaded = false;
+        self.device_edited = false;
+        self.filter_edited = false;
+        self.devices.clear();
         self.field = 0;
         self.editing = None;
         self.raw = false;
@@ -206,6 +213,28 @@ impl Dashboard {
         )
     }
 
+    fn apply_defaults(&mut self, iface: &str, filter: &str) -> bool {
+        let mut changed = false;
+        if !self.device_edited {
+            let index = if iface.is_empty() {
+                0
+            } else {
+                self.devices
+                    .iter()
+                    .position(|name| name == iface)
+                    .unwrap_or(self.devices.len())
+            };
+            changed = self.device != index;
+            self.device = index;
+        }
+        if !self.filter_edited && self.filter != filter {
+            self.filter = filter.to_owned();
+            changed = true;
+        }
+        self.defaults_loaded = true;
+        changed
+    }
+
     fn start(&mut self, runtime: &mut InteractiveRuntime) -> Result<(), String> {
         if self.active() {
             return Err("Capture already active".into());
@@ -219,7 +248,15 @@ impl Dashboard {
             return Err("Press F12 before starting capture".into());
         }
 
-        let policy = self.policy()?;
+        let settings = runtime.config().snapshot();
+        if self.apply_defaults(&settings.iface, &settings.filter) {
+            return Err(
+                "Capture defaults changed; review the interface and BPF before starting".into(),
+            );
+        }
+        let mut policy = self.policy()?;
+        policy.snaplen = u32::try_from(settings.snaplen).map_err(|_| "Invalid snapshot length")?;
+        policy.validate()?;
         let interface = self
             .devices
             .get(self.device)
@@ -237,13 +274,15 @@ impl Dashboard {
         if !runtime.consume_capture_permission() {
             return Err("Press F12 again to authorize a new capture".into());
         }
-        let capture = ContinuousCapture::start_with(
+        let capture = ContinuousCapture::start_configured(
             CaptureConfig {
                 interface,
                 filter: self.filter.clone(),
                 output,
             },
             policy,
+            settings.monitor,
+            settings.timeout_ms,
         )?;
 
         self.capture = Some(capture);
@@ -315,6 +354,14 @@ impl Dashboard {
             return false;
         }
 
+        if self.settings && !self.defaults_loaded {
+            let settings = runtime.config().snapshot();
+            self.apply_defaults(&settings.iface, &settings.filter);
+            if key.code == KeyCode::Enter {
+                self.message = "Review capture defaults before starting".into();
+                return true;
+            }
+        }
         match key.code {
             KeyCode::F(10) => return false,
 
@@ -381,10 +428,12 @@ impl Dashboard {
                 KeyCode::BackTab => self.field = (self.field + 6) % 7,
 
                 KeyCode::Up if self.field == 0 => {
+                    self.device_edited = true;
                     self.device = self.device.saturating_sub(1);
                 }
 
                 KeyCode::Down if self.field == 0 => {
+                    self.device_edited = true;
                     self.device = (self.device + 1).min(self.devices.len().saturating_sub(1));
                 }
 
@@ -396,6 +445,7 @@ impl Dashboard {
 
                 KeyCode::Backspace => {
                     if self.field == 1 {
+                        self.filter_edited = true;
                         self.filter.pop();
                     } else if self.field == 2 {
                         self.output.pop();
@@ -408,7 +458,10 @@ impl Dashboard {
                     if !c.is_control() && !key.modifiers.contains(KeyModifiers::CONTROL) =>
                 {
                     let value = match self.field {
-                        1 => Some(&mut self.filter),
+                        1 => {
+                            self.filter_edited = true;
+                            Some(&mut self.filter)
+                        }
                         2 => Some(&mut self.output),
                         3..=6 => Some(&mut self.limits[self.field - 3]),
                         _ => None,
@@ -560,16 +613,24 @@ impl Dashboard {
             lines.push(format!(
                 "Interface: {} {}",
                 if self.field == 0 { ">" } else { " " },
-                self.devices
-                    .get(self.device)
-                    .map(String::as_str)
-                    .unwrap_or("No interface"),
+                if !self.defaults_loaded {
+                    "Press a key to load defaults"
+                } else {
+                    self.devices
+                        .get(self.device)
+                        .map(String::as_str)
+                        .unwrap_or("Interface unavailable; use Up/Down")
+                },
             ));
 
             lines.push(format!(
                 "Capture BPF: {} {}",
                 if self.field == 1 { ">" } else { " " },
-                self.filter,
+                if self.defaults_loaded {
+                    self.filter.as_str()
+                } else {
+                    ""
+                },
             ));
 
             lines.push(format!(

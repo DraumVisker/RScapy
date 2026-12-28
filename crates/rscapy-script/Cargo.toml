@@ -12,6 +12,7 @@ categories.workspace = true
 description = "Rhai scripting interface for RScapy"
 
 [dependencies]
+toml = "1.1.8"
 base64 = "0.23.1"
 fastrand = "2.5.0"
 rscapy-session = { path = "../rscapy-session", version = "=1.2.0" }

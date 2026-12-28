@@ -220,27 +220,45 @@ pub fn register(engine: &mut Engine) {
 }
 
 pub fn register_live(engine: &mut Engine, permission: LivePermission) {
+    register_configured(engine, permission, Default::default());
+}
+
+pub(crate) fn register_configured(
+    engine: &mut Engine,
+    permission: LivePermission,
+    config: crate::config::Config,
+) {
+    let capture = move |overrides: Option<(&str, &str, INT)>,
+                        count: INT|
+          -> ScriptResult<CaptureCollection> {
+        if !permission.consume() {
+            return Err(error("Live capture disabled. Use F12 in TUI."));
+        }
+        let count = usize::try_from(count).map_err(|_| error("Invalid count"))?;
+        let mut settings = config.snapshot();
+        if let Some((iface, filter, timeout)) = overrides {
+            iface.clone_into(&mut settings.iface);
+            filter.clone_into(&mut settings.filter);
+            settings.timeout_ms = u64::try_from(timeout).map_err(|_| error("Invalid timeout"))?;
+        }
+        let capture = live::capture_configured(
+            &settings.iface,
+            &settings.filter,
+            count,
+            settings.timeout_ms,
+            &AtomicBool::new(false),
+            settings.snaplen,
+            settings.monitor,
+        )
+        .map_err(error)?;
+        Ok(capture.capture)
+    };
+    let configured = capture.clone();
+    engine.register_fn("sniff", move |count: INT| configured(None, count));
     engine.register_fn(
         "sniff",
-        move |interface: &str,
-              filter: &str,
-              count: INT,
-              timeout_ms: INT|
-              -> ScriptResult<CaptureCollection> {
-            if !permission.consume() {
-                return Err(error("Live capture disabled. Use F12 in TUI."));
-            }
-
-            let count = usize::try_from(count).map_err(|_| error("Invalid count"))?;
-
-            let timeout_ms = u64::try_from(timeout_ms).map_err(|_| error("Invalid timeout"))?;
-
-            let cancel = AtomicBool::new(false);
-
-            let result =
-                live::capture(interface, filter, count, timeout_ms, &cancel).map_err(error)?;
-
-            Ok(result.capture)
+        move |iface: &str, filter: &str, count: INT, timeout: INT| {
+            capture(Some((iface, filter, timeout)), count)
         },
     );
 }

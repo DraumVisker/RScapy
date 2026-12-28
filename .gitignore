@@ -24,3 +24,5 @@ __pycache__/
 # Private project planning and protocol implementation journal
 /PHASES.md
 /PROTOCOL_PROGRESS.md
+
+/DEVELOPMENT_TRACKER.md

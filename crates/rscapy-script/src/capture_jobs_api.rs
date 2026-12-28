@@ -16,6 +16,7 @@ fn error(message: impl Into<String>) -> Box<EvalAltResult> {
 
 #[derive(Clone, Default)]
 pub struct CaptureController {
+    config: crate::config::Config,
     jobs: Rc<RefCell<CaptureJobs>>,
     offline: Rc<RefCell<Option<CaptureCollection>>>,
     processing: Rc<std::cell::Cell<bool>>,
@@ -24,11 +25,18 @@ pub struct CaptureController {
 }
 
 impl CaptureController {
+    pub fn with_config(config: crate::config::Config) -> Self {
+        Self {
+            config,
+            ..Default::default()
+        }
+    }
+
     pub(crate) fn start(
         &self,
         permission: &LivePermission,
         interface: &str,
-        filter: &str,
+        filter: Option<&str>,
         count: INT,
         timeout_ms: INT,
     ) -> ScriptResult<Rc<()>> {
@@ -38,11 +46,30 @@ impl CaptureController {
         self.ensure_idle()?;
         let count = usize::try_from(count).map_err(|_| error("Invalid count"))?;
         let timeout_ms = u64::try_from(timeout_ms).map_err(|_| error("Invalid timeout"))?;
+        let settings = self.live_settings(interface, filter);
         self.jobs
             .borrow_mut()
-            .start(interface.into(), filter.into(), count, timeout_ms)
+            .start_configured(
+                settings.iface,
+                settings.filter,
+                count,
+                timeout_ms,
+                settings.snaplen,
+                settings.monitor,
+            )
             .map_err(error)?;
         Ok(self.claim())
+    }
+
+    fn live_settings(&self, interface: &str, filter: Option<&str>) -> crate::config::Settings {
+        let mut settings = self.config.snapshot();
+        if !interface.is_empty() {
+            interface.clone_into(&mut settings.iface);
+        }
+        if let Some(filter) = filter {
+            filter.clone_into(&mut settings.filter);
+        }
+        settings
     }
 
     pub(crate) fn start_replay(
@@ -118,7 +145,7 @@ impl CaptureController {
 }
 
 pub fn register(engine: &mut Engine, permission: LivePermission, controller: CaptureController) {
-    crate::async_sniffer::register_start(engine, permission.clone(), controller.clone());
+    crate::async_sniffer::register_context(engine, permission.clone(), controller.clone());
     let paced = controller.clone();
     engine.register_fn(
         "sniff_start",
@@ -138,7 +165,7 @@ pub fn register(engine: &mut Engine, permission: LivePermission, controller: Cap
     engine.register_fn(
         "sniff_start",
         move |interface: &str, filter: &str, count: INT, timeout_ms: INT| -> ScriptResult<()> {
-            jobs.start(&permission, interface, filter, count, timeout_ms)
+            jobs.start(&permission, interface, Some(filter), count, timeout_ms)
                 .map(|_| ())
         },
     );
@@ -176,4 +203,42 @@ pub fn register(engine: &mut Engine, permission: LivePermission, controller: Cap
 
         Ok(result.map_or(Dynamic::UNIT, Dynamic::from))
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn live_defaults_are_snapshotted_per_start_and_explicit_empty_bpf_is_preserved() {
+        let config = crate::config::Config::default();
+        let jobs = CaptureController::with_config(config.clone());
+        config.set("iface", "mon0").unwrap();
+        config.set("filter", "udp").unwrap();
+        config.set("monitor", "true").unwrap();
+        config.set("snaplen", "256").unwrap();
+        let first = jobs.live_settings("", None);
+        config.set("monitor", "false").unwrap();
+        config.set("snaplen", "128").unwrap();
+        let next = jobs.live_settings("eth0", Some(""));
+        assert_eq!(
+            (
+                first.iface.as_str(),
+                first.filter.as_str(),
+                first.snaplen,
+                first.monitor
+            ),
+            ("mon0", "udp", 256, true)
+        );
+        assert_eq!(
+            (
+                next.iface.as_str(),
+                next.filter.as_str(),
+                next.snaplen,
+                next.monitor
+            ),
+            ("eth0", "", 128, false)
+        );
+        assert_eq!(config.snapshot().filter, "udp");
+    }
 }

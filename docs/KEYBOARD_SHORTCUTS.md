@@ -36,6 +36,12 @@ Capture continues when the dashboard is hidden.
 Ctrl+Shift+B is an alternative when the terminal
 intercepts Ctrl+Shift+C for clipboard copying.
 
+## Workspace settings and numbered keys
+
+When the terminal reports distinct Ctrl+digit events, hold **Ctrl** and press **1** settings, **2** graphs, **3** fields, **4** live dashboard, **5** run, **6** inspector, **7** hex, **8** complete or **9** clear. These are workspace shortcuts, not editor text or panel commands. Traditional terminals may not distinguish these chords. Use **Alt+C**, **Alt+G**, **Alt+D**, **Ctrl+Shift+C** and **F5–F9** respectively. Opening the dashboard does not authorize capture. **F12** remains separate.
+
+In settings, use arrows or **j/k**, **/** to search, **Enter** to edit, **p** for profiles and **n** there for a new profile. **s/l/r** request save, reload or reset; confirm with **y** or cancel with **n**. **Esc** backs out.
+
 ## Graph panel
 
 Run a script with **F5**, then press **Alt+G**. This read-only panel uses the [workspace packet or list](VISUALIZATION.md#dracula-graph-panel), not a continuously updating capture.
@@ -52,6 +58,7 @@ Run a script with **F5**, then press **Alt+G**. This read-only panel uses the [w
 | Left / Right, horizontal wheel | Pan four columns |
 | + or = / - | Zoom in / out (1×–8×); reset horizontal pan |
 | 0 | Reset zoom and pan, keeping the selected row |
+| x | [Export the current graph](VISUALIZATION.md#save-from-dracula) |
 | Esc or Alt+G | Return to the workspace |
 
 Changing views resets navigation and zoom. **Ctrl+X** still stops an active capture; **F10** exits.
@@ -73,6 +80,7 @@ Changing views resets navigation and zoom. **Ctrl+X** still stops an active capt
 | PageUp / PageDown | Navigate fields |
 | Home / End | First or last field |
 | + / - | Change hex zoom |
+| x | Choose a new SVG or PNG destination |
 | s | Export SVG |
 | p | Export PNG |
 | Esc | Leave input or comparison, then close and discard unapplied edits |

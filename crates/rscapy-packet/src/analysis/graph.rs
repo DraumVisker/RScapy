@@ -4,6 +4,10 @@ use crate::{layer::Layer, payload::Packet};
 use rscapy_fields::value::FieldValue;
 use std::{collections::BTreeMap, fmt::Write};
 
+pub(super) const DOT_THEME: &str = r##"  graph [bgcolor="#282a36",fontcolor="#bd93f9",fontname="monospace",pad=0.25];
+  node [style="rounded,filled",color="#6272a4",fillcolor="#383b50",fontcolor="#8be9fd",fontname="monospace"];
+  edge [color="#50fa7b",fontcolor="#f8f8f2",fontname="monospace"];"##;
+
 const MAX_PACKETS: usize = 32;
 const MAX_HEADERS: usize = 128;
 
@@ -155,7 +159,7 @@ impl PacketGraph {
     pub fn dot(&self) -> String {
         let direction = if self.layers { "TB" } else { "LR" };
         let mut out = format!(
-            "digraph RScapy {{\n  rankdir={direction};\n  label=\"{}\";\n  node [shape=box,style=rounded];\n",
+            "digraph RScapy {{\n  rankdir={direction};\n  label=\"{}\";\n  node [shape=box];\n{DOT_THEME}\n",
             self.title
         );
         for (i, label) in self.nodes.iter().enumerate() {
@@ -203,7 +207,7 @@ impl PacketGraph {
 <title>{}</title>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#50fa7b"/></marker></defs>
 <rect width="100%" height="100%" fill="#20222e"/>
-<g font-family="monospace" font-size="14" fill="#f8f8f2" text-anchor="middle">
+<g font-family="DejaVu Sans Mono, Liberation Mono, Courier New, monospace" font-size="14" fill="#f8f8f2" text-anchor="middle">
 <text x="50%" y="32" font-size="17" fill="#bd93f9">{}</text>
 "##,
             self.title, self.title

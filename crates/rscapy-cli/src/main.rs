@@ -209,7 +209,10 @@ fn dispatch(arguments: &[String]) -> std::process::ExitCode {
     if matches!(
         arguments.first().map(String::as_str),
         Some(
-            "protocol-info"
+            "conf"
+                | "wireless-info"
+                | "monitor-capture"
+                | "protocol-info"
                 | "protocol-list"
                 | "inspect-unified"
                 | "decode-options"
@@ -312,6 +315,8 @@ fn dispatch(arguments: &[String]) -> std::process::ExitCode {
             println!("  rscapy [--profile PATH] protocol-info NAME    Show codec details");
             println!("  rscapy tui        Interactive workbench");
             println!("  rscapy shell      Interactive REPL");
+            println!("  rscapy conf       Settings; see unified-help for profiles and persistence");
+            println!("  rscapy wireless-info    Read-only wireless inventory");
             println!("  rscapy version    Version information");
             println!("  rscapy help       Command reference");
         }

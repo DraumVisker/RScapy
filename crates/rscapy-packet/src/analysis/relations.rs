@@ -48,7 +48,7 @@ fn svg(title: &str, width: usize, height: usize) -> String {
 <title>{title}</title>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#50fa7b"/></marker></defs>
 <rect width="100%" height="100%" fill="#282a36"/>
-<g font-family="monospace" font-size="14" text-anchor="middle" fill="#f8f8f2">
+<g font-family="DejaVu Sans Mono, Liberation Mono, Courier New, monospace" font-size="14" text-anchor="middle" fill="#f8f8f2">
 <text x="50%" y="30" font-size="17" fill="#bd93f9">{title}</text>
 "##
     )
@@ -253,7 +253,10 @@ pub fn afterglow(
     );
     let mut out = match format {
         "text" => title,
-        "dot" => format!("digraph Afterglow {{\n  rankdir=LR;\n  label=\"{title}\";\n"),
+        "dot" => format!(
+            "digraph Afterglow {{\n  rankdir=LR;\n  label=\"{title}\";\n{}\n",
+            super::graph::DOT_THEME
+        ),
         "svg" => svg(&title, 2200, 90 + paths.len() * 56),
         _ => return Err("Expected afterglow format: text, dot or svg".into()),
     };

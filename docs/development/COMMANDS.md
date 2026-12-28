@@ -156,7 +156,7 @@ Generated with `cargo run --locked -q -p rscapy-script --example command_invento
 | `show` | inspection | offline | `show(packet [, true\|"scapy"]) \| show(stack)` |
 | `show2` | inspection | offline | `show2(packet_or_stack)` |
 | `slice_bytes` | manipulation | offline | `slice_bytes(packet, offset, length)` |
-| `sniff` | capture | network-capture | `sniff(iface, filter, count, timeout_ms) \| sniff(#{offline: source, ...}) \| sniff(packet_or_list_or_capture [, count])` |
+| `sniff` | capture | network-capture | `sniff(iface, filter, count, timeout_ms) \| sniff(count) \| sniff(#{offline: source, ...}) \| sniff(packet_or_list_or_capture [, count])` |
 | `sniff_cancel` | capture | offline | `sniff_cancel()` |
 | `sniff_collect` | capture | offline | `sniff_collect([timeout_ms])` |
 | `sniff_start` | capture | network-capture | `sniff_start(interface, filter, count, timeout_ms) \| sniff_start(#{offline: source, ...}) \| sniff_start(capture, interval_ms)` |

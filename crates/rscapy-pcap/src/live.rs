@@ -39,14 +39,26 @@ pub fn capture(
     timeout_ms: u64,
     cancel: &AtomicBool,
 ) -> Result<LiveCaptureResult, String> {
-    validate_limits(count, timeout_ms)?;
+    capture_configured(interface, filter, count, timeout_ms, cancel, 65535, false)
+}
 
-    if interface.is_empty()
-        || interface.len() > 15
-        || matches!(interface, "any" | "." | "..")
-        || !interface
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, 45 | 46 | 95))
+/// Passive capture on a caller-authorized interface. `monitor` requires an
+/// existing monitor interface; it never requests a mode or channel change.
+/// The timeout covers packet polling, not device setup. Records contain raw bytes.
+pub fn capture_configured(
+    interface: &str,
+    filter: &str,
+    count: usize,
+    timeout_ms: u64,
+    cancel: &AtomicBool,
+    snaplen: i32,
+    monitor: bool,
+) -> Result<LiveCaptureResult, String> {
+    validate_limits(count, timeout_ms)?;
+    if !(1..=65535).contains(&snaplen) {
+        return Err("Snaplen must be 1..=65535 bytes".into());
+    }
+    if !crate::wireless::valid_name(interface)
         || filter.len() > 1024
         || filter.contains(char::from(0))
     {
@@ -62,23 +74,29 @@ pub fn capture(
         });
     }
 
+    if monitor {
+        crate::wireless::require_monitor(interface)?;
+    }
     let mut handle = pcap::Capture::from_device(interface)
         .map_err(|error| error.to_string())?
         .promisc(false)
-        .snaplen(65535)
+        .snaplen(snaplen)
         .timeout(10)
         .open()
         .map_err(|error| error.to_string())?
         .setnonblock()
         .map_err(|error| error.to_string())?;
 
+    let link_type = handle.get_datalink().0;
+    if monitor {
+        crate::wireless::validate_link(link_type)?;
+        crate::wireless::require_monitor(interface)?;
+    }
     if !filter.is_empty() {
         handle
             .filter(filter, true)
             .map_err(|error| error.to_string())?;
     }
-
-    let link_type = handle.get_datalink().0;
 
     let start = Instant::now();
 

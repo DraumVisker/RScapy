@@ -106,7 +106,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 | Resource controls | Explicit limits for packet operations, collections, decoding and script evaluation | Flexible Python workflows with resource management determined by the selected APIs and application |
 | Visualization | Built-in terminal graphs, field-to-byte dissection panel, standalone SVG, and metadata-only PDF/PS field layouts | Packet graphs, plots and graphical PDF/PS dumps using supported optional dependencies |
 | Protocol extensions | Rust traits, typed schemas, catalog bindings and checked dependency graphs | Extensive Python layer definitions, field classes and bindings |
-| Protocol coverage | Registry of 24 entries with partial codec coverage | Much broader and more mature protocol and contributed-layer ecosystem |
+| Protocol coverage | 24 registered entries in 1.2.0; 28 in the unreleased build. Codec coverage is partial. | Much broader and more mature protocol and contributed-layer ecosystem |
 | Live request/response | Offline response matching; live request/response not yet implemented | Established live send/receive and answer-matching APIs |
 | Distribution | Native executable and feature-selectable Rust SDK on crates.io | Established Python package and ecosystem |
 
@@ -330,7 +330,7 @@ The Rust SDK includes flow statistics, bounded fragment buffers, bidirectional T
 
 ## Protocols
 
-The unified registry contains **24 entries**. Registration means the framework recognizes a layer, not that every field is writable or every message can be constructed. `Raw` is a payload view, not an additional registry entry.
+The **unreleased** unified registry contains **28 entries**, including ten decode-only Wi-Fi entries. The four additions since 1.2.0 cover association and reassociation requests and responses. Registration means the framework recognizes a layer, not that every field is writable or every message can be constructed. `Raw` is a payload view, not an additional registry entry.
 
 | Family | Registered IDs | Current coverage |
 | --- | --- | --- |
@@ -339,8 +339,9 @@ The unified registry contains **24 entries**. Registration means the framework r
 | IPv6 extensions | `ipv6_hop`, `ipv6_routing`, `ipv6_fragment`, `ipv6_destination` | Extension-chain inspection; insertion of empty Hop-by-Hop and Destination Options headers and supported removal operations |
 | Transport | `tcp`, `udp` | Header inspection, TCP options, selected builders and field edits, transport checksums, and application dispatch |
 | Application | `dns`, `bootp`, `dhcp`, `dhcpv6` | DNS message inspection and construction, BOOTP and DHCP message handling, selected DHCP encoding, and preservation of unknown option bytes where supported |
-| Wi-Fi radio metadata | `radiotap` | **Decode only:** RadioTap v0, extended presence maps, alignment, selected timestamp, flag, rate, channel, and signal fields, and advertised FCS trailer separation |
-| IEEE 802.11 | `dot11`, `dot11qos`, `dot11beacon`, `dot11proberesp`, `dot11elt` | **Decode only:** selected MAC and control layouts, three or four addresses, QoS and optional HT control, beacon and probe response parameters, and repeated information elements |
+| Wi-Fi radio metadata | `radiotap` | **Decode only:** aligned RadioTap v0 fields, extended presence maps, timestamps, rate, frequency, derived channel, signal, noise, antenna, FCS flags and advertised trailer |
+| IEEE 802.11 | `dot11`, `dot11qos`, `dot11beacon`, `dot11proberesp`, `dot11elt` | **Decode only:** selected control and data headers, three or four addresses, QoS and optional HT control, beacons, probe requests and responses, and repeated information elements |
+| Wi-Fi association | `dot11assocreq`, `dot11assocresp`, `dot11reassocreq`, `dot11reassocresp` | **Decode only:** capabilities, listen interval, current AP, status and association ID where applicable |
 
 Wi-Fi support is partial. Protected payloads remain opaque. Extracting a frame check sequence does not verify it. See the [offline Wi-Fi walkthrough](RSCAPY_HANDBOOK.md#inspect-wi-fi-offline).
 
@@ -457,7 +458,7 @@ cargo doc --locked -p rscapy-sdk --all-features --no-deps
 
 ## Independent development
 
-RScapy is independently developed and maintained by DraumVisker. External code contributions are not currently accepted. Bug reports, feature suggestions, and responsible security disclosures are welcome.
+RScapy is independently developed and maintained by DraumVisker. Bug reports, feature suggestions, and responsible security disclosures are welcome.
 
 See [how to report a bug or suggest a feature](CONTRIBUTING.md). For vulnerabilities, follow the [private reporting process](SECURITY.md#reporting-vulnerabilities).
 

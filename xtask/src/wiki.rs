@@ -235,7 +235,8 @@ mod tests {
             "Package-rscapy",
         ] {
             assert!(
-                pages[name].contains("External code contributions are not currently accepted."),
+                pages[name]
+                    .contains("RScapy is independently developed and maintained by DraumVisker."),
                 "{name}"
             );
         }

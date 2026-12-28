@@ -24,7 +24,7 @@ enum Source {
     Capture(CaptureCollection),
     Live {
         iface: String,
-        filter: String,
+        filter: Option<String>,
         timeout_ms: INT,
     },
 }
@@ -101,8 +101,8 @@ impl Options {
             }
         } else {
             Source::Live {
-                iface: option(&mut map, "iface")?.ok_or("Expected offline or iface")?,
-                filter: option(&mut map, "filter")?.unwrap_or_default(),
+                iface: option(&mut map, "iface")?.unwrap_or_default(),
+                filter: option(&mut map, "filter")?,
                 timeout_ms: option(&mut map, "timeout_ms")?
                     .ok_or("Live capture requires timeout_ms")?,
             }
@@ -284,7 +284,13 @@ impl Sniffer {
                 iface,
                 filter,
                 timeout_ms,
-            } => jobs.start(permission, iface, filter, options.count, *timeout_ms)?,
+            } => jobs.start(
+                permission,
+                iface,
+                filter.as_deref(),
+                options.count,
+                *timeout_ms,
+            )?,
             Source::Path(path) => {
                 self.state.replace(State::Failed);
                 let batch = CaptureCollection::read_prefix(Path::new(path), limit)?;
@@ -380,13 +386,18 @@ impl Sniffer {
     }
 }
 
-pub(crate) fn register_start(
+// Only native code can construct the lookup key. Standalone packet engines
+// have no job controller and retain offline-only start support.
+#[derive(Clone)]
+struct JobLookup;
+
+pub(crate) fn register_context(
     engine: &mut Engine,
     permission: LivePermission,
     jobs: CaptureController,
 ) {
-    engine.register_fn("start", move |ctx: NativeCallContext, s: &mut Sniffer| {
-        s.start(ctx, &permission, &jobs)
+    engine.register_fn("__capture_jobs", move |_: JobLookup| {
+        (permission.clone(), jobs.clone())
     });
 }
 
@@ -450,11 +461,16 @@ pub(crate) fn register(engine: &mut Engine) {
             )
         },
     );
-    register_start(
-        engine,
-        LivePermission::default(),
-        CaptureController::default(),
-    );
+    engine.register_fn("start", |ctx: NativeCallContext, s: &mut Sniffer| {
+        let (permission, jobs) = match ctx
+            .call_native_fn::<(LivePermission, CaptureController)>("__capture_jobs", (JobLookup,))
+        {
+            Ok(context) => context,
+            Err(e) if matches!(*e, EvalAltResult::ErrorFunctionNotFound(..)) => Default::default(),
+            Err(e) => return Err(e),
+        };
+        s.start(ctx, &permission, &jobs)
+    });
     engine.register_get("running", |s: &mut Sniffer| {
         matches!(s.status().as_str(), "Running" | "Cancelling")
     });

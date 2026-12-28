@@ -1,6 +1,6 @@
 # Independent development and feedback
 
-RScapy is independently developed and maintained by DraumVisker. External code contributions are not currently accepted. Bug reports, feature suggestions, and responsible security disclosures are welcome.
+RScapy is independently developed and maintained by DraumVisker. Bug reports, feature suggestions, and responsible security disclosures are welcome.
 
 This policy describes how the upstream project is maintained. Please do not submit pull requests or patches. It does not restrict your rights to use, modify, fork or redistribute RScapy under either the [MIT](../LICENSE-MIT) or [Apache-2.0](../LICENSE-APACHE) license.
 

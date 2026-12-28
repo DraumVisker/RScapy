@@ -6,7 +6,7 @@ Build a packet, inspect its fields, and compare it with a saved capture. All exa
 
 [Vim-style script editing](../KEYBOARD_SHORTCUTS.md#vim-style-editing) · [Live networking qualification](../development/STABLE_RELEASE_GATES.md#live-networking-qualification)
 
-RScapy is independently developed and maintained by DraumVisker. External code contributions are not currently accepted. Bug reports, feature suggestions, and responsible security disclosures are welcome.
+RScapy is independently developed and maintained by DraumVisker. Bug reports, feature suggestions, and responsible security disclosures are welcome.
 
 ## Start here
 

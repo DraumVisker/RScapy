@@ -41,7 +41,7 @@ pub fn inspect(
                 .as_ref()
                 .and_then(|protocol| protocol.field_span(name, &layer.fields));
 
-            let span = relative_span.and_then(|relative| {
+            let mut span = relative_span.and_then(|relative| {
                 if !relative.fits(layer.length) {
                     return None;
                 }
@@ -55,6 +55,20 @@ pub fn inspect(
 
                 absolute.fits(captured_length).then_some(absolute)
             });
+
+            // Radiotap describes a trailer outside its own header. Only map it
+            // when the decoded MAC and opaque payload end exactly before it.
+            if layer.protocol.as_str() == "radiotap"
+                && name == "fcs"
+                && let Some(last) = packet.layers.last()
+            {
+                span = last
+                    .offset
+                    .checked_add(last.length)
+                    .and_then(|end| end.checked_add(packet.payload.len()))
+                    .filter(|end| end.checked_add(4) == Some(captured_length))
+                    .and_then(|end| FieldSpan::new(end.checked_mul(8)?, 32).ok());
+            }
 
             if relative_span.is_some() && span.is_none() {
                 report.findings.push(Finding {

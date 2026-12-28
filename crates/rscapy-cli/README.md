@@ -19,7 +19,7 @@ The stable contract covers documented offline workflows. Live networking is expe
 
 [Handbook](https://github.com/DraumVisker/RScapy/wiki) · [Source](https://github.com/DraumVisker/RScapy) · [Security](https://github.com/DraumVisker/RScapy/security)
 
-RScapy is independently developed and maintained by DraumVisker. External code contributions are not currently accepted. Bug reports, feature suggestions, and responsible security disclosures are welcome.
+RScapy is independently developed and maintained by DraumVisker. Bug reports, feature suggestions, and responsible security disclosures are welcome.
 
 [☕ Buy Me a Coffee](https://github.com/DraumVisker/RScapy/wiki/Support-RScapy)
 

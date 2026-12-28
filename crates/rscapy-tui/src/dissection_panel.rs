@@ -126,6 +126,16 @@ impl DissectionPanel {
         }
     }
 
+    pub(crate) fn can_export(&self) -> bool {
+        self.editor.input.is_none() && !self.editor.comparing
+    }
+    pub(crate) fn snapshot(&self, format: &str) -> Result<Vec<u8>, String> {
+        match format {
+            "svg" => self.data.svg().map(String::into_bytes),
+            "png" => self.data.png(),
+            _ => Err("Invalid export format".into()),
+        }
+    }
     fn export(&mut self, format: &str) {
         use std::path::Path;
         use std::time::{SystemTime, UNIX_EPOCH};
@@ -142,15 +152,7 @@ impl DissectionPanel {
 
             let path = directory.join(format!("packet-{time}.{format}"));
 
-            let bytes = match format {
-                "svg" => self.data.svg()?.into_bytes(),
-                "png" => self.data.png()?,
-                _ => return Err("Invalid export format".into()),
-            };
-
-            rscapy_pcap::writer::write_report(&path, &bytes)?;
-
-            Ok(format!("Saved {}", path.display()))
+            crate::unified_runtime::export::save(&path, &self.snapshot(format)?)
         })();
 
         self.message = result.unwrap_or_else(|error| format!("Export failed: {error}"));
@@ -513,7 +515,7 @@ impl DissectionPanel {
 
         frame.render_widget(
             Paragraph::new(format!(
-                "{}{}{}{}Up/Down: field | Left/Right: hex | +/-: zoom | s: SVG | p: PNG | Esc: close",
+                "{}{}{}{}x: export | Up/Down: field | Left/Right: hex | +/-: zoom | s: SVG | p: PNG | Esc: close",
                 status,
                 char::from(10),
                 warning,

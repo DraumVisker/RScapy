@@ -100,14 +100,7 @@ pub struct CaptureConfig {
 
 impl CaptureConfig {
     pub fn validate(&self) -> Result<(), String> {
-        if self.interface.is_empty()
-            || self.interface.len() > 15
-            || matches!(self.interface.as_str(), "any" | "." | "..")
-            || !self
-                .interface
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || matches!(b, 45 | 46 | 95))
-        {
+        if !crate::wireless::valid_name(&self.interface) {
             return Err("Invalid interface".into());
         }
 
@@ -262,6 +255,21 @@ impl Shared {
     }
 }
 
+#[derive(Clone, Copy)]
+struct DeviceOptions {
+    monitor: bool,
+    read_timeout_ms: i32,
+}
+
+impl Default for DeviceOptions {
+    fn default() -> Self {
+        Self {
+            monitor: false,
+            read_timeout_ms: 10,
+        }
+    }
+}
+
 pub struct ContinuousCapture {
     config: CaptureConfig,
     shared: Arc<Mutex<Shared>>,
@@ -274,7 +282,27 @@ impl ContinuousCapture {
         Self::start_with(config, CapturePolicy::default())
     }
     pub fn start_with(config: CaptureConfig, policy: CapturePolicy) -> Result<Self, String> {
-        Self::spawn(config, policy, None)
+        Self::spawn(config, policy, None, DeviceOptions::default())
+    }
+    pub fn start_configured(
+        config: CaptureConfig,
+        policy: CapturePolicy,
+        monitor: bool,
+        read_timeout_ms: u64,
+    ) -> Result<Self, String> {
+        let read_timeout_ms = i32::try_from(read_timeout_ms)
+            .ok()
+            .filter(|v| *v > 0)
+            .ok_or("Invalid read timeout")?;
+        Self::spawn(
+            config,
+            policy,
+            None,
+            DeviceOptions {
+                monitor,
+                read_timeout_ms,
+            },
+        )
     }
     /// A custom source is already opened; its own filtering applies instead of libpcap BPF.
     pub fn from_source(
@@ -285,12 +313,18 @@ impl ContinuousCapture {
         if !config.filter.is_empty() {
             return Err("Custom sources require an empty BPF filter".into());
         }
-        Self::spawn(config, policy, Some(Box::new(source)))
+        Self::spawn(
+            config,
+            policy,
+            Some(Box::new(source)),
+            DeviceOptions::default(),
+        )
     }
     fn spawn(
         config: CaptureConfig,
         policy: CapturePolicy,
         source: Option<Box<dyn CaptureSource>>,
+        options: DeviceOptions,
     ) -> Result<Self, String> {
         config.validate()?;
         policy.validate()?;
@@ -312,6 +346,7 @@ impl ContinuousCapture {
                     &worker_cancel,
                     policy,
                     source,
+                    options,
                     #[cfg(test)]
                     || {},
                 );
@@ -424,24 +459,37 @@ fn capture_loop(
     cancel: &AtomicBool,
     policy: CapturePolicy,
     source: Option<Box<dyn CaptureSource>>,
+    options: DeviceOptions,
     #[cfg(test)] before_append: impl Fn() + Send,
 ) -> Result<(), String> {
     if cancel.load(Ordering::Acquire) {
         return Ok(());
     }
     let mut source: Box<dyn CaptureSource> = match source {
-        Some(source) => source,
+        Some(source) => {
+            if options.monitor {
+                crate::wireless::validate_link(source.link_type())?;
+            }
+            source
+        }
         None => {
+            if options.monitor {
+                crate::wireless::require_monitor(&config.interface)?;
+            }
             let mut handle = pcap::Capture::from_device(config.interface.as_str())
                 .map_err(|e| e.to_string())?
                 .promisc(false)
                 .snaplen(policy.snaplen as i32)
                 .buffer_size(policy.buffer_bytes as i32)
-                .timeout(10)
+                .timeout(options.read_timeout_ms)
                 .open()
                 .map_err(|e| e.to_string())?
                 .setnonblock()
                 .map_err(|e| e.to_string())?;
+            if options.monitor {
+                crate::wireless::validate_link(handle.get_datalink().0)?;
+                crate::wireless::require_monitor(&config.interface)?;
+            }
             if !config.filter.is_empty() {
                 handle
                     .filter(&config.filter, true)
@@ -555,6 +603,63 @@ mod tests {
     }
 
     #[test]
+    fn wireless_archive_drains_on_cancel_and_rejects_wrong_monitor_link() {
+        struct Synthetic(i32, Arc<AtomicBool>);
+        impl CaptureSource for Synthetic {
+            fn link_type(&self) -> i32 {
+                self.0
+            }
+            fn poll(&mut self) -> Result<CaptureEvent, String> {
+                self.1.store(true, Ordering::Release);
+                Ok(CaptureEvent::Record(CaptureRecord {
+                    link_type: self.0,
+                    ..record()
+                }))
+            }
+        }
+        let dir = tempfile::tempdir().unwrap();
+        for link in [1, 105, 127] {
+            let config = CaptureConfig {
+                interface: "synthetic".into(),
+                filter: String::new(),
+                output: dir.path().join(format!("{link}.pcapng")),
+            };
+            let cancel = Arc::new(AtomicBool::new(false));
+            let shared = Mutex::new(Shared::new());
+            let result = capture_loop(
+                &config,
+                &shared,
+                &cancel,
+                CapturePolicy {
+                    snaplen: 3,
+                    ..Default::default()
+                },
+                Some(Box::new(Synthetic(link, cancel.clone()))),
+                DeviceOptions {
+                    monitor: true,
+                    ..Default::default()
+                },
+                || {},
+            );
+            if link == 1 {
+                assert!(result.is_err());
+                assert!(!cancel.load(Ordering::Acquire));
+                assert!(!config.output.exists());
+                continue;
+            }
+            result.unwrap();
+            assert_eq!(shared.lock().unwrap().saved_packets, 1);
+            let mut reader = crate::archive::ArchiveReader::open(&config.output, 1).unwrap();
+            let item = reader.read(0).unwrap();
+            assert_eq!(
+                (item.link_type, item.original_length, item.captured_length),
+                (link, 100, 3)
+            );
+            assert_eq!(item.data, record().data);
+        }
+    }
+
+    #[test]
     fn stalled_writer_drains_in_order_after_backpressure() {
         struct Burst(u8);
         impl CaptureSource for Burst {
@@ -587,6 +692,7 @@ mod tests {
             &AtomicBool::new(false),
             policy,
             Some(Box::new(Burst(0))),
+            DeviceOptions::default(),
             || {
                 let deadline = Instant::now() + Duration::from_secs(5);
                 while {

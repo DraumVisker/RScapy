@@ -230,7 +230,24 @@ print(frame.show());
 
 Link type `105` begins at `dot11`; `127` begins at `radiotap`. A capture made through a Wi-Fi adapter may still contain Ethernet records, in which case the missing radio headers cannot be recovered from those bytes.
 
-The decoder reads selected RadioTap v0 fields with alignment and extended presence maps, separates an advertised FCS trailer, and handles selected MAC/control layouts, three or four addresses, QoS and optional HT control. Beacon and probe response fixed parameters can lead to repeated `dot11elt` layers. An extracted FCS is not proof of integrity. Protected payloads remain opaque. This is **partial decoding**, not Wi-Fi construction, decryption or complete 802.11 coverage. Use the [Wi-Fi regression vectors](../crates/rscapy-packet/tests/wifi_tests.rs) to check offsets and malformed input.
+**Unreleased passive decoder:** Four association and reassociation codecs bring the standard registry to 28 entries (24 in 1.2.0). Requests expose capabilities and listen interval; reassociation requests also identify the current AP. Responses expose status, the raw association word (`AID_raw`) and the masked ID (`AID`).
+
+Probe requests have no fixed parameters: `dot11elt` layers follow `dot11` directly. Beacons and probe responses carry a timestamp, beacon interval and capabilities before their elements. Inspect repeated elements for SSID, encoded rates, DS channel, vendor OUI or extension ID. Unknown element bytes remain available in `info`.
+
+RadioTap v0 decoding accounts for alignment and extended presence maps. It exposes selected timestamps, signal, noise, antenna, rate and frequency fields. `Channel` is derived only for recognized frequencies. The decoder preserves uninterpreted radio argument tails in `notdecoded`. Inspection maps the advertised FCS to the last four bytes, not the radio header. `BadFCS` reports a capture flag; the decoder does not recompute the CRC.
+
+### Synthetic offline comparison
+
+TShark 5.0.1, tcpdump 4.99.7 and Scapy CLI 2.8.0 identified the same six synthetic management frames as RScapy: association, reassociation and probe requests and responses. The [Wi-Fi regression vectors](../crates/rscapy-packet/tests/wifi_tests.rs) use equivalent bytes and check field positions and malformed input.
+
+| Fixture field | RScapy | External observation |
+| --- | --- | --- |
+| Rate | `12` in 500 kbit/s units | All three tools: 6 Mb/s |
+| Frequency, signal, antenna | 2412 MHz, −40 dBm, antenna 2 | TShark and tcpdump: same values |
+| Association response bytes `07 c0` | `AID_raw = 0xc007`, `AID = 7` | TShark and tcpdump: ID 7 |
+| Captured FCS | `0x12345678` | TShark: `0x12345678`; Scapy: `305419896` |
+
+These comparisons cover only the six synthetic frames. Selected control and data layouts support three or four addresses where applicable, QoS and optional HT control. Protected payloads remain opaque. Wi-Fi encoding, decryption and complete 802.11 coverage are not supported. No live hardware was tested.
 
 ## Use the Rust SDK
 
@@ -380,3 +397,18 @@ cargo run --locked --quiet -p rscapy-script --example command_inventory > target
 Work as a regular user. Offline analysis does not require network authorization. Use only authorized data, treat captures as sensitive, review scripts before running them and never commit private traffic or credentials. Resource limits do not make untrusted scripts safe. Live backends have separate OS and application permissions. Hiding or pausing a dashboard does **not** stop capture; Ctrl+X stops it. See [workspace and capture operations](USER_GUIDE.md) and [security reporting](SECURITY.md).
 
 For releases, follow the [1.0 plan](development/V1_RELEASE_PLAN.md). A successful build, a GitHub prerelease, a stable API promise and crates.io distribution are four different decisions.
+
+## Workspace configuration and passive wireless inventory (development)
+
+Use `rscapy conf`, `rscapy conf help snaplen`, `rscapy conf search capture` and `rscapy conf profiles` to inspect settings. `rscapy conf switch lab` selects or creates a profile and `rscapy conf set snaplen 4096` persists a change. The separate `--profile PATH` option loads protocol definitions. In Dracula, **Alt+C** opens [settings](KEYBOARD_SHORTCUTS.md#workspace-settings-and-numbered-keys).
+
+```rhai
+print(conf.help("snaplen"));
+conf.snaplen = 4096;
+print(conf.diff());
+conf.save();
+```
+
+The CLI and interactive runtime use `rscapy/config.toml` under an absolute `XDG_CONFIG_HOME`, otherwise `~/.config`. Without either absolute home, startup settings are temporary and saving fails. A default embedded script engine uses an in-memory store. Keep the directory private: settings can include interface names and filters. Files are limited to 64 KiB and 32 profiles. Save explicitly unless autosave is enabled. Resolve writer conflicts before retrying. `conf.monitor` is session-only. Settings never grant network permission.
+
+`rscapy wireless-info` reports local inventory on Linux, not a scan of nearby networks. `monitor-capture --authorized IFACE COUNT NEW.pcapng` is an experimental CLI subcommand for a designated, already configured monitor interface in an authorized lab only. It requires capture permission and a supported 802.11 or Radiotap link. It does not configure the adapter. Hardware acceptance remains pending. Offline fixtures do not establish live reliability.

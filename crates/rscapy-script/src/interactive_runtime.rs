@@ -9,7 +9,8 @@ pub use crate::analyzer;
 
 pub const MAX_OUTPUT: usize = 262_144;
 pub const MAX_SOURCE: usize = 65_536;
-pub const MAX_HISTORY: usize = 64;
+/// Default history size; the active limit comes from `conf.history_limit`.
+pub const MAX_HISTORY: usize = 100;
 
 #[derive(Debug, Clone)]
 pub struct Submission {
@@ -67,6 +68,7 @@ fn emit(buffer: &Arc<Mutex<OutputBuffer>>, value: &str) {
 }
 
 pub struct InteractiveRuntime {
+    config: crate::config::Config,
     engine: Engine,
     budget: crate::sandbox::SubmissionBudget,
     scope: Scope<'static>,
@@ -84,7 +86,17 @@ impl Default for InteractiveRuntime {
 }
 
 impl InteractiveRuntime {
+    /// Load the user's startup configuration. For isolation, inject `Config::default()`.
     pub fn new() -> Self {
+        Self::with_config(crate::config::Config::startup())
+    }
+
+    pub fn config(&self) -> crate::config::Config {
+        self.config.clone()
+    }
+
+    /// Settings may be shared, but every runtime starts with fresh permissions.
+    pub fn with_config(config: crate::config::Config) -> Self {
         let mut engine = Engine::new();
 
         let budget = crate::sandbox::SubmissionBudget::install(&mut engine);
@@ -100,9 +112,12 @@ impl InteractiveRuntime {
 
         network_api::register_live(&mut engine, permission.clone());
 
-        let capture_jobs = crate::capture_jobs_api::CaptureController::default();
+        let capture_jobs = crate::capture_jobs_api::CaptureController::with_config(config.clone());
 
         crate::capture_jobs_api::register(&mut engine, permission.clone(), capture_jobs.clone());
+
+        let scope = crate::config_api::register(&mut engine, config.clone());
+        crate::capture_api::register_configured(&mut engine, permission.clone(), config.clone());
 
         let output = Arc::new(Mutex::new(OutputBuffer::default()));
 
@@ -121,7 +136,8 @@ impl InteractiveRuntime {
         Self {
             engine,
             budget,
-            scope: Scope::new(),
+            scope,
+            config,
             output,
             history: Vec::new(),
             permission,
@@ -194,7 +210,7 @@ impl InteractiveRuntime {
                 if value.is_unit() {
                     String::new()
                 } else {
-                    value.to_string()
+                    crate::config_api::display(value).to_string()
                 },
             ),
 
@@ -217,11 +233,12 @@ impl InteractiveRuntime {
             success,
         };
 
-        if self.history.len() >= MAX_HISTORY {
-            self.history.remove(0);
+        let limit = self.config.snapshot().history_limit;
+        if limit != 0 {
+            self.history.push(submission.clone());
         }
-
-        self.history.push(submission.clone());
+        self.history
+            .drain(..self.history.len().saturating_sub(limit));
 
         submission
     }
@@ -231,9 +248,11 @@ impl InteractiveRuntime {
     }
 
     pub fn complete(&self, prefix: &str) -> Vec<String> {
-        api_inventory::registry()
+        let mut names = api_inventory::registry()
             .map(|registry| registry.complete(prefix))
-            .unwrap_or_default()
+            .unwrap_or_default();
+        crate::config_api::complete(prefix, &mut names);
+        names
     }
 
     pub fn inspection_target(&self) -> String {
@@ -300,6 +319,11 @@ impl InteractiveRuntime {
     }
 
     pub fn graph_preview(&self, mode: &str) -> Result<String, String> {
+        self.graph_export(mode, "text")
+    }
+
+    /// Render the same inspection target and collection as the graph panel, without running a script.
+    pub fn graph_export(&self, mode: &str, format: &str) -> Result<String, String> {
         use crate::packet_list::NativePacketList;
         use rscapy_pcap::collection::CaptureCollection;
         let selected = self
@@ -308,7 +332,7 @@ impl InteractiveRuntime {
         if mode == "layers"
             && let Some(packet) = &selected
         {
-            return packet.graph("text");
+            return packet.graph(format);
         }
         let list = if let Some(list) = self.scope.get_value::<NativePacketList>("packets") {
             list
@@ -322,9 +346,9 @@ impl InteractiveRuntime {
             return Err("Assign a PacketList to packets, a capture to capture, or a packet to pkt, then press F5.".into());
         };
         if mode == "layers" {
-            return list.get(0)?.graph("text");
+            return list.get(0)?.graph(format);
         }
-        list.chart(mode, "", "text")
+        list.chart(mode, "", format)
     }
 
     pub fn inspect(&self, variable: &str) -> Result<String, String> {

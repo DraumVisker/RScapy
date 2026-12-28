@@ -284,3 +284,54 @@ fn raw_dissection_never_substitutes_a_stale_packet() {
         assert_eq!(rt.hex("pkt").unwrap(), before);
     }
 }
+
+#[test]
+fn capture_defaults_respect_explicit_edits_and_never_fall_back_to_another_device() {
+    let mut d = Dashboard {
+        devices: vec!["eth0".into(), "mon0".into()],
+        ..Default::default()
+    };
+    assert!(d.apply_defaults("missing", "tcp"));
+    assert!(d.devices.get(d.device).is_none());
+    assert!(d.apply_defaults("mon0", "udp"));
+    assert_eq!(d.device, 1);
+    assert_eq!(d.filter, "udp");
+    d.device_edited = true;
+    d.filter_edited = true;
+    d.filter.clear();
+    assert!(!d.apply_defaults("eth0", "tcp"));
+    assert_eq!(d.device, 1);
+    assert!(d.filter.is_empty());
+}
+
+#[test]
+fn new_dashboard_capture_consumes_one_grant_without_opening_an_invalid_device() {
+    let config = rscapy_script::config::Config::default();
+    assert!(config.set("iface", "invalid-device-name-over-15").is_err());
+    config.set("iface", "fixture0").unwrap();
+    config.set("filter", "udp").unwrap();
+    config.set("monitor", "true").unwrap();
+    let mut runtime = InteractiveRuntime::with_config(config);
+    let mut d = Dashboard {
+        visible: true,
+        settings: true,
+        devices: vec!["other".into(), "fixture0".into()],
+        output: "unused.pcapng".into(),
+        ..Default::default()
+    };
+    assert!(d.start(&mut runtime).is_err());
+    d.input(
+        KeyEvent::new(KeyCode::F(12), KeyModifiers::NONE),
+        &mut runtime,
+    );
+    assert!(runtime.network_armed());
+    assert_eq!(d.device, 1);
+    assert_eq!(d.filter, "udp");
+    // Simulate an invalid manual selection after applying valid defaults.
+    d.device_edited = true;
+    d.devices[1] = "invalid-device-name-over-15".into();
+    assert_eq!(d.start(&mut runtime).unwrap_err(), "Invalid interface");
+    assert!(!runtime.network_armed());
+    assert!(d.capture.is_none());
+    assert!(d.start(&mut runtime).unwrap_err().contains("F12"));
+}

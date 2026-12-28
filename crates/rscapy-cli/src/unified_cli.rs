@@ -5,6 +5,12 @@ use rscapy_packet::{
 
 pub fn execute(args: &[String]) -> Result<(), String> {
     match args.first().map(String::as_str) {
+        Some("conf") => preferences(&args[1..]),
+        Some("wireless-info") if args.len() == 1 => {
+            println!("{}", rscapy_pcap::wireless::summary());
+            Ok(())
+        }
+        Some("monitor-capture") => monitor_capture(&args[1..]),
         Some("protocol-info") => {
             let [_, name] = args else {
                 return Err("Usage: protocol-info NAME".into());
@@ -71,6 +77,14 @@ pub fn execute(args: &[String]) -> Result<(), String> {
 
         Some("unified-help") => {
             println!("protocol-list");
+            println!(
+                "conf [KEY | help KEY | search TEXT | diff | profiles | switch PROFILE | set KEY VALUE | reset]"
+            );
+            println!("wireless-info (local observations only)");
+            println!(
+                "monitor-capture --authorized IFACE COUNT NEW.pcapng (existing monitor interface only)"
+            );
+
             println!("protocol-info NAME");
             println!("script-eval [--scapy-views] SCRIPT");
             println!("--scapy-views  Open Dracula with Scapy-style script views");
@@ -391,16 +405,107 @@ pub fn native_script(args: &[String]) -> Result<(), String> {
         return Err("Script size limit exceeded".into());
     }
 
+    let config = rscapy_script::config::Config::startup();
     let mut runtime = if scapy {
-        rscapy_script::evaluator::ScriptEngine::with_scapy_views()
+        rscapy_script::evaluator::ScriptEngine::with_scapy_config(config)
     } else {
-        rscapy_script::evaluator::ScriptEngine::new()
+        rscapy_script::evaluator::ScriptEngine::with_config(config)
     };
 
     let result = runtime.eval(source).map_err(|error| error.to_string())?;
 
     println!("{result}");
 
+    Ok(())
+}
+
+fn preferences(args: &[String]) -> Result<(), String> {
+    let config = rscapy_script::config::Config::startup();
+    let warning = config.warning();
+    if !warning.is_empty() {
+        eprintln!("Configuration: {warning}");
+    }
+    let output = match args {
+        [] => config.describe(),
+        [op] if op == "diff" => config.diff(),
+        [op] if op == "profiles" => config.profiles().join("\n"),
+        [op, key] if op == "help" => config.help(key),
+        [op, term] if op == "search" => config.search(term),
+        [op] if op == "reset" => {
+            config.reset()?;
+            config.save()?;
+            config.describe()
+        }
+        [op, name] if op == "switch" => {
+            config.switch(name)?;
+            config.save()?;
+            config.profile()
+        }
+        [op, key, value] if op == "set" => {
+            if key == "monitor" {
+                return Err("monitor is session-only; use an explicitly authorized capture".into());
+            }
+            config.set(key, value)?;
+            if config.dirty() {
+                config.save()?;
+            }
+            config.help(key)
+        }
+        [key] => match rscapy_script::config_catalog::get(key) {
+            Some(value) => value,
+            None => config.get(key)?,
+        },
+        _ => return Err("Invalid conf arguments; see unified-help".into()),
+    };
+    println!("{output}");
+    Ok(())
+}
+
+fn monitor_capture(args: &[String]) -> Result<(), String> {
+    use std::{path::Path, sync::atomic::AtomicBool};
+    let [flag, iface, count, file] = args else {
+        return Err("Expected monitor-capture --authorized IFACE COUNT NEW.pcap[ng]".into());
+    };
+    if flag != "--authorized" {
+        return Err("Explicit capture authorization required".into());
+    }
+    let path = Path::new(file);
+    if path.try_exists().map_err(|e| e.to_string())? {
+        return Err("Output already exists".into());
+    }
+    let ng = match path.extension().and_then(|e| e.to_str()) {
+        Some("pcapng") => true,
+        Some("pcap") => false,
+        _ => return Err("Expected .pcap or .pcapng".into()),
+    };
+    let config = rscapy_script::config::Config::startup();
+    if !config.warning().is_empty() {
+        return Err(config.warning());
+    }
+    let settings = config.snapshot();
+    let result = rscapy_pcap::live::capture_configured(
+        iface,
+        &settings.filter,
+        count.parse().map_err(|_| "Invalid count")?,
+        settings.timeout_ms,
+        &AtomicBool::new(false),
+        settings.snaplen,
+        true,
+    )?;
+    if result.capture.is_empty() {
+        return Err(format!("{:?}: no frames; no output written", result.end));
+    }
+    if ng {
+        result.capture.write_pcapng(path)?
+    } else {
+        result.capture.write_pcap(path)?
+    }
+    println!(
+        "{:?}: {} records, DLT {}",
+        result.end,
+        result.capture.len(),
+        result.capture.records()[0].link_type
+    );
     Ok(())
 }
 

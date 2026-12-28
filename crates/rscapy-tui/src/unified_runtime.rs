@@ -1,3 +1,27 @@
+use crossterm::event::KeyEvent;
+mod config_panel;
+pub(crate) mod export;
+
+fn numbered(key: KeyEvent) -> KeyEvent {
+    if key.modifiers != KeyModifiers::CONTROL {
+        return key;
+    }
+    let alt = |c| KeyEvent::new(KeyCode::Char(c), KeyModifiers::ALT);
+    match key.code {
+        KeyCode::Char('1') => alt('c'),
+        KeyCode::Char('2') => alt('g'),
+        KeyCode::Char('3') => alt('d'),
+        KeyCode::Char('4') => KeyEvent::new(
+            KeyCode::Char('c'),
+            KeyModifiers::CONTROL | KeyModifiers::SHIFT,
+        ),
+        KeyCode::Char(c @ '5'..='9') => {
+            KeyEvent::new(KeyCode::F(c as u8 - b'0'), KeyModifiers::NONE)
+        }
+        _ => key,
+    }
+}
+
 use std::io;
 
 use crossterm::event::{DisableMouseCapture, EnableMouseCapture, MouseEventKind};
@@ -54,6 +78,7 @@ impl EditorMode {
 }
 
 pub struct UnifiedApp {
+    config_panel: Option<config_panel::Panel>,
     editor_mode: EditorMode,
     runtime: InteractiveRuntime,
     editor: TextArea<'static>,
@@ -97,6 +122,7 @@ impl UnifiedApp {
         Self {
             runtime,
             editor,
+            config_panel: None,
             editor_mode: EditorMode::Plain,
             output: String::new(),
             view: View::Editor,
@@ -212,10 +238,30 @@ impl UnifiedApp {
         self.capture_index = 0;
         self.palette = false;
 
-        self.status = if result.success {
-            "Execution completed".into()
+        let settings = self.runtime.config().snapshot();
+        let outcome = if result.success {
+            "Execution completed"
         } else {
-            "Execution failed".into()
+            "Execution failed"
+        };
+        self.status = match settings.verbose {
+            0 if result.success => String::new(),
+            0 | 1 => outcome.into(),
+            level => {
+                let mut status = format!(
+                    "{outcome} | {} B in, {} B out",
+                    source.len(),
+                    self.output.len()
+                );
+                if level == 3 {
+                    status.push_str(&format!(
+                        " | history {}/{}",
+                        self.runtime.history().len(),
+                        settings.history_limit
+                    ));
+                }
+                status
+            }
         };
 
         self.history_index = None;
@@ -278,6 +324,14 @@ impl UnifiedApp {
             .next()
             .unwrap_or_default();
 
+        let before = &prefix[..prefix.len() - token.len()];
+        let token = if let Some(left) = before.strip_suffix("conf.")
+            && !left.ends_with(|c: char| c.is_alphanumeric() || matches!(c, '_' | '.'))
+        {
+            &prefix[left.len()..]
+        } else {
+            token
+        };
         let candidates = self.runtime.complete(token);
 
         if candidates.is_empty() {
@@ -776,6 +830,24 @@ impl UnifiedApp {
     }
 }
 
+// Apply after every workspace, overlay and popup has drawn, before terminal diffing.
+fn finish_frame(frame: &mut ratatui::Frame, monochrome: bool) {
+    use ratatui::style::{Color, Modifier};
+    if !monochrome {
+        return;
+    }
+    for cell in &mut frame.buffer_mut().content {
+        match cell.bg {
+            Color::Reset | dracula::BACKGROUND | dracula::SURFACE | dracula::CHROME => {}
+            dracula::CURRENT_LINE => cell.modifier.insert(Modifier::UNDERLINED),
+            _ => cell.modifier.insert(Modifier::REVERSED),
+        }
+        cell.fg = Color::Reset;
+        cell.bg = Color::Reset;
+        cell.underline_color = Color::Reset;
+    }
+}
+
 struct TerminalGuard;
 
 impl Drop for TerminalGuard {
@@ -811,203 +883,220 @@ fn launch_app(mut app: UnifiedApp) -> Result<(), String> {
 
     let mut live = crate::live_dashboard::Dashboard::default();
     let mut graph: Option<GraphPanel> = None;
+    let mut export: Option<export::Dialog> = None;
     let mut dissection: Option<DissectionPanel> = None;
 
     loop {
         live.tick();
+        let monochrome = app.runtime.config().snapshot().theme == "monochrome";
         terminal
             .draw(|frame| {
-                let area = frame.area();
+                let mut render = |frame: &mut ratatui::Frame| {
+                    let area = frame.area();
 
-                if let Some(panel) = &mut dissection {
-                    panel.render(frame);
-                    return;
-                }
+                    if let Some(dialog) = &export {
+                        dialog.draw(frame);
+                        return;
+                    }
+                    if let Some(panel) = &mut dissection {
+                        panel.render(frame);
+                        return;
+                    }
 
-                if let Some(panel) = &mut graph {
-                    panel.render(frame);
-                    return;
-                }
+                    if let Some(panel) = &mut graph {
+                        panel.render(frame);
+                        return;
+                    }
 
-                if live.visible {
-                    live.render(frame, app.runtime.network_armed());
+                    if live.visible {
+                        live.render(frame, app.runtime.network_armed());
 
-                    return;
-                }
+                        return;
+                    }
 
-                frame.render_widget(Block::default().style(dracula::base()), area);
+                    if let Some(panel) = &mut app.config_panel {
+                        panel.render(frame, app.runtime.network_armed());
+                        return;
+                    }
 
-                let sections = Layout::default()
-                    .direction(Direction::Vertical)
-                    .constraints([
-                        Constraint::Length(1),
-                        Constraint::Length(2),
-                        Constraint::Min(6),
-                        Constraint::Length(1),
-                        Constraint::Length(1),
-                    ])
-                    .split(area);
+                    frame.render_widget(Block::default().style(dracula::base()), area);
 
-                professional_ui::render_header(
-                    frame,
-                    sections[0],
-                    app.runtime.network_armed(),
-                    env!("CARGO_PKG_VERSION"),
-                    &app.inspection_target(),
-                );
+                    let sections = Layout::default()
+                        .direction(Direction::Vertical)
+                        .constraints([
+                            Constraint::Length(1),
+                            Constraint::Length(2),
+                            Constraint::Min(6),
+                            Constraint::Length(1),
+                            Constraint::Length(1),
+                        ])
+                        .split(area);
 
-                app.navigation = professional_ui::render_navigation(
-                    frame,
-                    sections[1],
-                    app.active_navigation(),
-                    true,
-                );
+                    professional_ui::render_header(
+                        frame,
+                        sections[0],
+                        app.runtime.network_armed(),
+                        env!("CARGO_PKG_VERSION"),
+                        &app.inspection_target(),
+                    );
 
-                let body = Layout::default()
-                    .direction(Direction::Horizontal)
-                    .constraints([
-                        Constraint::Percentage(app.layout.horizontal()),
-                        Constraint::Percentage(100 - app.layout.horizontal()),
-                    ])
-                    .split(sections[2]);
+                    app.navigation = professional_ui::render_navigation(
+                        frame,
+                        sections[1],
+                        app.active_navigation(),
+                        true,
+                    );
 
-                let left = Layout::default()
-                    .direction(Direction::Vertical)
-                    .constraints([
-                        Constraint::Percentage(app.layout.vertical()),
-                        Constraint::Percentage(100 - app.layout.vertical()),
-                    ])
-                    .split(body[0]);
+                    let body = Layout::default()
+                        .direction(Direction::Horizontal)
+                        .constraints([
+                            Constraint::Percentage(app.layout.horizontal()),
+                            Constraint::Percentage(100 - app.layout.horizontal()),
+                        ])
+                        .split(sections[2]);
 
-                let right = Layout::default()
-                    .direction(Direction::Vertical)
-                    .constraints([
-                        Constraint::Percentage(app.layout.vertical()),
-                        Constraint::Percentage(100 - app.layout.vertical()),
-                    ])
-                    .split(body[1]);
+                    let left = Layout::default()
+                        .direction(Direction::Vertical)
+                        .constraints([
+                            Constraint::Percentage(app.layout.vertical()),
+                            Constraint::Percentage(100 - app.layout.vertical()),
+                        ])
+                        .split(body[0]);
 
-                app.editor.set_block(dracula::panel(
-                    app.editor_mode.title(),
-                    if app.focus == 0 {
-                        dracula::PURPLE
+                    let right = Layout::default()
+                        .direction(Direction::Vertical)
+                        .constraints([
+                            Constraint::Percentage(app.layout.vertical()),
+                            Constraint::Percentage(100 - app.layout.vertical()),
+                        ])
+                        .split(body[1]);
+
+                    app.editor.set_block(dracula::panel(
+                        app.editor_mode.title(),
+                        if app.focus == 0 {
+                            dracula::PURPLE
+                        } else {
+                            dracula::BORDER
+                        },
+                    ));
+
+                    frame.render_widget(&app.editor, left[0]);
+
+                    let editor_area = app
+                        .editor
+                        .block()
+                        .map_or(left[0], |block| block.inner(left[0]));
+
+                    crate::syntax::highlight_editor(
+                        frame.buffer_mut(),
+                        editor_area,
+                        app.editor.lines(),
+                    );
+
+                    app.panels = [left[0], left[1], right[0], right[1]];
+
+                    scroll_engine::editor_scrollbar(frame, left[0], app.editor.lines().len());
+
+                    let output = app.selected_output();
+
+                    let slot = app.output_slot();
+
+                    let output_title = match app.view {
+                        View::Editor | View::Console => " Console ",
+                        View::History => " History ",
+                        View::Help => " API Help ",
+                        View::Capture => " Capture Collection ",
+                    };
+
+                    scroll_engine::render_panel(
+                        frame,
+                        left[1],
+                        output_title,
+                        &output,
+                        &mut app.scrolls[slot],
+                        scroll_engine::PanelStyle {
+                            focused: app.focus == 1,
+                            normal: dracula::PINK,
+                            highlight_source: app.view == View::History,
+                        },
+                    );
+
+                    let inspector = if app.layer_hex {
+                        format!(
+                            "{}{}{}",
+                            app.runtime
+                                .inspected_layer(app.layer_index)
+                                .unwrap_or_else(|error| error),
+                            char::from(10),
+                            app.inspector(),
+                        )
                     } else {
-                        dracula::BORDER
-                    },
-                ));
+                        app.inspector()
+                    };
 
-                frame.render_widget(&app.editor, left[0]);
+                    scroll_engine::render_panel(
+                        frame,
+                        right[0],
+                        " Packet Inspector ",
+                        &inspector,
+                        &mut app.scrolls[3],
+                        scroll_engine::PanelStyle {
+                            focused: app.focus == 2,
+                            normal: dracula::CYAN,
+                            highlight_source: false,
+                        },
+                    );
 
-                let editor_area = app
-                    .editor
-                    .block()
-                    .map_or(left[0], |block| block.inner(left[0]));
+                    let hex = app.hex();
 
-                crate::syntax::highlight_editor(
-                    frame.buffer_mut(),
-                    editor_area,
-                    app.editor.lines(),
-                );
+                    let ranges = app.protocol_ranges();
 
-                app.panels = [left[0], left[1], right[0], right[1]];
+                    scroll_engine::render_panel_with_ranges(
+                        frame,
+                        right[1],
+                        " Hex Glance ",
+                        &hex,
+                        &mut app.scrolls[4],
+                        scroll_engine::PanelStyle {
+                            focused: app.focus == 3,
+                            normal: dracula::GREEN,
+                            highlight_source: false,
+                        },
+                        &ranges,
+                    );
 
-                scroll_engine::editor_scrollbar(frame, left[0], app.editor.lines().len());
+                    professional_ui::render_status(
+                        frame,
+                        sections[3],
+                        &if live.capture.is_some() {
+                            live.status()
+                        } else {
+                            app.status.clone()
+                        },
+                        app.focus_name(),
+                        app.runtime.network_armed(),
+                    );
 
-                let output = app.selected_output();
-
-                let slot = app.output_slot();
-
-                let output_title = match app.view {
-                    View::Editor | View::Console => " Console ",
-                    View::History => " History ",
-                    View::Help => " API Help ",
-                    View::Capture => " Capture Collection ",
-                };
-
-                scroll_engine::render_panel(
-                    frame,
-                    left[1],
-                    output_title,
-                    &output,
-                    &mut app.scrolls[slot],
-                    scroll_engine::PanelStyle {
-                        focused: app.focus == 1,
-                        normal: dracula::PINK,
-                        highlight_source: app.view == View::History,
-                    },
-                );
-
-                let inspector = if app.layer_hex {
-                    format!(
-                        "{}{}{}",
-                        app.runtime
-                            .inspected_layer(app.layer_index)
-                            .unwrap_or_else(|error| error),
-                        char::from(10),
-                        app.inspector(),
-                    )
-                } else {
-                    app.inspector()
-                };
-
-                scroll_engine::render_panel(
-                    frame,
-                    right[0],
-                    " Packet Inspector ",
-                    &inspector,
-                    &mut app.scrolls[3],
-                    scroll_engine::PanelStyle {
-                        focused: app.focus == 2,
-                        normal: dracula::CYAN,
-                        highlight_source: false,
-                    },
-                );
-
-                let hex = app.hex();
-
-                let ranges = app.protocol_ranges();
-
-                scroll_engine::render_panel_with_ranges(
-                    frame,
-                    right[1],
-                    " Hex Glance ",
-                    &hex,
-                    &mut app.scrolls[4],
-                    scroll_engine::PanelStyle {
-                        focused: app.focus == 3,
-                        normal: dracula::GREEN,
-                        highlight_source: false,
-                    },
-                    &ranges,
-                );
-
-                professional_ui::render_status(
-                    frame,
-                    sections[3],
-                    &if live.capture.is_some() {
-                        live.status()
-                    } else {
-                        app.status.clone()
-                    },
-                    app.focus_name(),
-                    app.runtime.network_armed(),
-                );
-
-                let [graphs, shortcuts] =
-                    Layout::horizontal([Constraint::Length(29), Constraint::Min(0)])
-                        .areas(sections[4]);
-                frame.render_widget(
-                    ratatui::widgets::Paragraph::new(" Alt+G Graphs | Alt+D Fields ")
+                    let [graphs, shortcuts] =
+                        Layout::horizontal([Constraint::Length(44), Constraint::Min(0)])
+                            .areas(sections[4]);
+                    frame.render_widget(
+                        ratatui::widgets::Paragraph::new(
+                            " Ctrl+1 Config  2 Graphs  3 Fields  4 Live ",
+                        )
                         .style(dracula::chrome().fg(dracula::CYAN)),
-                    graphs,
-                );
-                professional_ui::render_shortcuts(frame, shortcuts, true);
+                        graphs,
+                    );
+                    professional_ui::render_shortcuts(frame, shortcuts, true);
 
-                if let Some(popup) = &app.command_popup {
-                    crate::advanced_workspace::render_popup(frame, " Command Palette ", popup);
-                } else if let Some(popup) = &app.completion_popup {
-                    crate::advanced_workspace::render_popup(frame, " API Completion ", popup);
-                }
+                    if let Some(popup) = &app.command_popup {
+                        crate::advanced_workspace::render_popup(frame, " Command Palette ", popup);
+                    } else if let Some(popup) = &app.completion_popup {
+                        crate::advanced_workspace::render_popup(frame, " API Completion ", popup);
+                    }
+                };
+                render(frame);
+                finish_frame(frame, monochrome);
             })
             .map_err(|error| error.to_string())?;
 
@@ -1024,6 +1113,9 @@ fn launch_app(mut app: UnifiedApp) -> Result<(), String> {
         let input = event::read().map_err(|error| error.to_string())?;
 
         if let Event::Mouse(mouse) = &input {
+            if export.is_some() {
+                continue;
+            }
             if let Some(panel) = &mut dissection {
                 panel.mouse(*mouse);
                 continue;
@@ -1036,7 +1128,10 @@ fn launch_app(mut app: UnifiedApp) -> Result<(), String> {
             if live.visible {
                 continue;
             }
-            if app.command_popup.is_some() || app.completion_popup.is_some() {
+            if app.config_panel.is_some()
+                || app.command_popup.is_some()
+                || app.completion_popup.is_some()
+            {
                 continue;
             }
             if matches!(
@@ -1136,6 +1231,53 @@ fn launch_app(mut app: UnifiedApp) -> Result<(), String> {
                 && live.active()
             {
                 live.stop();
+                continue;
+            }
+
+            if key.code != KeyCode::F(10) {
+                if let Some(dialog) = &mut export {
+                    if !dialog.key(key, |format| {
+                        if let Some(panel) = &dissection {
+                            return panel.snapshot(format);
+                        }
+                        let mode = graph
+                            .as_ref()
+                            .and_then(GraphPanel::mode)
+                            .ok_or("No chart selected")?;
+                        app.runtime
+                            .graph_export(mode, format)
+                            .map(String::into_bytes)
+                    }) {
+                        export = None;
+                    }
+                    continue;
+                }
+                if key.code == KeyCode::Char('x') && key.modifiers.is_empty() {
+                    if dissection.as_ref().is_some_and(DissectionPanel::can_export) {
+                        export = Some(export::Dialog::new(&["svg", "png"]));
+                        continue;
+                    }
+                    if let Some(mode) = graph.as_ref().and_then(GraphPanel::mode) {
+                        export = Some(export::Dialog::new(match mode {
+                            "layers" | "conversations" | "afterglow" => &["svg", "dot"],
+                            _ => &["svg"],
+                        }));
+                        continue;
+                    }
+                }
+            }
+            let key = if !live.visible
+                && dissection.is_none()
+                && graph.is_none()
+                && app.config_panel.is_none()
+                && app.command_popup.is_none()
+                && app.completion_popup.is_none()
+            {
+                numbered(key)
+            } else {
+                key
+            };
+            if !live.visible && dissection.is_none() && graph.is_none() && app.config_key(key) {
                 continue;
             }
 
@@ -1474,9 +1616,72 @@ fn launch_app(mut app: UnifiedApp) -> Result<(), String> {
 
 #[cfg(test)]
 mod advanced_workspace_integration_tests {
+    #[test]
+    fn numbered_keys_leave_plain_digits_and_network_gate_alone() {
+        for c in '1'..='9' {
+            let plain = KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE);
+            assert_eq!(numbered(plain), plain);
+            let mapped = numbered(KeyEvent::new(KeyCode::Char(c), KeyModifiers::CONTROL));
+            assert_ne!(mapped.code, KeyCode::F(12));
+            assert_ne!(mapped.code, plain.code);
+        }
+    }
 
     use super::*;
     use crossterm::event::KeyEvent;
+
+    #[test]
+    fn submission_detail_never_suppresses_errors_or_output() {
+        let mut app = UnifiedApp::with_runtime(InteractiveRuntime::with_config(Default::default()));
+        app.replace_source("42");
+        app.execute();
+        assert_eq!(app.status, "Execution completed");
+        for level in 0..=3 {
+            app.replace_source(&format!("conf.verbose = {level}; 42"));
+            app.execute();
+            assert_eq!(app.output().trim(), "42");
+            assert_eq!(app.status.is_empty(), level == 0);
+            assert_eq!(app.status.contains("B in"), level >= 2);
+            assert_eq!(app.status.contains("history "), level == 3);
+            app.replace_source("throw \"visible error\";");
+            app.execute();
+            assert!(app.status.starts_with("Execution failed"));
+            assert!(app.output().contains("visible error"));
+        }
+    }
+
+    #[test]
+    fn final_frame_preserves_cursor_and_text_when_switching_themes() {
+        use ratatui::style::{Color, Modifier};
+        let mut terminal =
+            ratatui::Terminal::new(ratatui::backend::TestBackend::new(2, 1)).unwrap();
+        for mono in [false, true, false] {
+            terminal
+                .draw(|frame| {
+                    let cell = &mut frame.buffer_mut()[(0, 0)];
+                    cell.set_symbol("x")
+                        .set_fg(dracula::GREEN)
+                        .set_bg(dracula::PURPLE);
+                    cell.underline_color = dracula::RED;
+                    cell.modifier.insert(Modifier::BOLD);
+                    finish_frame(frame, mono);
+                })
+                .unwrap();
+            let cell = &terminal.backend().buffer()[(0, 0)];
+            assert_eq!(cell.symbol(), "x");
+            assert!(cell.modifier.contains(Modifier::BOLD));
+            assert_eq!(cell.modifier.contains(Modifier::REVERSED), mono);
+            let colors = [cell.fg, cell.bg, cell.underline_color];
+            assert_eq!(
+                colors,
+                if mono {
+                    [Color::Reset; 3]
+                } else {
+                    [dracula::GREEN, dracula::PURPLE, dracula::RED]
+                }
+            );
+        }
+    }
 
     #[test]
     fn scapy_workspace_keeps_native_inspection_and_permissions() {

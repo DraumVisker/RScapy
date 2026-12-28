@@ -1217,7 +1217,7 @@ const APIS: &[Entry] = &[
         Capture,
         Implemented,
         NetworkCapture,
-        "sniff(iface, filter, count, timeout_ms) | sniff(#{offline: source, ...}) | sniff(packet_or_list_or_capture [, count])",
+        "sniff(iface, filter, count, timeout_ms) | sniff(count) | sniff(#{offline: source, ...}) | sniff(packet_or_list_or_capture [, count])",
         "CaptureCollection",
         "Live capture requires permission, 1..32 records and 1..2000 ms. Offline maps also accept files, arrays and callbacks. Offline forms never select an interface.",
     ),

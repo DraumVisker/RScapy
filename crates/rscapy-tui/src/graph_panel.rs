@@ -36,6 +36,9 @@ pub(crate) struct GraphPanel {
 }
 
 impl GraphPanel {
+    pub(crate) fn mode(&self) -> Option<&'static str> {
+        (!self.failed).then_some(MODES[self.mode])
+    }
     pub fn toggle(key: KeyEvent) -> bool {
         key.modifiers == KeyModifiers::ALT && key.code == KeyCode::Char('g')
     }
@@ -289,9 +292,9 @@ impl GraphPanel {
         }
         if footer != 0 {
             let hints = if area.width >= 75 {
-                " Esc back  Tab/⇧Tab or 1–9 chart  ↑↓ row  ←→ pan  +/- zoom  0 reset  PgUp/Dn"
+                " x export  Esc back  Tab/⇧Tab or 1–9 chart  ↑↓ row  ←→ pan  +/- zoom  0 reset  PgUp/Dn"
             } else {
-                "Esc back  Tab chart  ↑↓ row  +/- zoom  ←→ pan  0 reset"
+                "x export  Esc back  Tab chart  ↑↓ row  +/- zoom  ←→ pan  0 reset"
             };
             frame.render_widget(
                 Paragraph::new(hints).style(d::chrome().fg(d::GREEN)),

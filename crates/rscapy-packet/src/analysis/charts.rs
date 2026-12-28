@@ -240,7 +240,7 @@ fn document(title: &str, subtitle: &str, height: usize) -> String {
     format!(
         r##"<svg xmlns="http://www.w3.org/2000/svg" width="960" height="{height}" viewBox="0 0 960 {height}" role="img">
 <title>{title}</title><rect width="100%" height="100%" fill="#282a36"/>
-<g font-family="monospace" font-size="13" fill="#f8f8f2">
+<g font-family="DejaVu Sans Mono, Liberation Mono, Courier New, monospace" font-size="13" fill="#f8f8f2">
 <rect x="28" y="23" width="5" height="44" rx="2" fill="#bd93f9"/>
 <text x="48" y="41" font-size="22" font-weight="bold">{title}</text>
 <text x="48" y="64" fill="#bdc6e5">{subtitle}</text>

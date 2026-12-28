@@ -2,6 +2,9 @@
 //! RScapy script component.
 
 pub mod analyzer;
+pub mod config;
+mod config_api;
+pub mod config_catalog;
 pub mod evaluator;
 
 pub mod bindings;

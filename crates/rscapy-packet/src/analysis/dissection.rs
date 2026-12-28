@@ -102,7 +102,14 @@ impl Dissection {
                             .bit_offset
                             .checked_add(span.bit_length)
                             .zip(layer_end)
-                            .is_some_and(|(end, limit)| end <= limit)
+                            .is_some_and(|(end, limit)| {
+                                end <= limit
+                                    || (layer.protocol == "radiotap"
+                                        && field.name == "fcs"
+                                        && span.bit_length == 32
+                                        && span.bit_offset >= limit
+                                        && end.checked_div(8) == Some(report.captured_length))
+                            })
                 });
 
                 fields.push((
@@ -164,10 +171,11 @@ impl Dissection {
             }
         }
         let rows = self.bytes.len().div_ceil(16);
-        let height = 100 + (rows * 24).max(self.fields.len() * 25) + 50;
+        let dump = 146 + self.fields.len() * 25;
+        let height = dump + rows * 24 + 46;
 
         let mut svg = format!(
-            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1240\" height=\"{height}\" viewBox=\"0 0 1240 {height}\">"
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1120\" height=\"{height}\" viewBox=\"0 0 1120 {height}\">"
         );
 
         svg.push_str("<rect width=\"100%\" height=\"100%\" fill=\"#282a36\"/>");
@@ -187,105 +195,83 @@ impl Dissection {
             text(&mut svg, 24, 78, 12, "#ffb86c", &short(warning, 100));
         }
 
+        text(&mut svg, 24, 100, 14, "#f8f8f2", "Layer / field");
+        text(&mut svg, 390, 100, 14, "#f8f8f2", "Byte.bit + bits");
+        text(&mut svg, 600, 100, 14, "#f8f8f2", "Bytes (inclusive)");
         text(
             &mut svg,
-            24,
+            780,
             100,
             14,
             "#f8f8f2",
-            "Protocol / Field / Absolute bit range",
+            "Covering bytes (hex, first 12)",
         );
-
-        text(
-            &mut svg,
-            625,
-            100,
-            14,
-            "#f8f8f2",
-            "Offset      Captured bytes",
-        );
-
         for (index, field) in self.fields.iter().enumerate() {
             let y = 124 + index * 25;
             let color = COLORS[field.color % COLORS.len()];
-
+            let label = format!("{}.{}", short(&field.layer, 16), short(&field.name, 24));
+            text(&mut svg, 24, y, 13, color, &label);
+            let (Some(range), Some(start), Some(bits)) =
+                (field.byte_range(), field.bit_offset, field.bit_length)
+            else {
+                text(&mut svg, 390, y, 13, "#ffb86c", "Location unknown");
+                continue;
+            };
             text(
                 &mut svg,
-                24,
+                390,
                 y,
-                12,
-                color,
-                &format!("{}.{}", short(&field.layer, 16), short(&field.name, 24),),
+                13,
+                "#f8f8f2",
+                &format!("{}.{} +{bits}b", start / 8, start % 8),
             );
-
-            if let Some((start, length)) = field.bit_offset.zip(field.bit_length) {
+            writeln!(svg, "<path d=\"M 530 {} h 50 m -6 -4 l 6 4 -6 4\" stroke=\"{color}\" stroke-width=\"2\" fill=\"none\"/>", y - 5).unwrap();
+            text(
+                &mut svg,
+                600,
+                y,
+                13,
+                color,
+                &format!("{}..{}", range.start, range.end - 1),
+            );
+            let bytes = &self.bytes[range];
+            let mut hex = String::new();
+            for byte in bytes.iter().take(12) {
+                write!(hex, "{byte:02x} ").unwrap();
+            }
+            if bytes.len() > 12 {
+                hex.push_str("...");
+            }
+            text(&mut svg, 780, y, 13, color, &hex);
+        }
+        text(&mut svg, 24, dump, 14, "#bd93f9", "Hex offset");
+        text(&mut svg, 160, dump, 14, "#bd93f9", "Captured bytes");
+        text(&mut svg, 800, dump, 14, "#bd93f9", "ASCII");
+        for (row, chunk) in self.bytes.chunks(16).enumerate() {
+            let y = dump + (row + 1) * 24;
+            text(&mut svg, 24, y, 14, "#a6accd", &format!("{:08x}", row * 16));
+            for (column, byte) in chunk.iter().enumerate() {
+                let ascii = if byte.is_ascii_graphic() {
+                    char::from(*byte)
+                } else {
+                    '.'
+                };
                 text(
                     &mut svg,
-                    310,
+                    160 + column * 36,
                     y,
-                    11,
+                    14,
                     "#f8f8f2",
-                    &format!("{}.{} +{}b", start / 8, start % 8, length),
+                    &format!("{byte:02x}"),
                 );
-            } else {
-                text(&mut svg, 310, y, 11, "#ffb86c", "Location unknown");
-            }
-
-            if let Some(range) = field.byte_range() {
-                let mut start = range.start;
-
-                while start < range.end {
-                    let end = range.end.min((start / 16 + 1) * 16);
-
-                    let x1 = 720 + (start % 16) * 30;
-                    let x2 = x1 + (end - start) * 30;
-                    let row_y = 120 + (start / 16) * 24;
-
-                    writeln!(
-                        svg,
-                        "<path d=\"M 450 {} C 510 {}, 545 {}, {} {}\" stroke=\"{color}\" stroke-width=\"1\" opacity=\"0.6\" fill=\"none\"/>",
-                        y - 4,
-                        y - 4,
-                        row_y + 5,
-                        x1,
-                        row_y + 5,
-                    ).unwrap();
-
-                    writeln!(
-                        svg,
-                        "<path d=\"M {x1} {} H {x2}\" stroke=\"{color}\" stroke-width=\"3\" opacity=\"0.8\"/>",
-                        row_y + 11,
-                    ).unwrap();
-
-                    start = end;
-                }
-            }
-        }
-
-        for (row, chunk) in self.bytes.chunks(16).enumerate() {
-            let y = 124 + row * 24;
-
-            text(
-                &mut svg,
-                625,
-                y,
-                12,
-                "#a6accd",
-                &format!("{:08x}", row * 16),
-            );
-
-            for (column, byte) in chunk.iter().enumerate() {
-                let x = 720 + column * 30;
-
-                let absolute = row * 16 + column;
-
-                let color = self
-                    .fields
-                    .iter()
-                    .find(|field| field.contains_byte(absolute))
-                    .map_or("#f8f8f2", |field| COLORS[field.color % COLORS.len()]);
-
-                text(&mut svg, x + 3, y, 13, color, &format!("{byte:02x}"));
+                text(
+                    &mut svg,
+                    800 + column * 16,
+                    y,
+                    14,
+                    "#8be9fd",
+                    &ascii.to_string(),
+                );
             }
         }
 
@@ -359,7 +345,7 @@ fn escape(value: &str) -> String {
 fn text(svg: &mut String, x: usize, y: usize, size: usize, color: &str, value: &str) {
     writeln!(
         svg,
-        "<text x=\"{x}\" y=\"{y}\" font-family=\"monospace\" font-size=\"{size}\" fill=\"{color}\">{}</text>",
+        "<text x=\"{x}\" y=\"{y}\" font-family=\"DejaVu Sans Mono, Liberation Mono, Courier New, monospace\" font-size=\"{size}\" fill=\"{color}\">{}</text>",
         escape(value),
     ).unwrap();
 }

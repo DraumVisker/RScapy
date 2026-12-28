@@ -121,6 +121,12 @@ In the default workspace, **F5** populates the Rhai scope. **Alt+G** opens a rea
 
 Use **Tab / Shift+Tab** to cycle or **1–9** for layers, conversations, timeline, sequence, Afterglow, protocols, histogram, bandwidth and length, respectively. **Up/Down** select a row, **Left/Right** pan, **+/-** zoom and **0** resets zoom and pan. **Esc** or **Alt+G** closes the panel. Zoom changes spacing, not the data or bins. Close the panel and use Rhai for custom fields, widths or intervals. See [all keyboard and mouse controls](KEYBOARD_SHORTCUTS.md#graph-panel).
 
+### Save from Dracula
+
+With a valid graph or a dissection in browse mode, press **x**. **Tab** cycles formats: SVG for every graph, DOT also for layers, conversations and Afterglow; SVG or PNG for fields. Type a path including a lowercase extension matching the selection, for example `/tmp/packet-review.svg` in a trusted directory. Use **Backspace** to correct it, **Enter** to save or **Esc** to cancel. The parent must exist. Relative paths start at the application working directory, not the capture directory. Shell substitutions are not expanded. Success shows the absolute path. Existing destinations are refused.
+
+Exports use the current data, not a screenshot of the viewport. The graph uses the same workspace selection as `InteractiveRuntime::graph_preview`; `graph_export(mode, format)` returns the corresponding string. Field exports use the working copy, including unapplied edits. They can contain sensitive bytes. For a renderer that omits SVG text, compare the same file with a second renderer such as librsvg. Install a monospace font for text rendering.
+
 ## Graphical packet dissection
 
 Build or select a packet and press Alt+D.
@@ -155,7 +161,7 @@ The s key exports an SVG.
 
 The p key exports a PNG.
 
-Exports are created under .local/dissection.
+Quick saves with **s** and **p** use `.local/dissection` under the application working directory.
 
 The existing file is never overwritten.
 
@@ -179,8 +185,8 @@ Example:
 
     pkt.pngdump("packet.png");
 
-SVG contains colored connectors from protocol
-fields to captured byte ranges.
+SVG and PNG use row-aligned arrows from protocol
+fields to inclusive decimal byte ranges. Rows preview up to 12 covering bytes, not masked bit-field values. The full dump below uses hexadecimal offsets and ASCII.
 
 Bit ranges are zero-based. Shared-byte bit fields
 can overlap the same hexadecimal cell.

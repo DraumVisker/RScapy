@@ -14,6 +14,7 @@ pub mod ngwriter;
 pub mod collection;
 
 pub mod live;
+pub mod wireless;
 
 pub mod jobs;
 
