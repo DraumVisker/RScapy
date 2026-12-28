@@ -554,17 +554,19 @@ impl Protocol for StandardProtocol {
             }
         }
 
-        if self.is_rarp() {
+        if self.kind == Kind::Arp {
             let size = 8 + 2 * (usize::from(header[4]) + usize::from(header[5]));
             if fields.contains_key("_header") {
                 if header.len() != size {
                     return Err(invalid(
                         "_header",
-                        "RARP template conflicts with address lengths",
+                        "Address lengths conflict with ARP or RARP template",
                     ));
                 }
             } else {
-                Self::validate_rarp(&header)?;
+                if self.is_rarp() {
+                    Self::validate_rarp(&header)?;
+                }
                 limits.check_packet_size(size)?;
                 header.resize(size, 0);
             }

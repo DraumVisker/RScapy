@@ -295,3 +295,221 @@ fn binding_requires_registered_protocol() {
             .is_err()
     );
 }
+
+// Minimal standalone headers, independent of the encoders under test.
+fn wire_fixture(id: &str) -> Vec<u8> {
+    match id {
+        "ethernet" => [vec![0; 12], vec![8, 0]].concat(),
+        "vlan" => vec![0, 7, 8, 0],
+        "arp" | "rarp" => [
+            vec![0, 1, 8, 0, 6, 4, 0, if id == "arp" { 1 } else { 3 }],
+            vec![0; 20],
+        ]
+        .concat(),
+        "ipv4" => vec![
+            0x45, 0, 0, 20, 0, 1, 0, 0, 64, 1, 0, 0, 192, 0, 2, 1, 192, 0, 2, 2,
+        ],
+        "ipv6" => ipv6(59, &[]),
+        "icmp" | "icmpv6" => vec![if id == "icmp" { 8 } else { 128 }, 0, 0, 0, 0, 1, 0, 2],
+        "ipv6_hop" | "ipv6_destination" | "ipv6_fragment" | "ipv6_routing" => {
+            vec![59, 0, 0, 0, 0, 0, 0, 0]
+        }
+        "tcp" => [vec![0; 12], vec![0x50, 2, 0, 1, 0, 0, 0, 0]].concat(),
+        "udp" => vec![0x13, 0x88, 0x23, 0x28, 0, 8, 0, 0],
+        "dns" => vec![0; 12],
+        "bootp" => [vec![1, 1, 6], vec![0; 233]].concat(),
+        "dhcp" => [wire_fixture("bootp"), vec![99, 130, 83, 99, 53, 1, 1, 255]].concat(),
+        "dhcpv6" => vec![1, 1, 2, 3],
+        "radiotap" => vec![0, 0, 8, 0, 0, 0, 0, 0],
+        "dot11" => [vec![8], vec![0; 23]].concat(),
+        "dot11qos" => vec![0, 0],
+        "dot11elt" => vec![0, 1, b'A'],
+        "dot11beacon" | "dot11proberesp" => vec![0; 12],
+        "dot11assocreq" => vec![0; 4],
+        "dot11reassocreq" => vec![0; 10],
+        "dot11assocresp" | "dot11reassocresp" => vec![0; 6],
+        _ => panic!("Missing registry fixture: {id}"),
+    }
+}
+
+#[test]
+fn every_registered_codec_obeys_wire_and_truncation_contracts() {
+    let registry = Catalog::standard().unwrap().registry;
+    let limits = ResourceLimits::default();
+    let mut encoders = 0;
+    for meta in registry.list() {
+        let id = meta.id.as_str();
+        let codec = registry.get(&meta.id).unwrap();
+        let wire = wire_fixture(id);
+        let layer = codec
+            .decode(&wire, DecodeMode::Strict, &limits)
+            .unwrap_or_else(|e| panic!("{id}: {e}"));
+        let header = if matches!(id, "icmp" | "icmpv6") {
+            4
+        } else {
+            wire.len()
+        };
+        assert_eq!(layer.consumed, header, "{id}");
+        for end in 0..header {
+            assert!(
+                codec
+                    .decode(&wire[..end], DecodeMode::Strict, &limits)
+                    .is_err(),
+                "{id} accepted prefix {end}"
+            );
+        }
+        let encoded = codec.encode(&layer.fields, &wire[header..], &limits);
+        if id.starts_with("dot11") || id == "radiotap" {
+            assert_eq!(codec.capabilities().encoding, Some(false));
+            assert!(
+                matches!(
+                    encoded,
+                    Err(rscapy_core::error::Error::UnsupportedOperation { .. })
+                ),
+                "{id}"
+            );
+        } else {
+            assert_eq!(codec.capabilities().encoding, Some(true));
+            assert_eq!(encoded.unwrap(), wire, "{id}");
+            encoders += 1;
+        }
+    }
+    assert_eq!(encoders, 18);
+}
+
+#[test]
+fn every_registered_decoder_enforces_exact_field_budget() {
+    let registry = Catalog::standard().unwrap().registry;
+    let mut missed = Vec::new();
+    for meta in registry.list() {
+        let codec = registry.get(&meta.id).unwrap();
+        let wire = wire_fixture(meta.id.as_str());
+        let mut limits = ResourceLimits::default();
+        let layer = codec.decode(&wire, DecodeMode::Strict, &limits).unwrap();
+        limits.max_fields = layer.fields.len();
+        codec.decode(&wire, DecodeMode::Strict, &limits).unwrap();
+        limits.max_fields -= 1;
+        if !matches!(codec.decode(&wire, DecodeMode::Strict, &limits), Err(rscapy_core::error::Error::ResourceLimitExceeded { resource, .. }) if resource == "fields")
+        {
+            missed.push(meta.id);
+        }
+    }
+    assert!(missed.is_empty(), "Ignored field limit: {missed:?}");
+}
+
+#[test]
+fn arp_construction_uses_declared_address_sizes_without_padding() {
+    let codec = Catalog::standard()
+        .unwrap()
+        .registry
+        .get(&ProtocolId::new("arp").unwrap())
+        .unwrap();
+    let limits = ResourceLimits::default();
+    for (h, p) in [(2, 4), (6, 16)] {
+        let mut fields = Fields::new();
+        fields.insert("hlen".into(), FieldValue::Unsigned(h));
+        fields.insert("plen".into(), FieldValue::Unsigned(p));
+        let bytes = codec.encode(&fields, &[0xab], &limits).unwrap();
+        let layer = codec.decode(&bytes, DecodeMode::Strict, &limits).unwrap();
+        assert_eq!(&bytes[layer.consumed..], &[0xab]);
+    }
+}
+
+#[test]
+fn extension_spans_follow_the_actual_header_not_its_payload() {
+    use rscapy_registry::inspection::FieldSpan;
+    for kind in [
+        ExtensionKind::HopByHop,
+        ExtensionKind::Routing,
+        ExtensionKind::Destination,
+        ExtensionKind::Fragment,
+    ] {
+        let codec = ExtensionProtocol::new(kind).unwrap();
+        let mut bytes = [0; 20];
+        bytes[0] = 59;
+        let fragment = kind == ExtensionKind::Fragment;
+        bytes[1] = u8::from(!fragment);
+        let layer = codec
+            .decode(&bytes, DecodeMode::Strict, &ResourceLimits::default())
+            .unwrap();
+        assert_eq!(
+            codec.field_span("next_header", &layer.fields),
+            FieldSpan::new(0, 8).ok()
+        );
+        assert_eq!(
+            codec.field_span("reserved", &layer.fields),
+            fragment.then(|| FieldSpan::new(8, 8).unwrap())
+        );
+        assert_eq!(
+            codec.field_span("body", &layer.fields),
+            FieldSpan::new(16, if fragment { 48 } else { 112 }).ok()
+        );
+    }
+}
+
+#[test]
+fn ordered_qos_cannot_bypass_context_limits() {
+    use rscapy_registry::context::{DecodeContext, ParentLayer};
+    let codec = Catalog::standard()
+        .unwrap()
+        .registry
+        .get(&ProtocolId::new("dot11qos").unwrap())
+        .unwrap();
+    let parent = ProtocolId::new("dot11").unwrap();
+    let fields = Fields::from([("FCfield".into(), FieldValue::Unsigned(128))]);
+    let parents = [ParentLayer {
+        protocol: &parent,
+        fields: &fields,
+    }];
+    let decode = |limits: &ResourceLimits| {
+        codec.decode_with_context(
+            &[0; 6],
+            &DecodeContext {
+                parents: &parents,
+                mode: DecodeMode::Strict,
+                offset: 24,
+                limits,
+            },
+        )
+    };
+    let mut limits = ResourceLimits::default();
+    assert_eq!(decode(&limits).unwrap().consumed, 6);
+    limits.max_fields = 1;
+    assert!(decode(&limits).is_err());
+    limits.max_packet_size = 5;
+    limits.max_fields = 100;
+    assert!(decode(&limits).is_err());
+}
+
+#[test]
+fn dhcp_preserves_padding_and_unknown_options_without_hiding_edits() {
+    let codec = DhcpProtocol::new(Kind::Dhcp).unwrap();
+    let mut limits = ResourceLimits::default();
+    let mut wire = wire_fixture("dhcp");
+    wire.pop();
+    wire.extend_from_slice(&[0, 224, 2, 0xaa, 0xbb, 255, 0, 0]);
+    let mut decoded = codec.decode(&wire, DecodeMode::Strict, &limits).unwrap();
+    assert_eq!(
+        codec.encode(&decoded.fields, &[], &limits).unwrap().len(),
+        wire.len()
+    );
+    assert_eq!(codec.encode(&decoded.fields, &[], &limits).unwrap(), wire);
+    decoded
+        .fields
+        .insert("xid".into(), FieldValue::Unsigned(23));
+    let edited = codec.encode(&decoded.fields, &[], &limits).unwrap();
+    wire[7] = 23;
+    assert_eq!(edited, wire);
+    limits.max_packet_size = wire.len() - 1;
+    assert!(codec.encode(&decoded.fields, &[], &limits).is_err());
+    limits.max_packet_size = wire.len();
+    decoded
+        .fields
+        .insert("message_type".into(), FieldValue::Unsigned(3));
+    let changed = codec.encode(&decoded.fields, &[], &limits).unwrap();
+    assert_eq!(changed[242], 3);
+    assert!(changed.windows(4).any(|w| w == [224, 2, 0xaa, 0xbb]));
+    limits.max_collection_items = 1;
+    assert!(codec.decode(&wire, DecodeMode::Strict, &limits).is_err());
+    assert!(codec.encode(&decoded.fields, &[], &limits).is_err());
+}

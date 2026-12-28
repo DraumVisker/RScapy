@@ -269,8 +269,14 @@ impl Protocol for DhcpProtocol {
     ) -> Result<DecodedLayer> {
         limits.check_packet_size(data.len())?;
 
+        let parsed = parse(self.kind, data)?;
+        if let Some(FieldValue::Sequence(options)) = parsed.get("options") {
+            limits.check_collection_items(options.len())?;
+        }
+        let fields = super::dhcp_codec::with_wire(parsed, data);
+        limits.check_fields(fields.len())?;
         Ok(DecodedLayer {
-            fields: super::dhcp_codec::with_wire(parse(self.kind, data)?, data),
+            fields,
             consumed: data.len(),
             next: None,
         })

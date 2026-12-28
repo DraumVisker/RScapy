@@ -117,6 +117,7 @@ impl Protocol for DnsProtocol {
 
         fields.insert("_header".into(), FieldValue::Bytes(data.to_vec()));
 
+        limits.check_fields(fields.len())?;
         Ok(DecodedLayer {
             fields,
             consumed: data.len(),

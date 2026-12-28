@@ -95,7 +95,22 @@ impl ExtensionProtocol {
 
 impl Protocol for ExtensionProtocol {
     fn capabilities(&self) -> rscapy_registry::protocol::CodecCapabilities {
-        rscapy_registry::protocol::CodecCapabilities::new(true, false)
+        rscapy_registry::protocol::CodecCapabilities::new(true, true)
+    }
+
+    fn field_span(
+        &self,
+        name: &str,
+        fields: &Fields,
+    ) -> Option<rscapy_registry::inspection::FieldSpan> {
+        use rscapy_registry::inspection::FieldSpan;
+        let (offset, width) = match (name, fields.get(name)?) {
+            ("next_header", FieldValue::Unsigned(_)) => (0, 8),
+            ("reserved", FieldValue::Unsigned(_)) if self.kind == ExtensionKind::Fragment => (8, 8),
+            ("body", FieldValue::Bytes(bytes)) => (16, bytes.len().checked_mul(8)?),
+            _ => return None,
+        };
+        FieldSpan::new(offset, width).ok()
     }
 
     fn metadata(&self) -> &ProtocolMetadata {
@@ -140,6 +155,7 @@ impl Protocol for ExtensionProtocol {
             );
         }
 
+        limits.check_fields(fields.len())?;
         Ok(DecodedLayer {
             fields,
 

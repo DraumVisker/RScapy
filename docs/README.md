@@ -332,6 +332,8 @@ The Rust SDK includes flow statistics, bounded fragment buffers, bidirectional T
 
 The **unreleased** unified registry contains **28 entries**, including ten decode-only Wi-Fi entries. The four additions since 1.2.0 cover association and reassociation requests and responses. Registration means the framework recognizes a layer, not that every field is writable or every message can be constructed. `Raw` is a payload view, not an additional registry entry.
 
+The offline registry tests exercise one standalone header per entry, reject truncated header prefixes and check decoded field budgets. Eighteen fixtures round-trip byte for byte; the ten Wi-Fi codecs explicitly reject encoding. This is not exhaustive standards coverage. ICMP and ICMPv6 keep message-specific bytes after the four-byte common header as payload. For DHCPv4, changing fixed header fields preserves the original option layout; changing options or the message type can rebuild it without padding.
+
 | Family | Registered IDs | Current coverage |
 | --- | --- | --- |
 | Link layer | `ethernet`, `vlan`, `arp`, `rarp` | Ethernet II, IEEE 802.1Q VLAN tags, ARP and RARP inspection, and selected frame builders |

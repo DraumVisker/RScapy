@@ -87,6 +87,9 @@ pub fn encode(
         return Err(invalid("DHCP is a terminal message"));
     }
 
+    if let Some(FieldValue::Sequence(items)) = fields.get("options") {
+        limits.check_collection_items(items.len())?;
+    }
     let mut result;
 
     if kind == Kind::Dhcpv6 {
@@ -189,6 +192,20 @@ pub fn encode(
                 result.extend_from_slice(data);
             }
         } else {
+            // RFC 2132 padding and the bytes after End are not represented in the option list.
+            // Reuse the tail only if both representations of the message type still agree.
+            if let Some(FieldValue::Bytes(wire)) = fields.get("_header")
+                && wire.len() <= 65535
+                && let Ok(original) = dhcp_protocol::parse(kind, wire)
+                && ["options", "message_type"]
+                    .iter()
+                    .all(|key| original.get(*key) == fields.get(*key))
+            {
+                limits.check_packet_size(wire.len())?;
+                result.extend_from_slice(&wire[236..]);
+                dhcp_protocol::parse(kind, &result)?;
+                return Ok(result);
+            }
             result.extend_from_slice(&[99, 130, 83, 99]);
 
             let message = number(fields, "message_type", 1, 255)? as u8;

@@ -528,7 +528,10 @@ impl Protocol for Wifi {
         if self.0.id.as_str() == "dot11qos" {
             let flags = context.parents.last().and_then(|p| p.fields.get("FCfield"));
             if matches!(flags, Some(FieldValue::Unsigned(value)) if value & 0x80 != 0) {
-                return qos(data, true);
+                context.limits.check_packet_size(data.len())?;
+                let layer = qos(data, true)?;
+                context.limits.check_fields(layer.fields.len())?;
+                return Ok(layer);
             }
         }
         self.decode(data, context.mode, context.limits)
@@ -541,7 +544,7 @@ impl Protocol for Wifi {
         limits: &ResourceLimits,
     ) -> Result<DecodedLayer> {
         limits.check_packet_size(data.len())?;
-        match self.0.id.as_str() {
+        let layer = match self.0.id.as_str() {
             "radiotap" => radio(data),
             "dot11" => mac(data),
             "dot11qos" => qos(data, false),
@@ -551,7 +554,9 @@ impl Protocol for Wifi {
             }
             "dot11elt" => element(data),
             _ => Err(invalid("Unknown Wi-Fi layer")),
-        }
+        }?;
+        limits.check_fields(layer.fields.len())?;
+        Ok(layer)
     }
 
     fn field_span(&self, name: &str, fields: &Fields) -> Option<FieldSpan> {
