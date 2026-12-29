@@ -10,7 +10,7 @@
 | F5 | Execute script |
 | F6 | Inspector |
 | F7 | Hex |
-| F8 | API completion |
+| F8 / Tab | Complete an API name in the script editor |
 | F9 | Clear console |
 | F10 | Exit |
 | F11 | Toggle Vim-style editing in the focused script editor (1.2.0) |
@@ -35,6 +35,8 @@ Capture continues when the dashboard is hidden.
 
 Ctrl+Shift+B is an alternative when the terminal
 intercepts Ctrl+Shift+C for clipboard copying.
+
+In the plain script editor, completion inside an identifier uses the text up to the cursor and replaces only the rest of that identifier. For example, pressing **Left** twice after `conf.snaplen` and then **Tab** leaves `conf.snaplen` intact and moves to its end. For multiple matches, select with **Up/Down**, accept with **Enter** or **Tab**, or cancel with **Esc**.
 
 ## Workspace settings and numbered keys
 
@@ -74,7 +76,7 @@ Changing views resets navigation and zoom. **Ctrl+X** still stops an active capt
 | Enter | Collapse or expand the selected layer |
 | e | Enter a supported unsigned raw IP field value in decimal; Enter validates, Esc cancels |
 | u / r | Undo or redo in the working copy |
-| d | Compare original and current bytes; arrows, PageUp/PageDown and Home/End navigate |
+| d | Compare original and current bytes; Up/Down move one change, PageUp/PageDown move by the visible difference rows, Home/End jump to the first/last change |
 | w | Apply the working copy to the workspace, never to the capture archive |
 | Left / Right | Scroll hex rows |
 | PageUp / PageDown | Navigate fields |

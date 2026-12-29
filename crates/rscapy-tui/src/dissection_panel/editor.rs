@@ -15,6 +15,7 @@ pub(super) struct Editor {
     pub(super) input: Option<String>,
     pub(super) diff: Option<PacketDifference>,
     pub(super) diff_top: usize,
+    diff_page_rows: usize,
     pub(super) comparing: bool,
 }
 
@@ -149,12 +150,13 @@ impl DissectionPanel {
                 .as_ref()
                 .map_or(0, |diff| diff.differences.len().saturating_sub(1));
             let top = &mut self.editor.diff_top;
+            let page = self.editor.diff_page_rows;
             match key.code {
                 KeyCode::Esc | KeyCode::Char('d') => self.editor.comparing = false,
                 KeyCode::Up => *top = top.saturating_sub(1),
                 KeyCode::Down => *top = top.saturating_add(1).min(last),
-                KeyCode::PageUp => *top = top.saturating_sub(self.hex_height),
-                KeyCode::PageDown => *top = top.saturating_add(self.hex_height).min(last),
+                KeyCode::PageUp => *top = top.saturating_sub(page),
+                KeyCode::PageDown if last.saturating_sub(*top) >= page => *top += page,
                 KeyCode::Home => *top = 0,
                 KeyCode::End => *top = last,
                 _ => {}
@@ -219,10 +221,21 @@ impl DissectionPanel {
         true
     }
 
-    pub(super) fn draw_diff(&self, frame: &mut Frame, area: Rect) {
+    pub(super) fn draw_diff(&mut self, frame: &mut Frame, area: Rect) {
         let Some(diff) = &self.editor.diff else {
             return;
         };
+        let block = Block::default()
+            .borders(Borders::ALL)
+            .title(" Original vs working copy | Up/Down | d/Esc: return ");
+        let inner = block.inner(area);
+        frame.render_widget(block, area);
+        if inner.is_empty() {
+            self.editor.diff_page_rows = 0;
+            return;
+        }
+
+        let height = usize::from(inner.height);
         let byte = |value: Option<u8>| value.map_or_else(|| "--".into(), |b| format!("{b:02x}"));
         let mut lines = vec![
             Line::from(format!(
@@ -231,11 +244,16 @@ impl DissectionPanel {
             )),
             Line::from("Offset     Original -> Current"),
         ];
+        // On short screens, prioritize showing one change over keeping both headings.
+        if !diff.differences.is_empty() {
+            lines.truncate(height.saturating_sub(1));
+        }
+        self.editor.diff_page_rows = height.saturating_sub(lines.len());
         for change in diff
             .differences
             .iter()
             .skip(self.editor.diff_top)
-            .take(usize::from(area.height))
+            .take(self.editor.diff_page_rows)
         {
             lines.push(Line::from(vec![
                 Span::styled(
@@ -247,14 +265,7 @@ impl DissectionPanel {
                 Span::styled(byte(change.after), Style::default().fg(d::GREEN)),
             ]));
         }
-        frame.render_widget(
-            Paragraph::new(lines).block(
-                Block::default()
-                    .borders(Borders::ALL)
-                    .title(" Original vs working copy | Up/Down | d/Esc: return "),
-            ),
-            area,
-        );
+        frame.render_widget(Paragraph::new(lines), inner);
     }
 }
 
@@ -264,10 +275,14 @@ mod tests {
     use crate::live_dashboard::Dashboard;
     use ratatui::{Terminal, backend::TestBackend};
 
-    fn draw(panel: &mut DissectionPanel) -> String {
-        let mut term = Terminal::new(TestBackend::new(180, 42)).unwrap();
+    fn render_at(panel: &mut DissectionPanel, height: u16) -> Terminal<TestBackend> {
+        let mut term = Terminal::new(TestBackend::new(180, height)).unwrap();
         term.draw(|frame| panel.render(frame)).unwrap();
-        term.backend()
+        term
+    }
+    fn draw(panel: &mut DissectionPanel) -> String {
+        render_at(panel, 42)
+            .backend()
             .buffer()
             .content
             .iter()
@@ -346,6 +361,78 @@ mod tests {
         assert!(packet.show().unwrap().contains("TRANSPORT_CHECKSUM_VALID"));
         assert!(!rt.network_armed());
     }
+    const CHANGED_OFFSETS: [usize; 9] = [0x04, 0x05, 0x08, 0x0a, 0x0b, 0x16, 0x17, 0x1a, 0x1b];
+
+    fn comparison(height: u16) -> (InteractiveRuntime, DissectionPanel) {
+        let (mut rt, mut panel) = session();
+        for (field, keys) in [("id", "e4660\n"), ("ttl", "e33\n"), ("dport", "e257\n")] {
+            let index = panel
+                .data
+                .fields
+                .iter()
+                .position(|f| f.name == field)
+                .unwrap();
+            panel.select(index);
+            press(&mut panel, &mut rt, keys);
+        }
+        render_at(&mut panel, height);
+        press(&mut panel, &mut rt, "d");
+        (rt, panel)
+    }
+
+    fn visible_offsets(panel: &mut DissectionPanel, height: u16) -> Vec<usize> {
+        let term = render_at(panel, height);
+        let buffer = term.backend().buffer();
+        buffer
+            .content
+            .chunks_exact(usize::from(buffer.area.width))
+            .filter_map(|row| {
+                let offset: String = row[1..9].iter().map(|cell| cell.symbol()).collect();
+                usize::from_str_radix(&offset, 16).ok()
+            })
+            .collect()
+    }
+
+    #[test]
+    fn comparison_pages_show_every_changed_offset_in_both_directions() {
+        let (mut rt, mut panel) = comparison(14);
+        assert_eq!(visible_offsets(&mut panel, 14), &CHANGED_OFFSETS[..2]);
+        for page in CHANGED_OFFSETS.chunks(2).skip(1) {
+            assert!(panel.handle_key(KeyCode::PageDown.into(), &mut rt));
+            assert_eq!(visible_offsets(&mut panel, 14), page);
+        }
+        for page in CHANGED_OFFSETS.chunks(2).rev().skip(1) {
+            assert!(panel.handle_key(KeyCode::PageUp.into(), &mut rt));
+            assert_eq!(visible_offsets(&mut panel, 14), page);
+        }
+    }
+
+    #[test]
+    fn comparison_paging_tracks_resizes_and_tiny_heights() {
+        let (mut rt, mut panel) = comparison(38);
+        assert_eq!(visible_offsets(&mut panel, 38), CHANGED_OFFSETS);
+        for (height, key, expected) in [
+            (14, KeyCode::PageDown, 2..4),
+            (15, KeyCode::PageDown, 5..8),
+            (13, KeyCode::PageUp, 4..5),
+            (12, KeyCode::PageDown, 5..6),
+            (11, KeyCode::PageUp, 4..5),
+            (1, KeyCode::PageDown, 4..4),
+            (14, KeyCode::PageUp, 2..4),
+            (16, KeyCode::PageDown, 6..9),
+            (16, KeyCode::PageDown, 6..9),
+            (16, KeyCode::PageUp, 2..6),
+        ] {
+            render_at(&mut panel, height);
+            assert!(panel.handle_key(key.into(), &mut rt));
+            assert_eq!(
+                visible_offsets(&mut panel, height),
+                &CHANGED_OFFSETS[expected],
+                "{key:?} at height {height}"
+            );
+        }
+    }
+
     #[test]
     fn invalid_and_cancelled_edits_do_not_commit() {
         let (mut rt, mut panel) = session();

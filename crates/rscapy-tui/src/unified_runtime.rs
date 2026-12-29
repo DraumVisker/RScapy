@@ -1,4 +1,6 @@
 use crossterm::event::KeyEvent;
+#[cfg(test)]
+mod completion_tests;
 mod config_panel;
 pub(crate) mod export;
 
@@ -101,7 +103,6 @@ pub struct UnifiedApp {
     expanded_layers: std::collections::BTreeSet<usize>,
     command_popup: Option<crate::advanced_workspace::ChoicePopup>,
     completion_popup: Option<crate::advanced_workspace::ChoicePopup>,
-    completion_prefix: String,
 }
 
 impl Default for UnifiedApp {
@@ -143,7 +144,6 @@ impl UnifiedApp {
             expanded_layers: std::collections::BTreeSet::new(),
             command_popup: None,
             completion_popup: None,
-            completion_prefix: String::new(),
         }
     }
 
@@ -214,6 +214,7 @@ impl UnifiedApp {
     }
 
     pub fn replace_source(&mut self, source: &str) {
+        self.completion_popup = None;
         self.editor = TextArea::new(source.split(char::from(10)).map(str::to_string).collect());
         dracula::editor_style(&mut self.editor);
     }
@@ -314,24 +315,85 @@ impl UnifiedApp {
         }
     }
 
-    fn completion(&mut self) {
+    fn completion_token(&self) -> (&str, &str) {
         let tui_textarea::DataCursor(row, column) = self.editor.cursor();
-
-        let prefix: String = self.editor.lines()[row].chars().take(column).collect();
-
-        let token = prefix
-            .rsplit(|c: char| !c.is_ascii_alphanumeric() && c != char::from(95))
-            .next()
-            .unwrap_or_default();
-
-        let before = &prefix[..prefix.len() - token.len()];
-        let token = if let Some(left) = before.strip_suffix("conf.")
-            && !left.ends_with(|c: char| c.is_alphanumeric() || matches!(c, '_' | '.'))
+        let line = &self.editor.lines()[row];
+        let offset = line
+            .char_indices()
+            .nth(column)
+            .map_or(line.len(), |(i, _)| i);
+        let (left, right) = line.split_at(offset);
+        let boundary = |c: char| !c.is_ascii_alphanumeric() && c != '_';
+        let mut prefix = left.rsplit(boundary).next().unwrap_or_default();
+        let before = &left[..left.len() - prefix.len()];
+        if let Some(base) = before.strip_suffix("conf.")
+            && !base.ends_with(|c: char| c.is_alphanumeric() || matches!(c, '_' | '.'))
         {
-            &prefix[left.len()..]
+            prefix = &left[base.len()..];
+        }
+        let tail = if prefix.is_empty() {
+            ""
         } else {
-            token
+            right.split(boundary).next().unwrap_or_default()
         };
+        (prefix, tail)
+    }
+
+    fn apply_completion(&mut self, item: &str) {
+        use tui_textarea::{CursorMove, DataCursor};
+
+        let (prefix, tail) = self.completion_token();
+        let Some(suffix) = item.strip_prefix(prefix) else {
+            return;
+        };
+        let lines = self.editor.lines();
+        let bytes = lines.iter().map(String::len).sum::<usize>() + lines.len() - 1;
+        if (bytes - tail.len()).saturating_add(suffix.len()) > MAX_SOURCE {
+            self.status = "Editor size limit reached".into();
+            return;
+        }
+
+        // Keep matching text in place so a completed token only moves the cursor,
+        // and filling a gap is a single undoable insertion.
+        let shared = suffix
+            .bytes()
+            .zip(tail.bytes())
+            .take_while(|(a, b)| a == b)
+            .count();
+        let suffix = &suffix[shared..];
+        let tail = &tail[shared..];
+        let remaining = tail.len();
+        let missing = suffix.strip_suffix(tail);
+        let DataCursor(row, column) = self.editor.cursor();
+        let end = column + shared + remaining;
+        let selection_end = if end == lines[row].chars().count() {
+            CursorMove::End
+        } else if let (Ok(row), Ok(end)) = (row.try_into(), end.try_into()) {
+            CursorMove::Jump(row, end)
+        } else {
+            self.status = "Editor size limit reached".into();
+            return;
+        };
+
+        self.editor.cancel_selection();
+        for _ in 0..shared {
+            self.editor.move_cursor(CursorMove::Forward);
+        }
+        if let Some(missing) = missing {
+            self.editor.insert_str(missing);
+            for _ in 0..remaining {
+                self.editor.move_cursor(CursorMove::Forward);
+            }
+        } else {
+            self.editor.start_selection();
+            self.editor.move_cursor(selection_end);
+            self.editor.insert_str(suffix);
+        }
+        self.status = format!("Completed {item}");
+    }
+
+    fn completion(&mut self) {
+        let (token, _) = self.completion_token();
         let candidates = self.runtime.complete(token);
 
         if candidates.is_empty() {
@@ -340,14 +402,7 @@ impl UnifiedApp {
         }
 
         if candidates.len() == 1 && !token.is_empty() {
-            if let Some(suffix) = candidates[0].strip_prefix(token)
-                && self.source().len().saturating_add(suffix.len()) <= MAX_SOURCE
-            {
-                self.editor.insert_str(suffix);
-
-                self.status = format!("Completed {}", candidates[0]);
-            }
-
+            self.apply_completion(&candidates[0]);
             return;
         }
 
@@ -357,8 +412,6 @@ impl UnifiedApp {
         };
 
         popup.replace_items(candidates.into_iter().take(128).collect());
-
-        self.completion_prefix = token.to_owned();
 
         self.completion_popup = Some(popup);
     }
@@ -615,18 +668,10 @@ impl UnifiedApp {
                 }
 
                 KeyCode::Enter | KeyCode::Tab => {
-                    let selected = self
-                        .completion_popup
-                        .take()
-                        .and_then(|popup| popup.selected_item().map(str::to_owned));
-
-                    if let Some(item) = selected
-                        && let Some(suffix) = item.strip_prefix(&self.completion_prefix)
-                        && self.source().len().saturating_add(suffix.len()) <= MAX_SOURCE
+                    if let Some(popup) = self.completion_popup.take()
+                        && let Some(item) = popup.selected_item()
                     {
-                        self.editor.insert_str(suffix);
-
-                        self.status = format!("Completed {item}");
+                        self.apply_completion(item);
                     }
                 }
 

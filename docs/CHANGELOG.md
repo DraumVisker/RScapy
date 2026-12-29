@@ -8,6 +8,7 @@ All notable changes to RScapy are documented here.
 
 - Preserve IPv4 congestion marks during reassembly and leave mixed Not-ECT/ECN groups unresolved. Enforce collection limits on declared DNS items and generated DHCPv4 options.
 - Resolve mixed-case fields in packet plots and distinguish nearby values on SVG axes, including large integer counters.
+- Page through Dracula byte comparisons without skipping changes after a resize. Completing a name in the middle of an identifier no longer duplicates its suffix.
 
 - Preserve trailing capture bytes when editing fixed-width IPv4 and IPv6 fields. Reject edits when the datagram is incomplete or its boundary is unknown.
 - Keep the previous configuration backup when resetting settings or switching profiles with autosave. Repeating an unchanged command no longer rotates the backup.
