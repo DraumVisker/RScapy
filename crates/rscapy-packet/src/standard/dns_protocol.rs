@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use rscapy_core::{
     error::{Error, Result},
     limits::ResourceLimits,
@@ -18,6 +20,16 @@ pub struct DnsProtocol {
     metadata: ProtocolMetadata,
 }
 
+// RFC 1035 §4.1.1: six consecutive 16-bit words in wire order.
+const HEADER_FIELDS: [(&str, &str); 6] = [
+    ("id", "Transaction identifier"),
+    ("flags", "DNS message flags"),
+    ("qdcount", "Question count"),
+    ("ancount", "Answer count"),
+    ("nscount", "Authority record count"),
+    ("arcount", "Additional record count"),
+];
+
 fn invalid(reason: impl Into<String>) -> Error {
     Error::InvalidField {
         field: "dns".into(),
@@ -25,18 +37,37 @@ fn invalid(reason: impl Into<String>) -> Error {
     }
 }
 
+fn template(fields: &Fields) -> Result<&[u8]> {
+    let Some(FieldValue::Bytes(bytes)) = fields.get("_header") else {
+        return Err(invalid("DNS requires a message template"));
+    };
+    if bytes.len() < 12 {
+        return Err(invalid("Truncated DNS template"));
+    }
+    Ok(bytes)
+}
+
+fn patched_message<'a>(template: &'a [u8], fields: &Fields) -> Result<Cow<'a, [u8]>> {
+    let mut output = Cow::Borrowed(template);
+    for (index, (name, _)) in HEADER_FIELDS.into_iter().enumerate() {
+        let value = match fields.get(name) {
+            Some(FieldValue::Unsigned(value)) => u16::try_from(*value)
+                .map_err(|_| invalid("DNS field exceeds 16 bits"))?
+                .to_be_bytes(),
+            None | Some(FieldValue::Auto) => continue,
+            _ => return Err(invalid("Invalid DNS field value")),
+        };
+        let start = index * 2;
+        if template[start..start + 2] != value {
+            output.to_mut()[start..start + 2].copy_from_slice(&value);
+        }
+    }
+    Ok(output)
+}
+
 impl DnsProtocol {
     pub fn new() -> Result<Self> {
-        let definitions = [
-            ("id", "Transaction identifier"),
-            ("flags", "DNS message flags"),
-            ("qdcount", "Question count"),
-            ("ancount", "Answer count"),
-            ("nscount", "Authority record count"),
-            ("arcount", "Additional record count"),
-        ];
-
-        let fields = definitions
+        let fields = HEADER_FIELDS
             .into_iter()
             .map(|(name, description)| FieldMetadata {
                 name: name.into(),
@@ -80,10 +111,7 @@ impl Protocol for DnsProtocol {
 
         let mut fields = Fields::new();
 
-        for (index, name) in ["id", "flags", "qdcount", "ancount", "nscount", "arcount"]
-            .into_iter()
-            .enumerate()
-        {
+        for (index, (name, _)) in HEADER_FIELDS.into_iter().enumerate() {
             let start = index * 2;
 
             let value = u16::from_be_bytes([data[start], data[start + 1]]);
@@ -125,58 +153,36 @@ impl Protocol for DnsProtocol {
         })
     }
 
+    fn validate_fields(&self, fields: &Fields) -> Result<()> {
+        // The pipeline invokes this hook for strict validation, independently of wire mode.
+        let template = template(fields)?;
+        if template.len() > usize::from(u16::MAX) {
+            return Err(invalid("Invalid DNS message size"));
+        }
+        let output = patched_message(template, fields)?;
+        // All three record sections share a layout. Parsing alone would allow an
+        // edit to silently move records between sections without changing their sum.
+        if output[4..12] != template[4..12] {
+            return Err(invalid(
+                "DNS section counts do not match the message template",
+            ));
+        }
+        dns::parse(&output).map_err(invalid)?;
+        Ok(())
+    }
+
     fn encode(&self, fields: &Fields, payload: &[u8], limits: &ResourceLimits) -> Result<Vec<u8>> {
         if !payload.is_empty() {
             return Err(invalid("DNS cannot contain an untyped child payload"));
         }
 
-        let mut output = match fields.get("_header") {
-            Some(FieldValue::Bytes(bytes)) => bytes.clone(),
-
-            _ => {
-                return Err(invalid("DNS requires a message template"));
-            }
-        };
-
-        if output.len() < 12 {
-            return Err(invalid("Truncated DNS template"));
-        }
-
-        for (index, name) in ["id", "flags", "qdcount", "ancount", "nscount", "arcount"]
-            .into_iter()
-            .enumerate()
-        {
-            match fields.get(name) {
-                Some(FieldValue::Unsigned(value)) => {
-                    let value =
-                        u16::try_from(*value).map_err(|_| invalid("DNS field exceeds 16 bits"))?;
-
-                    let start = index * 2;
-
-                    output[start..start + 2].copy_from_slice(&value.to_be_bytes());
-                }
-
-                None | Some(FieldValue::Auto) => {}
-
-                _ => return Err(invalid("Invalid DNS field value")),
-            }
-        }
-
-        limits.check_packet_size(output.len())?;
-
-        Ok(output)
+        let template = template(fields)?;
+        limits.check_packet_size(template.len())?;
+        Ok(patched_message(template, fields)?.into_owned())
     }
 
     fn field_span(&self, name: &str, _fields: &Fields) -> Option<FieldSpan> {
-        let index = match name {
-            "id" => 0,
-            "flags" => 1,
-            "qdcount" => 2,
-            "ancount" => 3,
-            "nscount" => 4,
-            "arcount" => 5,
-            _ => return None,
-        };
+        let index = HEADER_FIELDS.iter().position(|(field, _)| *field == name)?;
 
         FieldSpan::new(index * 16, 16).ok()
     }

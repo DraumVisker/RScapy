@@ -1,4 +1,10 @@
-use rscapy_packet::standard::{dns, workbench};
+use rscapy_core::{error::Error, types::DecodeMode};
+use rscapy_fields::value::FieldValue;
+use rscapy_packet::{
+    standard::{catalog::Catalog, dns, dns_protocol::DnsProtocol, workbench},
+    wire::{ValidationPolicy, WireMode, WirePolicy},
+};
+use rscapy_registry::protocol::Protocol;
 
 const QUERY: &[u8] = &[
     0x12, 0x34, 0x01, 0x00, 0, 1, 0, 0, 0, 0, 0, 0, 7, 101, 120, 97, 109, 112, 108, 101, 3, 99,
@@ -23,8 +29,7 @@ fn dns_query_type() {
     assert_eq!(dns::type_name(message.questions[0].qtype), "A");
 }
 
-#[test]
-fn dns_response_with_compression() {
+fn compressed_response() -> Vec<u8> {
     let mut response = QUERY.to_vec();
 
     response[2] = 0x81;
@@ -32,14 +37,154 @@ fn dns_response_with_compression() {
     response[7] = 1;
 
     response.extend_from_slice(&[0xc0, 0x0c, 0, 1, 0, 1, 0, 0, 0, 60, 0, 4, 192, 0, 2, 1]);
+    response
+}
 
-    let message = dns::parse(&response).unwrap();
+#[test]
+fn dns_response_with_compression() {
+    let message = dns::parse(&compressed_response()).unwrap();
 
     assert!(message.is_response());
     assert_eq!(message.answers.len(), 1);
     assert_eq!(message.answers[0].ttl, 60);
     assert_eq!(message.answers[0].name, "example.com.");
     assert!(dns::render(&message).contains("192.0.2.1"));
+}
+
+#[test]
+fn dns_strict_rejects_inconsistent_section_counts() {
+    let query = [
+        0x12, 0x34, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, b'a', 0, 0, 1, 0, 1,
+    ];
+    let catalog = Catalog::standard().unwrap();
+    for (field, value) in [
+        ("qdcount", 2),
+        ("qdcount", 0),
+        ("ancount", 1),
+        ("nscount", 1),
+        ("arcount", 1),
+    ] {
+        let mut packet = catalog.decode("dns", &query).unwrap();
+        catalog
+            .set_field(&mut packet, 0, field, FieldValue::Unsigned(value))
+            .unwrap();
+        assert!(
+            matches!(
+                catalog.try_encode(&packet, WirePolicy::default()),
+                Err(Error::InvalidField { .. })
+            ),
+            "{field}={value}"
+        );
+    }
+}
+
+#[test]
+fn dns_strict_cannot_relabel_an_answer_as_authority() {
+    let catalog = Catalog::standard().unwrap();
+    let mut packet = catalog.decode("dns", &compressed_response()).unwrap();
+    for (field, value) in [("ancount", 0), ("nscount", 1)] {
+        catalog
+            .set_field(&mut packet, 0, field, FieldValue::Unsigned(value))
+            .unwrap();
+    }
+    assert!(catalog.encode(&packet, WirePolicy::default()).is_err());
+}
+
+#[test]
+fn dns_count_validation_follows_policy_not_wire_mode() {
+    let catalog = Catalog::standard().unwrap();
+    let mut packet = catalog.decode("dns", QUERY).unwrap();
+    catalog
+        .set_field(&mut packet, 0, "arcount", FieldValue::Unsigned(1))
+        .unwrap();
+    let mut expected = QUERY.to_vec();
+    expected[11] = 1;
+    for policy in [
+        WirePolicy::manual(),
+        WirePolicy {
+            validation: ValidationPolicy::Permissive,
+            ..WirePolicy::default()
+        },
+        WirePolicy {
+            validation: ValidationPolicy::Disabled,
+            ..WirePolicy::default()
+        },
+    ] {
+        assert_eq!(catalog.encode(&packet, policy).unwrap().bytes(), expected);
+    }
+    let strict_manual = WirePolicy {
+        mode: WireMode::Manual,
+        ..WirePolicy::default()
+    };
+    assert!(catalog.encode(&packet, strict_manual).is_err());
+}
+
+#[test]
+fn dns_strict_preserves_compressed_sections_and_header_edits() {
+    let mut response = compressed_response();
+    response[9] = 1;
+    response[11] = 1;
+    // Authority NS ns.example.com. and its additional A record.
+    response.extend_from_slice(&[
+        0xc0, 12, 0, 2, 0, 1, 0, 0, 0, 60, 0, 5, 2, b'n', b's', 0xc0, 12,
+    ]);
+    response.extend_from_slice(&[
+        2, b'n', b's', 0xc0, 12, 0, 1, 0, 1, 0, 0, 0, 60, 0, 4, 192, 0, 2, 2,
+    ]);
+    let catalog = Catalog::standard().unwrap();
+    let mut packet = catalog.decode("dns", &response).unwrap();
+    let policy = WirePolicy::default();
+    assert_eq!(catalog.encode(&packet, policy).unwrap().bytes(), response);
+
+    for (field, value) in [("id", 0xabcd), ("flags", 0x8580)] {
+        catalog
+            .set_field(&mut packet, 0, field, FieldValue::Unsigned(value))
+            .unwrap();
+    }
+    catalog
+        .set_field(&mut packet, 0, "qdcount", FieldValue::Auto)
+        .unwrap();
+    packet.layers[0].fields.remove("ancount");
+    let wire = catalog.encode(&packet, policy).unwrap();
+    response[..4].copy_from_slice(&[0xab, 0xcd, 0x85, 0x80]);
+    assert_eq!(wire.bytes(), response);
+    DnsProtocol::new()
+        .unwrap()
+        .decode(wire.bytes(), DecodeMode::Strict, &catalog.limits)
+        .unwrap();
+}
+
+#[test]
+fn dns_strict_checks_template_boundaries() {
+    let catalog = Catalog::standard().unwrap();
+    let mut packet = catalog.decode("dns", &[0; 12]).unwrap();
+    let policy = WirePolicy::default();
+    assert_eq!(catalog.encode(&packet, policy).unwrap().bytes(), &[0; 12]);
+    for length in [0, 11, 13, 65_536] {
+        packet.layers[0]
+            .fields
+            .insert("_header".into(), FieldValue::Bytes(vec![0; length]));
+        assert!(catalog.encode(&packet, policy).is_err(), "length={length}");
+        if length < 12 {
+            assert!(catalog.encode(&packet, WirePolicy::manual()).is_err());
+        }
+    }
+}
+
+#[test]
+fn dns_strict_checks_compression_against_the_edited_header() {
+    let catalog = Catalog::standard().unwrap();
+    let mut packet = catalog.decode("dns", QUERY).unwrap();
+    // A malformed name points into the ID. It resolves as root before the edit,
+    // but the emitted ID would make the label length invalid.
+    let template = vec![0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0xc0, 0, 0, 1, 0, 1];
+    packet.layers[0]
+        .fields
+        .insert("_header".into(), FieldValue::Bytes(template));
+    catalog
+        .set_field(&mut packet, 0, "id", FieldValue::Unsigned(0x4000))
+        .unwrap();
+    assert!(catalog.encode(&packet, WirePolicy::default()).is_err());
 }
 
 #[test]
