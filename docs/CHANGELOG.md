@@ -6,6 +6,8 @@ All notable changes to RScapy are documented here.
 
 ## Unreleased
 
+- Preserve trailing capture bytes when editing fixed-width IPv4 and IPv6 fields. Reject edits when the datagram is incomplete or its boundary is unknown.
+
 - Enforce decoded field limits across the standard registry, including ordered Wi-Fi QoS. Report field spans for IPv6 extension headers. Size ARP addresses from their declared widths and preserve DHCPv4 option padding when editing fixed header fields.
 
 - Export a graph or packet dissection from Dracula with **x**. Choose a format and a new path; successful saves show the absolute path. Dissection exports now separate byte ranges from the full hex and ASCII dump.

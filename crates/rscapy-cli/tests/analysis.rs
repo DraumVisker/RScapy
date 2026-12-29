@@ -18,6 +18,17 @@ fn run(args: &[&str], success: bool) -> String {
 }
 
 #[test]
+fn packet_set_keeps_trailing_capture_bytes_outside_ipv4() {
+    let packet = "45000021000100004011f6c8c0000201c0000202c0002328000d74d548656c6c6f";
+    let edited = "45000021000100003f11f7c7c0000201c0000202c0002328000d74d548656c6c6f";
+    for trailer in ["", "deadbeef"] {
+        let input = format!("{packet}{trailer}");
+        let result = run(&["packet-set", &input, "0", "ttl", "63"], true);
+        assert_eq!(result.trim(), format!("{edited}{trailer}"));
+    }
+}
+
+#[test]
 fn scapy_views_are_opt_in_and_keep_the_same_script_guards() {
     let source = r#"hexstr(hex_bytes("4869"))"#;
     assert_eq!(

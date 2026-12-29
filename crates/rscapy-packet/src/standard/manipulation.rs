@@ -32,6 +32,8 @@ pub fn replace_bytes(
     Ok(result)
 }
 
+/// Edit a fixed-width field in a complete IP datagram. Capture trailers are
+/// retained verbatim and never participate in length or checksum repair.
 pub fn edit_unsigned_ip(
     original: &[u8],
     layer: usize,
@@ -43,20 +45,21 @@ pub fn edit_unsigned_ip(
     use crate::wire::WirePolicy;
 
     use super::{
+        boundary,
         catalog::Catalog,
         normalize::{self, UdpChecksum},
     };
 
-    let first = match original.first().map(|byte| byte >> 4) {
-        Some(4) => "ipv4",
-
-        Some(6) => "ipv6",
-
+    let (first, truncated) = match original.first().map(|byte| byte >> 4) {
+        Some(4) => ("ipv4", "Truncated IPv4 datagram"),
+        Some(6) => ("ipv6", "Truncated IPv6 datagram"),
         _ => return Err("Expected IPv4 or IPv6 packet".into()),
     };
 
-    let catalog = Catalog::current()?;
+    let bounds = boundary::locate(first, original)?.ok_or("Unknown IP datagram boundary")?;
+    let trailer = original.get(bounds.declared_end..).ok_or(truncated)?;
 
+    let catalog = Catalog::current()?;
     let mut packet = catalog.decode(first, original)?;
 
     let target = packet.layers.get(layer).ok_or("Unknown layer index")?;
@@ -91,7 +94,10 @@ pub fn edit_unsigned_ip(
 
     let encoded = catalog.encode(&packet, WirePolicy::default())?;
 
-    let repaired = normalize::normalize(encoded.bytes(), UdpChecksum::Calculate)?;
+    if encoded.len() != bounds.declared_end {
+        return Err("Structured edit changed the IP datagram length".into());
+    }
+    let mut repaired = normalize::normalize(encoded.bytes(), UdpChecksum::Calculate)?;
 
     let verified = catalog.decode(first, &repaired)?;
 
@@ -104,5 +110,6 @@ pub fn edit_unsigned_ip(
         return Err("Edited value did not survive serialization".into());
     }
 
+    repaired.extend_from_slice(trailer);
     Ok(repaired)
 }

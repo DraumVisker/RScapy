@@ -140,6 +140,10 @@ Layer indexes are zero-based.
 
 Values can be decimal or hexadecimal with 0x prefix.
 
+`packet-set` requires a complete IPv4 or IPv6 datagram with a known length.
+It preserves any bytes beyond the declared IP boundary without including them
+in the repaired lengths or checksums. A truncated datagram is rejected.
+
 ## Protocol scaffolding
 
     cargo xtask new-protocol example

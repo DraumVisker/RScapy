@@ -237,6 +237,43 @@ fn structured_edit_and_undo() {
 }
 
 #[test]
+fn structured_edit_preserves_capture_suffix_and_history() {
+    let mut original = packet();
+    let end = original.len();
+    original.extend_from_slice(&[0xde, 0xad, 0xbe, 0xef]);
+    let mut doc = PacketDocument::new(original.clone(), original.len()).unwrap();
+    doc.set_unsigned_ip(1, "dport", 9001).unwrap();
+    let edited = doc.bytes().to_vec();
+    assert_eq!(&edited[end..], &original[end..]);
+    assert_eq!(&edited[22..24], &9001u16.to_be_bytes());
+    assert_eq!(&edited[2..4], &original[2..4]);
+    assert_eq!(&edited[24..26], &original[24..26]);
+    assert_eq!(
+        normalize(&edited[..end], UdpChecksum::Calculate).unwrap(),
+        &edited[..end]
+    );
+    assert_eq!(doc.original(), original);
+    assert!(doc.undo());
+    assert_eq!(doc.bytes(), original);
+    assert!(doc.redo());
+    assert_eq!(doc.bytes(), edited);
+}
+
+#[test]
+fn structured_edit_rejects_truncated_datagrams_without_committing() {
+    let mut ipv4 = packet();
+    ipv4.pop();
+    let mut ipv6 = vec![0; 40];
+    ipv6[..8].copy_from_slice(&[0x60, 0, 0, 0, 0, 1, 59, 64]);
+    for (bytes, field) in [(ipv4, "ttl"), (ipv6, "hop_limit")] {
+        let mut doc = PacketDocument::new(bytes.clone(), 65535).unwrap();
+        assert!(doc.set_unsigned_ip(0, field, 63).is_err());
+        assert_eq!(doc.bytes(), bytes);
+        assert!(!doc.undo());
+    }
+}
+
+#[test]
 fn normalization_and_undo() {
     let mut bytes = packet();
 

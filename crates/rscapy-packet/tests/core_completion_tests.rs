@@ -216,6 +216,46 @@ fn edit_ipv6_hop_limit() {
 }
 
 #[test]
+fn edit_ipv6_keeps_trailing_capture_bytes_outside_the_datagram() {
+    let mut captured = udp6();
+    let mut expected = captured.clone();
+    expected[7] = 32;
+    let trailer = [0, 1, 0xff];
+    captured.extend_from_slice(&trailer);
+    let result = manipulation::edit_unsigned_ip(&captured, 0, "hop_limit", 32).unwrap();
+    expected.extend_from_slice(&trailer);
+    assert_eq!(result, expected);
+}
+
+#[test]
+fn edit_ipv6_rejects_an_indeterminate_payload_boundary() {
+    let mut bytes = udp6();
+    bytes[4..6].fill(0);
+    assert!(manipulation::edit_unsigned_ip(&bytes, 0, "hop_limit", 32).is_err());
+}
+
+#[test]
+fn capture_trailer_counts_toward_the_packet_limit() {
+    use rscapy_packet::standard::{catalog::Catalog, framework::Framework};
+
+    // Leave room for the separate decoded-field budget, including field names.
+    const LIMIT: usize = 512;
+    let mut catalog = Catalog::standard().unwrap();
+    catalog.limits.max_packet_size = LIMIT;
+    catalog.limits.max_payload_size = LIMIT;
+    Framework::new(catalog).unwrap().run(|| {
+        let mut bytes = udp4();
+        let end = bytes.len();
+        bytes.resize(LIMIT, 0xaa);
+        let edited = manipulation::edit_unsigned_ip(&bytes, 0, "ttl", 32).unwrap();
+        assert_eq!(&edited[end..], &bytes[end..]);
+        bytes.push(0xaa);
+        let error = manipulation::edit_unsigned_ip(&bytes, 0, "ttl", 32).unwrap_err();
+        assert!(error.contains("packet_size"), "{error}");
+    });
+}
+
+#[test]
 fn edit_field_overflow_rejected() {
     assert!(manipulation::edit_unsigned_ip(&udp4(), 0, "ttl", 256,).is_err());
 }
