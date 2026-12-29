@@ -7,6 +7,7 @@ All notable changes to RScapy are documented here.
 ## Unreleased
 
 - Preserve trailing capture bytes when editing fixed-width IPv4 and IPv6 fields. Reject edits when the datagram is incomplete or its boundary is unknown.
+- Keep the previous configuration backup when resetting settings or switching profiles with autosave. Repeating an unchanged command no longer rotates the backup.
 
 - Enforce decoded field limits across the standard registry, including ordered Wi-Fi QoS. Report field spans for IPv6 extension headers. Size ARP addresses from their declared widths and preserve DHCPv4 option padding when editing fixed header fields.
 

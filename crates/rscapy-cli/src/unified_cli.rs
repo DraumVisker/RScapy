@@ -425,6 +425,14 @@ fn preferences(args: &[String]) -> Result<(), String> {
     if !warning.is_empty() {
         eprintln!("Configuration: {warning}");
     }
+    // Mutations may already have autosaved. A recovered store still needs repair.
+    let save_if_dirty = || {
+        if config.dirty() {
+            config.save()
+        } else {
+            Ok(())
+        }
+    };
     let output = match args {
         [] => config.describe(),
         [op] if op == "diff" => config.diff(),
@@ -433,12 +441,12 @@ fn preferences(args: &[String]) -> Result<(), String> {
         [op, term] if op == "search" => config.search(term),
         [op] if op == "reset" => {
             config.reset()?;
-            config.save()?;
+            save_if_dirty()?;
             config.describe()
         }
         [op, name] if op == "switch" => {
             config.switch(name)?;
-            config.save()?;
+            save_if_dirty()?;
             config.profile()
         }
         [op, key, value] if op == "set" => {
@@ -446,9 +454,7 @@ fn preferences(args: &[String]) -> Result<(), String> {
                 return Err("monitor is session-only; use an explicitly authorized capture".into());
             }
             config.set(key, value)?;
-            if config.dirty() {
-                config.save()?;
-            }
+            save_if_dirty()?;
             config.help(key)
         }
         [key] => match rscapy_script::config_catalog::get(key) {
