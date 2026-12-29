@@ -133,7 +133,7 @@ let rebuilt = defragment(parts);
 print(raw(rebuilt[0]) == raw(q));
 ```
 
-Expect `1` and `true`. The 16-byte limit applies to fragment payload, not the entire frame. The first header keeps all IPv4 options; later headers carry only copy-flagged options plus alignment padding. `defrag(parts)` separates untouched, rebuilt and unresolved packets. Use exact raw IP datagrams. Ethernet padding is excluded from new fragments and rebuilt datagrams. Keep unrelated captures separate. See [limits and grouping](development/SCAPY_COMPATIBILITY.md#offline-command-examples).
+Expect `1` and `true`. The 16-byte limit applies to fragment payload, not the entire frame. The first header keeps all IPv4 options; later headers carry only copy-flagged options plus alignment padding. `defrag(parts)` separates untouched, rebuilt and unresolved packets. If any ECN-capable fragment reports congestion, the rebuilt datagram carries the CE mark. A mix of Not-ECT and ECN-capable fragments stays unresolved. Use exact raw IP datagrams. Ethernet padding is excluded from new fragments and rebuilt datagrams. Keep unrelated captures separate. See [limits and grouping](development/SCAPY_COMPATIBILITY.md#offline-command-examples).
 
 ## Read and write captures
 

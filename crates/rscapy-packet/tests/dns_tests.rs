@@ -205,6 +205,69 @@ fn dns_truncated_question() {
 }
 
 #[test]
+fn dns_direct_decode_applies_the_item_budget_before_reading_questions() {
+    let mut catalog = Catalog::standard().unwrap();
+    let dns = DnsProtocol::new().unwrap();
+    let bytes =
+        workbench::parse_hex("1234010000020000000000000161000001000101620000010001").unwrap();
+    catalog.limits.max_collection_items = 1;
+    for mode in [DecodeMode::Strict, DecodeMode::Permissive] {
+        for input in [&bytes[..], &bytes[..12]] {
+            assert!(matches!(dns.decode(input, mode, &catalog.limits),
+                Err(Error::ResourceLimitExceeded { ref resource, limit: 1, actual: 2 })
+                    if resource == "collection_items"));
+        }
+    }
+    for limit in [2, 3] {
+        catalog.limits.max_collection_items = limit;
+        let decoded = dns
+            .decode(&bytes, DecodeMode::Strict, &catalog.limits)
+            .unwrap();
+        assert!(
+            matches!(&decoded.fields["questions"], FieldValue::Sequence(items) if items.len() == 2)
+        );
+        // Catalog accounting includes the three nested members of each question.
+        assert!(matches!(
+            catalog.try_decode("dns", &bytes),
+            Err(Error::ResourceLimitExceeded { actual: 8, .. })
+        ));
+    }
+    catalog.limits.max_collection_items = 8;
+    assert!(catalog.try_decode("dns", &bytes).is_ok());
+    assert!(
+        dns.decode(&bytes[..12], DecodeMode::Strict, &catalog.limits)
+            .is_err()
+    );
+}
+
+#[test]
+fn dns_direct_limit_counts_records_across_all_sections() {
+    let dns = DnsProtocol::new().unwrap();
+    let mut limits = rscapy_core::limits::ResourceLimits::default();
+    for section in [7, 9, 11] {
+        let mut bytes = compressed_response();
+        bytes[7] = 0;
+        bytes[section] = 1;
+        limits.max_collection_items = 1;
+        assert!(matches!(
+            dns.decode(&bytes, DecodeMode::Strict, &limits),
+            Err(Error::ResourceLimitExceeded {
+                limit: 1,
+                actual: 2,
+                ..
+            })
+        ));
+        limits.max_collection_items = 2;
+        assert!(dns.decode(&bytes, DecodeMode::Strict, &limits).is_ok());
+    }
+    let mut over_cap = [0; 12];
+    over_cap[4..6].copy_from_slice(&1025u16.to_be_bytes());
+    limits.max_collection_items = 2048;
+    assert!(matches!(dns.decode(&over_cap, DecodeMode::Strict, &limits),
+        Err(Error::InvalidField { ref reason, .. }) if reason.contains("item count limit")));
+}
+
+#[test]
 fn dns_item_limit() {
     let mut packet = vec![0; 12];
 

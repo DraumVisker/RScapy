@@ -482,6 +482,61 @@ fn ordered_qos_cannot_bypass_context_limits() {
 }
 
 #[test]
+fn dhcp_option_limit_includes_generated_message_type_exactly_once() {
+    use rscapy_core::error::Error;
+
+    let codec = DhcpProtocol::new(Kind::Dhcp).unwrap();
+    let mut limits = ResourceLimits::default();
+    limits.max_collection_items = 1;
+    let option = |code, byte| {
+        FieldValue::Structure(Fields::from([
+            ("code".into(), FieldValue::Unsigned(code)),
+            ("data".into(), FieldValue::Bytes(vec![byte])),
+        ]))
+    };
+    let fields = |items| Fields::from([("options".into(), FieldValue::Sequence(items))]);
+    let extra = fields(vec![option(224, 0xaa)]);
+    let explicit = fields(vec![option(53, 1), option(224, 0xaa)]);
+    for input in [&extra, &explicit] {
+        assert_eq!(
+            codec.encode(input, &[], &limits),
+            Err(Error::ResourceLimitExceeded {
+                resource: "collection_items".into(),
+                limit: 1,
+                actual: 2,
+            })
+        );
+    }
+    let default = codec.encode(&Fields::new(), &[], &limits).unwrap();
+    let single = codec
+        .encode(&fields(vec![option(53, 1)]), &[], &limits)
+        .unwrap();
+    assert_eq!(default, single);
+    assert_eq!(&single[240..], &[53, 1, 1, 255]);
+    limits.max_collection_items = 2;
+    let encoded = codec.encode(&extra, &[], &limits).unwrap();
+    assert_eq!(encoded, codec.encode(&explicit, &[], &limits).unwrap());
+    assert_eq!(&encoded[240..], &[53, 1, 1, 224, 1, 0xaa, 255]);
+    let decoded = codec.decode(&encoded, DecodeMode::Strict, &limits).unwrap();
+    assert_eq!(
+        codec.encode(&decoded.fields, &[], &limits).unwrap(),
+        encoded
+    );
+}
+
+#[test]
+fn dhcp_padding_and_end_do_not_consume_option_budget() {
+    let codec = DhcpProtocol::new(Kind::Dhcp).unwrap();
+    let mut wire = wire_fixture("dhcp");
+    wire.truncate(240);
+    wire.extend_from_slice(&[0, 53, 1, 1, 0, 255, 0, 0]);
+    let mut limits = ResourceLimits::default();
+    limits.max_collection_items = 1;
+    let decoded = codec.decode(&wire, DecodeMode::Strict, &limits).unwrap();
+    assert_eq!(codec.encode(&decoded.fields, &[], &limits).unwrap(), wire);
+}
+
+#[test]
 fn dhcp_preserves_padding_and_unknown_options_without_hiding_edits() {
     let codec = DhcpProtocol::new(Kind::Dhcp).unwrap();
     let mut limits = ResourceLimits::default();

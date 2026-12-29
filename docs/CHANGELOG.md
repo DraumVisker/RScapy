@@ -6,6 +6,8 @@ All notable changes to RScapy are documented here.
 
 ## Unreleased
 
+- Preserve IPv4 congestion marks during reassembly and leave mixed Not-ECT/ECN groups unresolved. Enforce collection limits on declared DNS items and generated DHCPv4 options.
+
 - Preserve trailing capture bytes when editing fixed-width IPv4 and IPv6 fields. Reject edits when the datagram is incomplete or its boundary is unknown.
 - Keep the previous configuration backup when resetting settings or switching profiles with autosave. Repeating an unchanged command no longer rotates the backup.
 - Reject inconsistent DNS section counts during strict template encoding. Valid ID and flag edits preserve compressed records.

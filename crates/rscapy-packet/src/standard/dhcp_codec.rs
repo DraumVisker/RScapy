@@ -37,7 +37,7 @@ fn number(fields: &Fields, name: &str, default: u128, maximum: u128) -> Result<u
     Ok(value)
 }
 
-fn options(fields: &Fields) -> Result<Vec<(u16, Vec<u8>)>> {
+fn options(fields: &Fields) -> Result<Vec<(u16, &[u8])>> {
     let Some(value) = fields.get("options") else {
         return Ok(Vec::new());
     };
@@ -71,7 +71,7 @@ fn options(fields: &Fields) -> Result<Vec<(u16, Vec<u8>)>> {
             return Err(invalid("Option is too large"));
         }
 
-        result.push((code, data.clone()));
+        result.push((code, data.as_slice()));
     }
 
     Ok(result)
@@ -109,7 +109,7 @@ pub fn encode(
 
             result.extend_from_slice(&length.to_be_bytes());
 
-            result.extend_from_slice(&data);
+            result.extend_from_slice(data);
 
             if result.len() > 65535 {
                 return Err(invalid("DHCPv6 message too large"));
@@ -206,13 +206,18 @@ pub fn encode(
                 dhcp_protocol::parse(kind, &result)?;
                 return Ok(result);
             }
+            // Rebuilding emits exactly one message type, even if the caller
+            // omitted option 53. Pad and End are not collection items.
+            let options = options(fields)?;
+            let emitted = 1 + options.iter().filter(|(code, _)| *code != 53).count();
+            limits.check_collection_items(emitted)?;
             result.extend_from_slice(&[99, 130, 83, 99]);
 
             let message = number(fields, "message_type", 1, 255)? as u8;
 
             result.extend_from_slice(&[53, 1, message]);
 
-            for (code, data) in options(fields)? {
+            for (code, data) in options {
                 if code == 53 {
                     continue;
                 }
@@ -228,7 +233,7 @@ pub fn encode(
 
                 result.push(length);
 
-                result.extend_from_slice(&data);
+                result.extend_from_slice(data);
 
                 if result.len() > 65534 {
                     return Err(invalid("DHCP message too large"));

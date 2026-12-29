@@ -106,6 +106,16 @@ impl Protocol for DnsProtocol {
         limits: &ResourceLimits,
     ) -> Result<DecodedLayer> {
         limits.check_packet_size(data.len())?;
+        // Bound all four declared sections before the parser allocates any
+        // questions or records. Its independent 1,024-item cap still applies.
+        if let Some(counts) = data.get(4..12) {
+            let (sections, _) = counts.as_chunks::<2>();
+            let items = sections
+                .iter()
+                .map(|&pair| usize::from(u16::from_be_bytes(pair)))
+                .sum();
+            limits.check_collection_items(items)?;
+        }
 
         let message = dns::parse(data).map_err(invalid)?;
 

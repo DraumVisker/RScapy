@@ -112,6 +112,7 @@ struct Group {
     copied: Option<Vec<u8>>,
     last: Option<usize>,
     nonfinal_end: usize,
+    ecn_seen: u8,
     invalid: bool,
 }
 impl Group {
@@ -123,6 +124,7 @@ impl Group {
             copied: None,
             last: None,
             nonfinal_end: 0,
+            ecn_seen: 0,
             invalid: false,
         }
     }
@@ -130,6 +132,7 @@ impl Group {
         self.invalid |= self.copied.as_ref().is_some_and(|old| old != &copied);
         self.copied = Some(copied);
         self.indices.push(index);
+        self.ecn_seen |= 1 << (data[1] & 3);
         let offset = usize::from(u16::from_be_bytes([data[6], data[7]]) & 0x1fff) * 8;
         let body = &data[len..];
         let end = offset + body.len();
@@ -147,11 +150,22 @@ impl Group {
         }
         self.invalid |= self.pieces.insert(offset, body.to_vec()).is_err();
     }
-    fn assemble(&self) -> Option<Vec<u8>> {
+    fn assemble(&mut self) -> Option<Vec<u8>> {
         if self.invalid || self.nonfinal_end > self.last? {
             return None;
         }
-        packet(self.first.as_deref()?, &self.pieces.assemble().ok()?, 0).ok()
+        // RFC 3168 §5.3: propagate CE, never onto a Not-ECT fragment. Treat
+        // any mix of Not-ECT and ECN-capable fragments as an unresolved group.
+        const NOT_ECT: u8 = 1 << 0;
+        const CE: u8 = 1 << 3;
+        if self.ecn_seen & NOT_ECT != 0 && self.ecn_seen != NOT_ECT {
+            return None;
+        }
+        let first = self.first.as_mut()?;
+        if self.ecn_seen & CE != 0 {
+            first[1] |= 3;
+        }
+        packet(first, &self.pieces.assemble().ok()?, 0).ok()
     }
 }
 
@@ -166,6 +180,8 @@ pub enum Ipv4Part {
 
 /// Group one bounded batch by source, destination, protocol and ID. `None`
 /// denotes a non-IP record. Invalid groups are never partially consumed.
+/// ECN-capable groups retain the offset-zero fragment's DSCP and ECN unless
+/// any fragment signals congestion. Mixed Not-ECT/ECN groups remain unresolved.
 pub fn reassemble_ipv4(input: &[Option<&[u8]>]) -> Result<Vec<Ipv4Part>, String> {
     if input.len() > MAX_PACKETS {
         return Err("IPv4 batch limit exceeded".into());
@@ -187,7 +203,7 @@ pub fn reassemble_ipv4(input: &[Option<&[u8]>]) -> Result<Vec<Ipv4Part>, String>
             .or_insert_with(Group::new)
             .add(i, data, len, copied);
     }
-    for group in groups.values() {
+    for group in groups.values_mut() {
         if let Some(data) = group.assemble() {
             for &i in &group.indices {
                 result[i] = Ipv4Part::Consumed;
@@ -210,6 +226,72 @@ mod tests {
         header[9] = 253;
         header[12..20].copy_from_slice(&[192, 0, 2, 1, 192, 0, 2, 2]);
         packet(&header, &vec![id; n], 0).unwrap()
+    }
+
+    fn mark(fragment: &mut [u8], ds: u8) {
+        fragment[1] = ds;
+        fragment[10..12].fill(0);
+        let sum = internet_checksum(&fragment[..HEADER]);
+        fragment[10..12].copy_from_slice(&sum.to_be_bytes());
+    }
+
+    #[test]
+    fn reassembly_preserves_congestion_and_first_dscp_in_either_order() {
+        let data = datagram(16, 9);
+        let mut fragments = fragment_ipv4(&data, 8).unwrap();
+        for (first, last, expected) in [
+            (2, 3, 3),
+            (3, 1, 3),
+            (1, 3, 3),
+            (3, 3, 3),
+            (0, 0, 0),
+            (1, 1, 1),
+            (2, 2, 2),
+            (1, 2, 1),
+            (2, 1, 2),
+        ] {
+            mark(&mut fragments[0], 0xa8 | first);
+            mark(&mut fragments[1], 0x54 | last);
+            for (i, j) in [(0, 1), (1, 0)] {
+                let parts = reassemble_ipv4(&[Some(&fragments[i]), Some(&fragments[j])]).unwrap();
+                let [Ipv4Part::Rebuilt(rebuilt), Ipv4Part::Consumed] = parts.as_slice() else {
+                    panic!("expected a complete datagram: {parts:?}");
+                };
+                assert_eq!(rebuilt[1], 0xa8 | expected, "ECN {first} + {last}");
+                assert_eq!(internet_checksum(&rebuilt[..HEADER]), 0);
+                assert_eq!(&rebuilt[HEADER..], &data[HEADER..]);
+            }
+        }
+    }
+
+    #[test]
+    fn conflicting_ecn_keeps_all_pieces_unresolved_without_affecting_other_groups() {
+        let mut mixed = fragment_ipv4(&datagram(24, 1), 8).unwrap();
+        let mut valid = fragment_ipv4(&datagram(24, 2), 8).unwrap();
+        for part in &mut valid {
+            mark(part, 2);
+        }
+        mark(&mut valid[1], 3);
+        let mut expected = datagram(24, 2);
+        mark(&mut expected, 3);
+        for marked in [1, 2, 3] {
+            mark(&mut mixed[1], marked);
+            let input = [
+                &mixed[2], &valid[1], &mixed[1], &valid[0], &mixed[0], &valid[2],
+            ];
+            let result = reassemble_ipv4(&input.map(|p| Some(p.as_slice()))).unwrap();
+            assert_eq!(
+                result,
+                [
+                    Ipv4Part::Unresolved,
+                    Ipv4Part::Rebuilt(expected.clone()),
+                    Ipv4Part::Unresolved,
+                    Ipv4Part::Consumed,
+                    Ipv4Part::Unresolved,
+                    Ipv4Part::Consumed
+                ]
+            );
+        }
     }
 
     #[test]
