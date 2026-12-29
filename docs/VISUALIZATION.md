@@ -189,6 +189,8 @@ Example:
 SVG and PNG use row-aligned arrows from protocol
 fields to inclusive decimal byte ranges. Rows preview up to 12 covering bytes, not masked bit-field values. The full dump below uses hexadecimal offsets and ASCII.
 
+The development build shortens layer names longer than 16 characters and field names longer than 24 characters with a middle ellipsis, keeping the final six characters visible. For exact names, use the inspector. If a viewer closes unexpectedly, keep the original file and check it in another viewer. A PNG export and a PNG rendered externally from a graph SVG use different rendering paths.
+
 Bit ranges are zero-based. Shared-byte bit fields
 can overlap the same hexadecimal cell.
 

@@ -40,7 +40,9 @@ In the plain script editor, completion inside an identifier uses the text up to 
 
 ## Workspace settings and numbered keys
 
-When the terminal reports distinct Ctrl+digit events, hold **Ctrl** and press **1** settings, **2** graphs, **3** fields, **4** live dashboard, **5** run, **6** inspector, **7** hex, **8** complete or **9** clear. These are workspace shortcuts, not editor text or panel commands. Traditional terminals may not distinguish these chords. Use **Alt+C**, **Alt+G**, **Alt+D**, **Ctrl+Shift+C** and **F5–F9** respectively. Opening the dashboard does not authorize capture. **F12** remains separate.
+On Unix, the development build requests the Kitty keyboard protocol when entering the Dracula workspace and restores the previous keyboard mode on exit. Hold **Ctrl** and press **1** settings, **2** graphs, **3** fields, **4** live dashboard, **5** run, **6** inspector, **7** hex, **8** complete or **9** clear. Plain digits remain available for typing and panel navigation.
+
+Some terminals or multiplexers intercept these chords or send plain digits. Use **Alt+C** for settings, **Alt+G** for graphs, **Alt+D** for fields, **Ctrl+Shift+C** or **Ctrl+Shift+B** for the dashboard, and **F5–F9** for the other actions. Opening the dashboard does not authorize capture. **F12** remains separate.
 
 In settings, use arrows or **j/k**, **/** to search, **Enter** to edit, **p** for profiles and **n** there for a new profile. **s/l/r** request save, reload or reset; confirm with **y** or cancel with **n**. **Esc** backs out.
 

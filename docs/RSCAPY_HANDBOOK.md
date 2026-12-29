@@ -151,6 +151,8 @@ print(rdpcap("arp-copy.pcapng").length);
 
 The last value should be `1`. A capture holds records; a `PacketList` holds decoded copies. Editing `p` does not update `cap`. For a supported edit, explicitly call `cap.replace(0, p)` before export; the record's link type must match. Keep originals and verify exported files by reopening them. Both `CaptureCollection` writers require a single file link type. The lower-level `PcapNgWriter` can describe multiple interfaces; this does not imply mixed-link support in the collection reader.
 
+For multi-interface PCAPNG input, use `wrpcapng("copy.pcapng", cap)` on the original collection in the development build. A prefix starting on interface 1 still exports that packet on interface 1. Classic `wrpcap` refuses nonzero IDs. Collections store microseconds and omit interface options. To retain sub-microsecond intervals when converting a file to classic PCAP, use the separate Rust `rscapy_pcap::writer::convert_to_pcap` converter. Classic PCAP cannot store interface IDs.
+
 - `rdpcap(path)` or count `-1` requests a strict full collection. Files must be regular and at most 64 MiB. More than 32 records fails rather than silently truncating. Counts `1` through `32` request a prefix; `0` is invalid. A prefix does not bypass the file-size limit.
 - `cap[-1]` returns the last record as a packet. `PacketList(cap)` can fail at the first undecodable record; inspect individual indexes to isolate it. A larger archive is not the same as a bounded in-memory collection.
 - Compare `p.length` (current bytes), `p.wirelen` (reported original length), `p.link_type`, `p.time` and `p.time_micros`. A shorter capture can mean truncation. Local packets may have no wire length or link type (`()`).
@@ -401,6 +403,8 @@ For releases, follow the [1.0 plan](development/V1_RELEASE_PLAN.md). A successfu
 ## Workspace configuration and passive wireless inventory (development)
 
 Use `rscapy conf`, `rscapy conf help snaplen`, `rscapy conf search capture` and `rscapy conf profiles` to inspect settings. `rscapy conf switch lab` selects or creates a profile and `rscapy conf set snaplen 4096` persists a change. The separate `--profile PATH` option loads protocol definitions. In Dracula, **Alt+C** opens [settings](KEYBOARD_SHORTCUTS.md#workspace-settings-and-numbered-keys).
+
+The development build exposes nine writable settings: `iface`, `filter`, `snaplen`, `timeout_ms`, `monitor`, `autosave`, `history_limit`, `verbose` and `theme`. `monitor` applies only to the current session. The seven read-only properties are `version`, `ifaces`, `layers`, `commands`, `route`, `route6` and `wireless`. `conf.commands` describes the local callable registry. The interface and route properties return local observations as strings. Check the [command inventory](development/COMMANDS.md) for individual API contracts and partial implementations.
 
 ```rhai
 print(conf.help("snaplen"));

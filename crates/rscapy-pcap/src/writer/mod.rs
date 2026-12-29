@@ -35,12 +35,15 @@ pub fn write_report(path: &Path, bytes: &[u8]) -> Result<(), String> {
     publish(file, path)
 }
 
+/// Convert through libpcap's nanosecond handle so that sub-microsecond
+/// intervals survive. Classic PCAP has no per-packet interface identifiers.
 pub fn convert_to_pcap(source: &Path, destination: &Path) -> Result<usize, String> {
     if destination.is_symlink() || destination.try_exists().map_err(|e| e.to_string())? {
         return Err("Destination already exists".into());
     }
 
-    let mut capture = pcap::Capture::from_file(source).map_err(|error| error.to_string())?;
+    let mut capture = pcap::Capture::from_file_with_precision(source, pcap::Precision::Nano)
+        .map_err(|error| error.to_string())?;
 
     // libpcap reopens the file by name, so isolate it in a private directory.
     let mut builder = tempfile::Builder::new();
@@ -62,6 +65,9 @@ pub fn convert_to_pcap(source: &Path, destination: &Path) -> Result<usize, Strin
     loop {
         match capture.next_packet() {
             Ok(packet) => {
+                if !(0..1_000_000_000).contains(&packet.header.ts.tv_usec) {
+                    return Err("Invalid PCAP nanosecond timestamp".into());
+                }
                 output.write(&packet);
                 count = count.saturating_add(1);
             }

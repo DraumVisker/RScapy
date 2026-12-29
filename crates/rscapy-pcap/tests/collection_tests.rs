@@ -174,6 +174,173 @@ fn pcapng_roundtrip_preserves_metadata() {
     std::fs::remove_file(path).unwrap();
 }
 
+// Check the serialized IDs independently of libpcap, which hides them.
+fn exported_ids(path: &std::path::Path) -> Vec<u32> {
+    let bytes = std::fs::read(path).unwrap();
+    let mut blocks = bytes.as_slice();
+    let mut ids = Vec::new();
+    let mut interfaces = 0;
+    while !blocks.is_empty() {
+        let word = |pos| u32::from_le_bytes(blocks[pos..pos + 4].try_into().unwrap());
+        let size = word(4) as usize;
+        assert!(size >= 12 && size <= blocks.len());
+        assert_eq!(word(size - 4), size as u32);
+        match word(0) {
+            1 => interfaces += 1,
+            6 => {
+                assert!(word(8) < interfaces);
+                ids.push(word(8));
+            }
+            _ => {}
+        }
+        blocks = &blocks[size..];
+    }
+    ids
+}
+
+#[test]
+fn pcapng_preserves_interface_ids_on_prefix_edit_and_reexport() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("input");
+    let mut writer = rscapy_pcap::ngwriter::PcapNgWriter::new(Vec::new()).unwrap();
+    for _ in 0..2 {
+        writer.add_interface(1, 65535).unwrap();
+    }
+    for id in [1, 0, 1] {
+        writer.packet(id, 123, 60, &[42; 60]).unwrap();
+    }
+    std::fs::write(&source, writer.finish().unwrap()).unwrap();
+    let mut capture = CaptureCollection::read(&source).unwrap();
+    capture.replace_bytes(1, vec![7; 64]).unwrap();
+    capture.push(record()).unwrap();
+    let copy = dir.path().join("copy");
+    capture.clone().write_pcapng(&copy).unwrap();
+    assert_eq!(exported_ids(&copy), [1, 0, 1, 0]);
+    let loaded = CaptureCollection::read(&copy).unwrap();
+    assert_eq!(loaded.get(1).unwrap().data, [7; 64]);
+    assert_eq!(loaded.get(2).unwrap().microseconds, 123);
+
+    let prefix = CaptureCollection::read_prefix(&source, 1).unwrap();
+    let out = dir.path().join("prefix");
+    prefix.write_pcapng(&out).unwrap();
+    assert_eq!(exported_ids(&out), [1]);
+    let classic = dir.path().join("classic");
+    assert!(
+        capture
+            .write_pcap(&classic)
+            .unwrap_err()
+            .contains("interface")
+    );
+    assert!(!classic.exists());
+}
+
+#[test]
+fn pcapng_distinguishes_section_local_ids_and_checks_the_export_limit() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("input");
+    let mut section = rscapy_pcap::ngwriter::PcapNgWriter::new(Vec::new()).unwrap();
+    section.add_interface(1, 65535).unwrap();
+    section.packet(0, 0, 60, &[0; 60]).unwrap();
+    let section = section.finish().unwrap();
+    std::fs::write(&source, section.repeat(2)).unwrap();
+    let copy = dir.path().join("copy");
+    CaptureCollection::read(&source)
+        .unwrap()
+        .write_pcapng(&copy)
+        .unwrap();
+    assert_eq!(exported_ids(&copy), [0, 1]);
+
+    let mut many = rscapy_pcap::ngwriter::PcapNgWriter::new(Vec::new()).unwrap();
+    for _ in 0..256 {
+        many.add_interface(1, 65535).unwrap();
+    }
+    let mut bytes = many.finish().unwrap();
+    bytes.extend_from_slice(&section);
+    std::fs::write(&source, bytes).unwrap();
+    let capture = CaptureCollection::read(&source).unwrap();
+    let out = dir.path().join("unrepresentable");
+    assert!(
+        capture
+            .write_pcapng(&out)
+            .unwrap_err()
+            .contains("interface")
+    );
+    assert!(!out.exists());
+}
+
+#[test]
+fn pcapng_big_endian_packet_kinds_and_malformed_tail() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("packets");
+    let mut bytes = Vec::new();
+    let mut block = |kind: u32, body: &[u32]| {
+        let size = 12 + body.len() as u32 * 4;
+        bytes.extend(kind.to_be_bytes());
+        bytes.extend(size.to_be_bytes());
+        bytes.extend(body.iter().flat_map(|word| word.to_be_bytes()));
+        bytes.extend(size.to_be_bytes());
+    };
+    block(0x0a0d0d0a, &[0x1a2b3c4d, 0x00010000, u32::MAX, u32::MAX]);
+    block(1, &[0x00010000, 65535]);
+    block(1, &[0x00010000, 65535]);
+    block(0x8000000a, &[]); // Unknown block with no body.
+    block(6, &[1, 0, 1, 4, 4, 0x01020304]);
+    block(3, &[4, 0x05060708]);
+    block(2, &[0x0001ffff, 0, 2, 4, 4, 0x090a0b0c]);
+    std::fs::write(&source, &bytes).unwrap();
+    let copy = dir.path().join("copy");
+    let capture = CaptureCollection::read(&source).unwrap();
+    capture.write_pcapng(&copy).unwrap();
+    assert_eq!(exported_ids(&copy), [1, 0, 1]);
+    assert_eq!(capture.get(2).unwrap().data, [9, 10, 11, 12]);
+
+    bytes.pop();
+    std::fs::write(&source, bytes).unwrap();
+    assert!(CaptureCollection::read(&source).is_err());
+    assert_eq!(CaptureCollection::read_prefix(&source, 2).unwrap().len(), 2);
+}
+
+#[test]
+fn conversion_keeps_submicrosecond_intervals_in_both_byte_orders() {
+    use rscapy_pcap::writer::convert_to_pcap;
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("input");
+    for little in [true, false] {
+        let word = if little {
+            u32::to_le_bytes
+        } else {
+            u32::to_be_bytes
+        };
+        let mut bytes = word(0xa1b23c4d).to_vec();
+        bytes.extend(word(if little { 0x00040002 } else { 0x00020004 }));
+        bytes.extend([0; 8]);
+        bytes.extend(word(65535));
+        bytes.extend(word(1));
+        for nanos in [123_456_100, 123_456_900] {
+            for value in [1_700_000_000, nanos, 4, 60] {
+                bytes.extend(word(value));
+            }
+            bytes.extend([1, 2, 3, 4]);
+        }
+        std::fs::write(&source, &bytes).unwrap();
+        let destination = dir.path().join(format!("converted-{little}"));
+        assert_eq!(convert_to_pcap(&source, &destination).unwrap(), 2);
+        let out = std::fs::read(&destination).unwrap();
+        let native = |at| u32::from_ne_bytes(out[at..at + 4].try_into().unwrap());
+        assert_eq!(native(0), 0xa1b23c4d);
+        assert_eq!(native(24), 1_700_000_000);
+        assert_eq!((native(28), native(48)), (123_456_100, 123_456_900));
+        assert_eq!((native(32), native(36)), (4, 60));
+        assert_eq!(&out[60..], &[1, 2, 3, 4]);
+        // A bad fraction in the second record must not publish the first.
+        bytes[48..52].copy_from_slice(&word(1_000_000_000));
+        std::fs::write(&source, bytes).unwrap();
+        let bad = dir.path().join("bad");
+        assert!(convert_to_pcap(&source, &bad).is_err());
+        assert!(!bad.exists());
+    }
+}
+
 #[test]
 fn custom_export_still_rejects_mixed_roots_and_oversized_ids() {
     use rscapy_core::{linktype::CaptureLinkTypes, types::ProtocolId};
@@ -230,8 +397,15 @@ fn conversion_publishes_only_complete_files() {
 
     std::fs::write(&source, bytes).unwrap();
     assert_eq!(convert_to_pcap(&source, &destination).unwrap(), 1);
-    assert_eq!(CaptureCollection::read(&destination).unwrap().len(), 1);
+    let converted = CaptureCollection::read(&destination).unwrap();
+    assert_eq!(converted.len(), 1);
+    assert_eq!(
+        converted.get(0).unwrap().microseconds,
+        record().microseconds
+    );
+    let before = std::fs::read(&destination).unwrap();
     assert!(convert_to_pcap(&source, &destination).is_err());
+    assert_eq!(std::fs::read(&destination).unwrap(), before);
 }
 
 #[cfg(unix)]

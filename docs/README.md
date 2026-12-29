@@ -270,6 +270,7 @@ List views accept up to 32 packets and 128 headers. See the [visualization guide
 ### Offline capture files
 
 - Read and write PCAP and PCAPNG, browse records, inspect individual packets, replace compatible record bytes, and export through atomic file writes.
+- In the development build, a PCAPNG collection retains per-packet interface IDs across byte edits and export. Use PCAPNG for captures with nonzero interface IDs. See [capture metadata and precision limits](development/FEATURES.md#capture-and-network-io).
 - Retain capture timestamps, captured and original lengths, and link types. A decoded packet is an independent copy; replacing a capture record is explicit.
 - `CaptureCollection` accepts regular files up to 64 MiB and holds at most 32 records. A full read rejects excess records. `rdpcap(path, count)` reads a prefix of 1–32 records; it does not bypass the file-size limit.
 - Standard capture roots: Ethernet (`1`), raw IP (`12` or `101`), IEEE 802.11 (`105`), RadioTap (`127`), IPv4 (`228`), and IPv6 (`229`). For custom link types, pass `catalog.link_types()` to `write_pcap_with_links` or `write_pcapng_with_links`. Rhai uses the active catalog. Both collection writers require a single file link type.
@@ -332,7 +333,7 @@ The Rust SDK includes flow statistics, bounded fragment buffers, bidirectional T
 
 The **unreleased** unified registry contains **28 entries**, including ten decode-only Wi-Fi entries. The four additions since 1.2.0 cover association and reassociation requests and responses. Registration means the framework recognizes a layer, not that every field is writable or every message can be constructed. `Raw` is a payload view, not an additional registry entry.
 
-The offline registry tests exercise one standalone header per entry, reject truncated header prefixes and check decoded field budgets. Eighteen fixtures round-trip byte for byte; the ten Wi-Fi codecs explicitly reject encoding. This is not exhaustive standards coverage. ICMP and ICMPv6 keep message-specific bytes after the four-byte common header as payload. For DHCPv4, changing fixed header fields preserves the original option layout; changing options or the message type can rebuild it without padding.
+The [offline registry tests](../crates/rscapy-packet/tests/protocol_foundation_tests.rs) exercise one standalone header per entry, reject truncated header prefixes and check decoded field budgets. Eighteen fixtures round-trip byte for byte; the ten Wi-Fi codecs explicitly reject encoding. ICMP and ICMPv6 keep message-specific bytes after the four-byte common header as payload. DHCPv4 fixed-header and message-type edits preserve the original option layout. Other option changes can rebuild it without padding. See [protocol coverage and limits](development/FEATURES.md#protocols-and-packet-inspection).
 
 | Family | Registered IDs | Current coverage |
 | --- | --- | --- |

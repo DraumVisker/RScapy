@@ -2,7 +2,7 @@ use rscapy_core::linktype::CaptureLinkTypes;
 use std::{io::Write, path::Path};
 
 use crate::{
-    ngwriter::PcapNgWriter,
+    ngwriter::{MAX_INTERFACES, PcapNgWriter},
     reader::{CaptureRecord, read_capture},
     writer::{publish, stage},
 };
@@ -15,6 +15,9 @@ pub const MAX_CAPTURE_BYTES: usize = MAX_RECORDS * 65535;
 pub struct CaptureCollection {
     records: Vec<CaptureRecord>,
     bytes: usize,
+    // Only the imported PCAPNG prefix has explicit IDs. Appended records and
+    // classic PCAP records belong to interface zero.
+    interface_ids: Vec<u32>,
 }
 
 impl CaptureCollection {
@@ -89,18 +92,39 @@ impl CaptureCollection {
     }
 
     fn read_bounded(path: &Path, limit: usize) -> Result<Self, String> {
-        let metadata = std::fs::metadata(path).map_err(|error| error.to_string())?;
+        let path = std::path::absolute(path).map_err(|error| error.to_string())?;
+        let metadata = path.metadata().map_err(|error| error.to_string())?;
 
         if !metadata.is_file() || metadata.len() > 64 * 1024 * 1024 {
             return Err("Expected a regular capture file up to 64 MiB".into());
         }
 
-        let records = read_capture(path, limit, MAX_CAPTURE_BYTES + 65535)?;
-
+        // Keep the metadata walk on the original file, even if the name is
+        // replaced. Reject changes observed during libpcap's separate read.
+        let file = std::fs::File::open(&path).map_err(|error| error.to_string())?;
+        let opened = file.metadata().map_err(|error| error.to_string())?;
+        if !opened.is_file() || opened.len() != metadata.len() {
+            return Err("Capture changed while opening file".into());
+        }
+        let records = read_capture(&path, limit, MAX_CAPTURE_BYTES + 65535)?;
         let mut collection = Self::default();
-
         for record in records {
             collection.push(record)?;
+        }
+        collection.interface_ids =
+            crate::pcapng::collection_interfaces(file, opened.len(), &collection.records)
+                .map_err(|error| error.to_string())?;
+
+        let current = path.metadata().map_err(|error| error.to_string())?;
+        if current.len() != opened.len() || current.modified().ok() != opened.modified().ok() {
+            return Err("Capture changed while reading records".into());
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            if (opened.dev(), opened.ino()) != (current.dev(), current.ino()) {
+                return Err("Capture was replaced while reading records".into());
+            }
         }
 
         Ok(collection)
@@ -173,6 +197,9 @@ impl CaptureCollection {
     ) -> Result<(), String> {
         let first = self.records.first().ok_or("Cannot export empty capture")?;
         let link_type = links.file_id(first.link_type)?;
+        if self.interface_ids.iter().any(|&id| id != 0) {
+            return Err("Classic PCAP cannot preserve interface IDs; use PCAPNG".into());
+        }
 
         for record in &self.records {
             Self::validate(record)?;
@@ -222,7 +249,8 @@ impl CaptureCollection {
         self.write_pcapng_with_links(path, &CaptureLinkTypes::default())
     }
 
-    /// Like the libpcap reader, this collection writer requires a single link type.
+    /// Retain the source interface numbers within a single link type. Multiple
+    /// sections are combined in declaration order. Interface options are omitted.
     pub fn write_pcapng_with_links(
         &self,
         path: &Path,
@@ -241,18 +269,26 @@ impl CaptureCollection {
             timestamp_micros(record)?;
         }
 
+        let last_id = self.interface_ids.iter().copied().max().unwrap_or(0);
+        if last_id as usize >= MAX_INTERFACES {
+            return Err(format!(
+                "PCAPNG collection export supports at most {MAX_INTERFACES} interfaces"
+            ));
+        }
         let file = stage(path)?;
 
         let mut writer = PcapNgWriter::new(file).map_err(|error| error.to_string())?;
 
-        let interface = writer
-            .add_interface(link_type, 65535)
-            .map_err(|error| error.to_string())?;
+        for _ in 0..=last_id {
+            writer
+                .add_interface(link_type, 65535)
+                .map_err(|error| error.to_string())?;
+        }
 
-        for record in &self.records {
+        for (index, record) in self.records.iter().enumerate() {
             writer
                 .packet(
-                    interface,
+                    self.interface_ids.get(index).copied().unwrap_or(0),
                     timestamp_micros(record)?,
                     record.original_length,
                     &record.data,

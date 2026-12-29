@@ -117,6 +117,28 @@ fn png_has_valid_signature() {
     let png = diagram.png().unwrap();
 
     assert!(png.starts_with(&[137, 80, 78, 71, 13, 10, 26, 10]));
+    let image = resvg::tiny_skia::Pixmap::decode_png(&png).unwrap();
+    assert_eq!((image.width(), image.height()), (1120, 216));
+    assert!(image.pixels().iter().all(|pixel| pixel.alpha() == 255));
+}
+
+#[test]
+fn long_field_labels_remain_distinguishable_in_the_fixed_column() {
+    let mut diagram = Dissection::raw(&[0xab], "fixture".into());
+    for suffix in ["source", "target"] {
+        diagram.fields.push(DissectionField {
+            layer: "extension".into(),
+            name: format!("a_very_long_extension_field_{suffix}"),
+            bit_offset: Some(0),
+            bit_length: Some(8),
+            color: 0,
+        });
+    }
+    let svg = diagram.svg().unwrap();
+    for suffix in ["source", "target"] {
+        assert!(svg.contains(&format!("…{suffix}</text>")));
+    }
+    resvg::tiny_skia::Pixmap::decode_png(&diagram.png().unwrap()).unwrap();
 }
 
 #[test]

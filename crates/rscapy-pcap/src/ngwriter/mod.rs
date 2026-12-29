@@ -3,6 +3,7 @@ use std::io::{self, Write};
 const SECTION_HEADER: u32 = 0x0a0d0d0a;
 const INTERFACE_DESCRIPTION: u32 = 1;
 const ENHANCED_PACKET: u32 = 6;
+pub(crate) const MAX_INTERFACES: usize = 256;
 
 pub struct PcapNgWriter<W: Write> {
     output: W,
@@ -50,7 +51,7 @@ impl<W: Write> PcapNgWriter<W> {
     }
 
     pub fn add_interface(&mut self, link_type: u16, snaplen: u32) -> io::Result<u32> {
-        if snaplen == 0 || self.interfaces.len() >= 256 {
+        if snaplen == 0 || self.interfaces.len() >= MAX_INTERFACES {
             return Err(io::Error::other("Invalid interface configuration"));
         }
 

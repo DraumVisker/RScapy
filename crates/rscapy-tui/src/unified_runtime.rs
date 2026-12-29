@@ -26,7 +26,10 @@ fn numbered(key: KeyEvent) -> KeyEvent {
 
 use std::io;
 
-use crossterm::event::{DisableMouseCapture, EnableMouseCapture, MouseEventKind};
+use crossterm::event::{
+    DisableMouseCapture, EnableMouseCapture, KeyboardEnhancementFlags, MouseEventKind,
+    PopKeyboardEnhancementFlags, PushKeyboardEnhancementFlags,
+};
 
 use ratatui::layout::Rect;
 
@@ -893,10 +896,15 @@ fn finish_frame(frame: &mut ratatui::Frame, monochrome: bool) {
     }
 }
 
-struct TerminalGuard;
+struct TerminalGuard {
+    enhanced_keys: bool,
+}
 
 impl Drop for TerminalGuard {
     fn drop(&mut self) {
+        if self.enhanced_keys {
+            let _ = execute!(io::stdout(), PopKeyboardEnhancementFlags);
+        }
         let _ = disable_raw_mode();
 
         let _ = execute!(io::stdout(), DisableMouseCapture, LeaveAlternateScreen);
@@ -917,10 +925,22 @@ pub fn launch_with_scapy_views() -> Result<(), String> {
 fn launch_app(mut app: UnifiedApp) -> Result<(), String> {
     enable_raw_mode().map_err(|error| error.to_string())?;
 
-    let _guard = TerminalGuard;
+    let mut guard = TerminalGuard {
+        enhanced_keys: false,
+    };
 
     execute!(io::stdout(), EnterAlternateScreen, EnableMouseCapture)
         .map_err(|error| error.to_string())?;
+    // Ask compatible terminals to distinguish Ctrl+digits from plain text.
+    // The keyboard flag stack belongs to the active screen.
+    if cfg!(unix) {
+        execute!(
+            io::stdout(),
+            PushKeyboardEnhancementFlags(KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES)
+        )
+        .map_err(|error| error.to_string())?;
+        guard.enhanced_keys = true;
+    }
 
     let backend = CrosstermBackend::new(io::stdout());
 
@@ -1663,12 +1683,29 @@ fn launch_app(mut app: UnifiedApp) -> Result<(), String> {
 mod advanced_workspace_integration_tests {
     #[test]
     fn numbered_keys_leave_plain_digits_and_network_gate_alone() {
-        for c in '1'..='9' {
+        let expected = [
+            KeyEvent::new(KeyCode::Char('c'), KeyModifiers::ALT),
+            KeyEvent::new(KeyCode::Char('g'), KeyModifiers::ALT),
+            KeyEvent::new(KeyCode::Char('d'), KeyModifiers::ALT),
+            KeyEvent::new(
+                KeyCode::Char('c'),
+                KeyModifiers::CONTROL | KeyModifiers::SHIFT,
+            ),
+            KeyCode::F(5).into(),
+            KeyCode::F(6).into(),
+            KeyCode::F(7).into(),
+            KeyCode::F(8).into(),
+            KeyCode::F(9).into(),
+        ];
+        for (c, command) in ('1'..='9').zip(expected) {
             let plain = KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE);
             assert_eq!(numbered(plain), plain);
             let mapped = numbered(KeyEvent::new(KeyCode::Char(c), KeyModifiers::CONTROL));
+            assert_eq!(mapped, command);
             assert_ne!(mapped.code, KeyCode::F(12));
             assert_ne!(mapped.code, plain.code);
+            let shifted = KeyEvent::new(plain.code, KeyModifiers::CONTROL | KeyModifiers::SHIFT);
+            assert_eq!(numbered(shifted), shifted);
         }
     }
 

@@ -47,12 +47,21 @@ fn option(code: u16, data: &[u8]) -> FieldValue {
 }
 
 pub fn parse(kind: Kind, data: &[u8]) -> Result<Fields> {
+    parse_with_message_offset(kind, data).map(|(fields, _)| fields)
+}
+
+/// Return the validated DHCPv4 option 53 value offset for in-place template edits.
+pub(super) fn parse_with_message_offset(
+    kind: Kind,
+    data: &[u8],
+) -> Result<(Fields, Option<usize>)> {
     if data.len() > 65535 {
         return Err(invalid("Message too large"));
     }
 
     let mut fields = Fields::new();
     let mut options = Vec::new();
+    let mut message_offset = None;
 
     if kind == Kind::Dhcpv6 {
         if data.len() < 4 || !(1..=11).contains(&data[0]) {
@@ -129,7 +138,7 @@ pub fn parse(kind: Kind, data: &[u8]) -> Result<Fields> {
 
             bytes(&mut fields, "vendor", &data[236..]);
 
-            return Ok(fields);
+            return Ok((fields, None));
         }
 
         if data.get(236..240) != Some(COOKIE.as_slice()) {
@@ -176,6 +185,7 @@ pub fn parse(kind: Kind, data: &[u8]) -> Result<Fields> {
                 }
 
                 message = Some(value[0]);
+                message_offset = Some(pos);
             }
 
             options.push(option(u16::from(code), value));
@@ -196,7 +206,7 @@ pub fn parse(kind: Kind, data: &[u8]) -> Result<Fields> {
 
     fields.insert("options".into(), FieldValue::Sequence(options));
 
-    Ok(fields)
+    Ok((fields, message_offset))
 }
 
 pub struct DhcpProtocol {

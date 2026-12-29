@@ -77,6 +77,32 @@ fn options(fields: &Fields) -> Result<Vec<(u16, &[u8])>> {
     Ok(result)
 }
 
+// Decoding exposes the same byte as a scalar and as option 53. If a valid
+// template identifies the unchanged copy, use the other copy's edit.
+fn message_type(fields: &Fields, items: &[(u16, &[u8])], original: Option<u8>) -> Result<u8> {
+    let mut values = items.iter().filter(|(code, _)| *code == 53);
+    let option = match values.next() {
+        None => None,
+        Some((_, [value])) if *value != 0 && values.next().is_none() => Some(*value),
+        _ => {
+            return Err(invalid(
+                "Expected one nonzero byte in a single DHCP option 53",
+            ));
+        }
+    };
+    let scalar = number(fields, "message_type", u128::from(option.unwrap_or(1)), 255)? as u8;
+    if scalar == 0 {
+        return Err(invalid("Invalid DHCP message type"));
+    }
+    match option {
+        Some(value) if value != scalar && original == Some(scalar) => Ok(value),
+        Some(value) if value != scalar && original != Some(value) => {
+            Err(invalid("Conflicting DHCP message_type and option 53"))
+        }
+        _ => Ok(scalar),
+    }
+}
+
 pub fn encode(
     kind: Kind,
     fields: &Fields,
@@ -192,32 +218,45 @@ pub fn encode(
                 result.extend_from_slice(data);
             }
         } else {
-            // RFC 2132 padding and the bytes after End are not represented in the option list.
-            // Reuse the tail only if both representations of the message type still agree.
-            if let Some(FieldValue::Bytes(wire)) = fields.get("_header")
-                && wire.len() <= 65535
-                && let Ok(original) = dhcp_protocol::parse(kind, wire)
-                && ["options", "message_type"]
-                    .iter()
-                    .all(|key| original.get(*key) == fields.get(*key))
-            {
-                limits.check_packet_size(wire.len())?;
-                result.extend_from_slice(&wire[236..]);
-                dhcp_protocol::parse(kind, &result)?;
-                return Ok(result);
-            }
             // Rebuilding emits exactly one message type, even if the caller
             // omitted option 53. Pad and End are not collection items.
-            let options = options(fields)?;
-            let emitted = 1 + options.iter().filter(|(code, _)| *code != 53).count();
+            let items = options(fields)?;
+            let emitted = 1 + items.iter().filter(|(code, _)| *code != 53).count();
             limits.check_collection_items(emitted)?;
+            let template = match fields.get("_header") {
+                Some(FieldValue::Bytes(wire)) => {
+                    dhcp_protocol::parse_with_message_offset(kind, wire)
+                        .ok()
+                        .and_then(|(original, pos)| Some((wire, original, pos?)))
+                }
+                _ => None,
+            };
+            let message = message_type(
+                fields,
+                &items,
+                template.as_ref().map(|(wire, _, pos)| wire[*pos]),
+            )?;
+            if let Some((wire, original, pos)) = template {
+                let previous = options(&original)?;
+                if previous.len() == items.len()
+                    && previous
+                        .iter()
+                        .zip(&items)
+                        .all(|(a, b)| a == b || (a.0 == 53 && b.0 == 53))
+                {
+                    // Preserve Pad, End and trailing bytes, even on message-type edits.
+                    limits.check_packet_size(wire.len())?;
+                    result.extend_from_slice(&wire[236..]);
+                    result[pos] = message;
+                    dhcp_protocol::parse(kind, &result)?;
+                    return Ok(result);
+                }
+            }
+
             result.extend_from_slice(&[99, 130, 83, 99]);
-
-            let message = number(fields, "message_type", 1, 255)? as u8;
-
             result.extend_from_slice(&[53, 1, message]);
 
-            for (code, data) in options {
+            for (code, data) in items {
                 if code == 53 {
                     continue;
                 }

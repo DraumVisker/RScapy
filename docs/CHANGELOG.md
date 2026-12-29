@@ -6,6 +6,10 @@ All notable changes to RScapy are documented here.
 
 ## Unreleased
 
+- Preserve per-packet interface IDs in single-link PCAPNG collection exports. Classic collection export now rejects nonzero IDs. The separate `convert_to_pcap` converter writes nanosecond timestamps.
+- Honor edits to either DHCPv4 `message_type` or option 53, preserve the original option layout for message-type edits, and reject ambiguous or malformed values.
+- Request distinct Ctrl+digit events in compatible Unix terminals and restore the keyboard mode on exit. Long dissection labels now show both ends of the name in SVG and PNG.
+
 - Preserve IPv4 congestion marks during reassembly and leave mixed Not-ECT/ECN groups unresolved. Enforce collection limits on declared DNS items and generated DHCPv4 options.
 - Resolve mixed-case fields in packet plots and distinguish nearby values on SVG axes, including large integer counters.
 - Page through Dracula byte comparisons without skipping changes after a resize. Completing a name in the middle of an identifier no longer duplicates its suffix.

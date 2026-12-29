@@ -568,3 +568,106 @@ fn dhcp_preserves_padding_and_unknown_options_without_hiding_edits() {
     assert!(codec.decode(&wire, DecodeMode::Strict, &limits).is_err());
     assert!(codec.encode(&decoded.fields, &[], &limits).is_err());
 }
+
+#[test]
+fn dhcp_message_type_accepts_one_source_but_rejects_ambiguous_values() {
+    let codec = DhcpProtocol::new(Kind::Dhcp).unwrap();
+    let limits = ResourceLimits::default();
+    let option = |value: &[u8]| {
+        FieldValue::Structure(Fields::from([
+            ("code".into(), FieldValue::Unsigned(53)),
+            ("data".into(), FieldValue::Bytes(value.to_vec())),
+        ]))
+    };
+    let mut fields = Fields::from([("options".into(), FieldValue::Sequence(vec![option(&[3])]))]);
+    let encode = |fields: &Fields| codec.encode(fields, &[], &limits);
+    assert_eq!(&encode(&fields).unwrap()[240..], &[53, 1, 3, 255]);
+    fields.insert("message_type".into(), FieldValue::Auto);
+    assert_eq!(encode(&fields).unwrap()[242], 3);
+    fields.insert("message_type".into(), FieldValue::Unsigned(3));
+    assert_eq!(encode(&fields).unwrap()[242], 3);
+    for values in [
+        vec![option(&[1])],
+        vec![option(&[])],
+        vec![option(&[0])],
+        vec![option(&[3, 4])],
+        vec![option(&[3]), option(&[3])],
+    ] {
+        fields.insert("options".into(), FieldValue::Sequence(values));
+        assert!(encode(&fields).is_err());
+    }
+    fields.remove("options");
+    assert_eq!(&encode(&fields).unwrap()[240..], &[53, 1, 3, 255]);
+    for scalar in [0, 256] {
+        fields.insert("message_type".into(), FieldValue::Unsigned(scalar));
+        assert!(encode(&fields).is_err());
+    }
+    assert_eq!(&encode(&Fields::new()).unwrap()[240..], &[53, 1, 1, 255]);
+}
+
+#[test]
+fn dhcp_message_type_edits_keep_unknown_options_padding_and_trailing_bytes() {
+    let codec = DhcpProtocol::new(Kind::Dhcp).unwrap();
+    let limits = ResourceLimits::default();
+    let mut wire = wire_fixture("dhcp");
+    wire.truncate(240);
+    // Include a message-type lookalike inside an unknown option.
+    wire.extend_from_slice(&[0, 224, 3, 53, 1, 1, 0, 53, 1, 1, 0, 255, 0, 42]);
+    for (scalar, option, expected) in [(1, 3, 3), (3, 1, 3), (3, 3, 3), (2, 3, 0)] {
+        let mut fields = codec
+            .decode(&wire, DecodeMode::Strict, &limits)
+            .unwrap()
+            .fields;
+        fields.insert("message_type".into(), FieldValue::Unsigned(scalar));
+        let Some(FieldValue::Sequence(options)) = fields.get_mut("options") else {
+            panic!()
+        };
+        let FieldValue::Structure(item) = &mut options[1] else {
+            panic!()
+        };
+        item.insert("data".into(), FieldValue::Bytes(vec![option]));
+        let result = codec.encode(&fields, &[], &limits);
+        if expected == 0 {
+            assert!(result.is_err());
+        } else {
+            let mut changed = wire.clone();
+            changed[249] = expected;
+            assert_eq!(result.unwrap(), changed);
+        }
+    }
+}
+
+#[test]
+fn icmp_common_header_keeps_echo_identifiers_sequence_and_odd_payload() {
+    use rscapy_core::checksum::internet_checksum;
+    use rscapy_registry::inspection::FieldSpan;
+
+    let registry = Catalog::standard().unwrap().registry;
+    let limits = ResourceLimits::default();
+    for (id, types) in [("icmp", [8, 0]), ("icmpv6", [128, 129])] {
+        let codec = registry.get(&ProtocolId::new(id).unwrap()).unwrap();
+        for kind in types {
+            let wire = [kind, 0, 0x12, 0x34, 0xab, 0xcd, 0, 7, 1, 2, 3];
+            for end in 4..=wire.len() {
+                let bytes = &wire[..end];
+                let mut layer = codec.decode(bytes, DecodeMode::Strict, &limits).unwrap();
+                assert_eq!(layer.consumed, 4);
+                assert_eq!(
+                    codec.field_span("checksum", &layer.fields),
+                    FieldSpan::new(16, 16).ok()
+                );
+                assert_eq!(codec.field_span("id", &layer.fields), None);
+                assert_eq!(
+                    codec.encode(&layer.fields, &bytes[4..], &limits).unwrap(),
+                    bytes
+                );
+                if id == "icmp" && end >= 8 {
+                    layer.fields.insert("checksum".into(), FieldValue::Auto);
+                    let encoded = codec.encode(&layer.fields, &bytes[4..], &limits).unwrap();
+                    assert_eq!(internet_checksum(&encoded), 0);
+                    assert_eq!(&encoded[4..], &bytes[4..]);
+                }
+            }
+        }
+    }
+}

@@ -326,11 +326,19 @@ impl Dissection {
 }
 
 fn short(value: &str, limit: usize) -> String {
-    value
-        .chars()
-        .take(limit)
-        .map(|c| if c.is_control() { char::from(63) } else { c })
-        .collect()
+    let clean = |c: char| if c.is_control() { '?' } else { c };
+    let mut chars = value.chars().map(clean);
+    let mut label: String = chars.by_ref().take(limit).collect();
+    if chars.next().is_some() && limit > 0 {
+        // Field names often share a long prefix. Keep the distinguishing end
+        // while bounding the work even for caller-provided labels.
+        let tail = 6.min(limit - 1);
+        label = label.chars().take(limit - tail - 1).collect();
+        label.push('…');
+        let suffix: String = value.chars().rev().take(tail).map(clean).collect();
+        label.extend(suffix.chars().rev());
+    }
+    label
 }
 
 fn escape(value: &str) -> String {
