@@ -1,5 +1,28 @@
 #![forbid(unsafe_code)]
 
+use std::{
+    fmt::Display,
+    io::{self, Write},
+};
+
+// A downstream filter such as `head` can finish before the report does.
+// Check the flush too: some output formats do not end with a newline.
+fn write_stdout(value: impl Display) -> Result<(), String> {
+    let mut out = io::stdout().lock();
+    match write!(out, "{value}").and_then(|_| out.flush()) {
+        Err(error) if error.kind() == io::ErrorKind::BrokenPipe => Ok(()),
+        result => result.map_err(|error| format!("Cannot write output: {error}")),
+    }
+}
+
+fn write_line(value: impl Display) -> Result<(), String> {
+    write_stdout(format_args!("{value}\n"))
+}
+
+fn write_help(lines: &[&str]) -> Result<(), String> {
+    lines.iter().try_for_each(write_line)
+}
+
 fn main() -> std::process::ExitCode {
     let args: Vec<_> = std::env::args().skip(1).collect();
     if args.first().is_none_or(|arg| arg != "--profile") {
@@ -291,43 +314,29 @@ fn dispatch(arguments: &[String]) -> std::process::ExitCode {
 
     let command = arguments[0].as_str();
 
-    match command {
-        "shell" => {
-            if let Err(error) = rscapy_shell::editor::run() {
-                eprintln!("RScapy: {error}");
-                return std::process::ExitCode::FAILURE;
-            }
-        }
-
-        "tui" | "workbench" => {
-            if let Err(error) = rscapy_tui::run() {
-                eprintln!("RScapy TUI: {error}");
-                return std::process::ExitCode::FAILURE;
-            }
-        }
-
-        "--version" | "version" => {
-            println!("RScapy {}", env!("CARGO_PKG_VERSION"));
-        }
-
-        "--help" | "help" => {
-            println!("RScapy Network Framework");
-            println!("  rscapy [--profile PATH] protocol-info NAME    Show codec details");
-            println!("  rscapy tui        Interactive workbench");
-            println!("  rscapy shell      Interactive REPL");
-            println!("  rscapy conf       Settings; see unified-help for profiles and persistence");
-            println!("  rscapy wireless-info    Read-only wireless inventory");
-            println!("  rscapy version    Version information");
-            println!("  rscapy help       Command reference");
-        }
-
-        _ => {
-            eprintln!("Unknown command: {command}");
-            return std::process::ExitCode::FAILURE;
+    let result = match command {
+        "shell" => rscapy_shell::editor::run().map_err(|error| format!("RScapy: {error}")),
+        "tui" | "workbench" => rscapy_tui::run().map_err(|error| format!("RScapy TUI: {error}")),
+        "--version" | "version" => write_line(concat!("RScapy ", env!("CARGO_PKG_VERSION"))),
+        "--help" | "help" => write_help(&[
+            "RScapy Network Framework",
+            "  rscapy [--profile PATH] protocol-info NAME    Show codec details",
+            "  rscapy tui        Interactive workbench",
+            "  rscapy shell      Interactive REPL",
+            "  rscapy conf       Settings; see unified-help for profiles and persistence",
+            "  rscapy wireless-info    Read-only wireless inventory",
+            "  rscapy version    Version information",
+            "  rscapy help       Command reference",
+        ]),
+        _ => Err(format!("Unknown command: {command}")),
+    };
+    match result {
+        Ok(()) => std::process::ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("{error}");
+            std::process::ExitCode::FAILURE
         }
     }
-
-    std::process::ExitCode::SUCCESS
 }
 
 mod analysis_cli;

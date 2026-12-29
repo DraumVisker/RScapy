@@ -6,6 +6,7 @@ All notable changes to RScapy are documented here.
 
 ## Unreleased
 
+- Handle closed output pipes in noninteractive CLI commands. Reports piped to tools such as `head` finish quietly, while other write errors return a failure status.
 - Preserve per-packet interface IDs in single-link PCAPNG collection exports. Classic collection export now rejects nonzero IDs. The separate `convert_to_pcap` converter writes nanosecond timestamps.
 - Honor edits to either DHCPv4 `message_type` or option 53, preserve the original option layout for message-type edits, and reject ambiguous or malformed values.
 - Request distinct Ctrl+digit events in compatible Unix terminals and restore the keyboard mode on exit. Long dissection labels now show both ends of the name in SVG and PNG.

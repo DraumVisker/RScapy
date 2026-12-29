@@ -117,6 +117,23 @@ impl ScriptEngine {
         }
     }
 
+    /// Redirect Rhai `print` and `debug` messages for this engine. Each callback
+    /// receives one message without a trailing newline added by the engine.
+    /// Debug messages retain Rhai's source and position when available.
+    /// The final expression value is still returned separately by `eval`.
+    pub fn on_output(&mut self, handler: impl Fn(std::fmt::Arguments<'_>) + Clone + 'static) {
+        let print = handler.clone();
+        self.engine
+            .on_print(move |text| print(format_args!("{text}")));
+        self.engine
+            .on_debug(move |text, source, pos| match (source, pos) {
+                (Some(source), rhai::Position::NONE) => handler(format_args!("{source} | {text}")),
+                (Some(source), pos) => handler(format_args!("{source} @ {pos:?} | {text}")),
+                (None, rhai::Position::NONE) => handler(format_args!("{text}")),
+                (None, pos) => handler(format_args!("{pos:?} | {text}")),
+            });
+    }
+
     pub fn set_bytes(&mut self, name: &str, data: Vec<u8>) {
         self.scope.set_or_push(name, data);
     }

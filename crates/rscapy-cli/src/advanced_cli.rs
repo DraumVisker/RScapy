@@ -1,3 +1,4 @@
+use crate::{write_help, write_line};
 use std::io::{self, Write};
 use std::net::{Ipv4Addr, Ipv6Addr};
 use std::path::Path;
@@ -143,9 +144,7 @@ pub fn execute(args: &[String]) -> Result<(), String> {
 
             let packet = builder::ethernet(source, destination, ethertype, &payload(args, 4)?)?;
 
-            println!("{}", construction::hex(&packet));
-
-            Ok(())
+            write_line(construction::hex(&packet))
         }
 
         "build-vlan" => {
@@ -156,9 +155,7 @@ pub fn execute(args: &[String]) -> Result<(), String> {
 
             let packet = builder::vlan(0, false, identifier, ethertype, &payload(args, 3)?)?;
 
-            println!("{}", construction::hex(&packet));
-
-            Ok(())
+            write_line(construction::hex(&packet))
         }
 
         "build-ipv4-tcp" => {
@@ -198,9 +195,7 @@ pub fn execute(args: &[String]) -> Result<(), String> {
                 &segment,
             )?;
 
-            println!("{}", construction::hex(&packet));
-
-            Ok(())
+            write_line(construction::hex(&packet))
         }
 
         "build-ipv6-udp" => {
@@ -227,9 +222,7 @@ pub fn execute(args: &[String]) -> Result<(), String> {
 
             let packet = builder::ipv6(source, destination, 17, 64, &datagram)?;
 
-            println!("{}", construction::hex(&packet));
-
-            Ok(())
+            write_line(construction::hex(&packet))
         }
 
         "field" => {
@@ -243,9 +236,7 @@ pub fn execute(args: &[String]) -> Result<(), String> {
 
             let bytes = payload(args, 4)?;
 
-            println!("{}", selection::field(protocol, &bytes, layer, name,)?);
-
-            Ok(())
+            write_line(selection::field(protocol, &bytes, layer, name)?)
         }
 
         "browse" => browse(arg(args, 1)?),
@@ -312,26 +303,19 @@ pub fn execute(args: &[String]) -> Result<(), String> {
                 "hex": construction::hex(&bytes),
             });
 
-            println!(
-                "{}",
-                serde_json::to_string_pretty(&result).map_err(|error| error.to_string())?
-            );
-
-            Ok(())
+            write_line(serde_json::to_string_pretty(&result).map_err(|error| error.to_string())?)
         }
 
-        "advanced-help" => {
-            println!("build-ethernet SRC DST ETHERTYPE HEX");
-            println!("build-vlan VLAN_ID ETHERTYPE HEX");
-            println!("build-ipv4-tcp SRC DST SPORT DPORT HEX");
-            println!("build-ipv6-udp SRC DST SPORT DPORT HEX");
-            println!("field PROTOCOL LAYER FIELD HEX");
-            println!("inspect-json PROTOCOL HEX");
-            println!("browse PCAP");
-            println!("All commands operate offline.");
-
-            Ok(())
-        }
+        "advanced-help" => write_help(&[
+            "build-ethernet SRC DST ETHERTYPE HEX",
+            "build-vlan VLAN_ID ETHERTYPE HEX",
+            "build-ipv4-tcp SRC DST SPORT DPORT HEX",
+            "build-ipv6-udp SRC DST SPORT DPORT HEX",
+            "field PROTOCOL LAYER FIELD HEX",
+            "inspect-json PROTOCOL HEX",
+            "browse PCAP",
+            "All commands operate offline.",
+        ]),
 
         _ => Err("Unknown advanced command".into()),
     }

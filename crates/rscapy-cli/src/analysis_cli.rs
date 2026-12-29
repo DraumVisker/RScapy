@@ -1,3 +1,4 @@
+use crate::{write_help, write_line};
 use rscapy_packet::{
     analysis::graph::PacketGraph,
     standard::{catalog::Catalog, workbench},
@@ -73,9 +74,7 @@ pub fn execute(arguments: &[String]) -> Result<(), String> {
             let hex = arguments[2..].join(" ");
             let bytes = workbench::parse_hex(&hex)?;
 
-            println!("{}", workbench::inspect(protocol, &bytes)?);
-
-            Ok(())
+            write_line(workbench::inspect(protocol, &bytes)?)
         }
 
         Some("inspect-pcap") => {
@@ -84,14 +83,8 @@ pub fn execute(arguments: &[String]) -> Result<(), String> {
             inspect_capture(path, io::stdout().lock())
         }
 
-        Some("graph-packet" | "graph-pcap") => {
-            println!("{}", graph(arguments)?);
-            Ok(())
-        }
-        Some("chart-pcap") => {
-            println!("{}", chart(arguments)?);
-            Ok(())
-        }
+        Some("graph-packet" | "graph-pcap") => write_line(graph(arguments)?),
+        Some("chart-pcap") => write_line(chart(arguments)?),
         Some(kind @ ("pdfdump" | "psdump")) => {
             let [_, protocol, hex, output] = arguments else {
                 return Err(format!("Usage: {kind} PROTOCOL HEX OUTPUT"));
@@ -99,24 +92,22 @@ pub fn execute(arguments: &[String]) -> Result<(), String> {
             NativePacket::from_bytes(protocol, workbench::parse_hex(hex)?)?
                 .export_layout(kind, Path::new(output))
         }
-        Some("analysis-help") => {
-            println!("{GRAPH_PACKET}");
-            println!("{GRAPH_PCAP}");
-            println!("{CHART_PCAP}");
-            println!("  VIEW: length, plot, diffplot, multiplot, histogram, bandwidth, protocols,");
-            println!("        timeline, sequence, afterglow, conversations");
-            println!("  FORMAT: text (default), svg, or dot (afterglow and conversations only)");
-            println!("  PARAMETER: field, comma-separated fields (multiplot), bin width in bytes");
-            println!("             (histogram), or interval in ms (bandwidth)");
-            println!("  Use - to omit PARAMETER before COUNT (first 1 to 32 packets).");
-            println!("pdfdump PROTOCOL HEX OUTPUT");
-            println!("psdump PROTOCOL HEX OUTPUT");
-            println!("inspect PROTOCOL HEX");
-            println!("inspect-pcap PATH");
-            println!("Use protocol-list to see registered protocols.");
-
-            Ok(())
-        }
+        Some("analysis-help") => write_help(&[
+            GRAPH_PACKET,
+            GRAPH_PCAP,
+            CHART_PCAP,
+            "  VIEW: length, plot, diffplot, multiplot, histogram, bandwidth, protocols,",
+            "        timeline, sequence, afterglow, conversations",
+            "  FORMAT: text (default), svg, or dot (afterglow and conversations only)",
+            "  PARAMETER: field, comma-separated fields (multiplot), bin width in bytes",
+            "             (histogram), or interval in ms (bandwidth)",
+            "  Use - to omit PARAMETER before COUNT (first 1 to 32 packets).",
+            "pdfdump PROTOCOL HEX OUTPUT",
+            "psdump PROTOCOL HEX OUTPUT",
+            "inspect PROTOCOL HEX",
+            "inspect-pcap PATH",
+            "Use protocol-list to see registered protocols.",
+        ]),
 
         _ => Err("Unknown analysis command".into()),
     }

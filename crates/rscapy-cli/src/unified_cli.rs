@@ -1,3 +1,4 @@
+use crate::{write_help, write_line, write_stdout};
 use rscapy_packet::{
     analysis::display,
     standard::{dns, options, unified, workbench},
@@ -6,35 +7,28 @@ use rscapy_packet::{
 pub fn execute(args: &[String]) -> Result<(), String> {
     match args.first().map(String::as_str) {
         Some("conf") => preferences(&args[1..]),
-        Some("wireless-info") if args.len() == 1 => {
-            println!("{}", rscapy_pcap::wireless::summary());
-            Ok(())
-        }
+        Some("wireless-info") if args.len() == 1 => write_line(rscapy_pcap::wireless::summary()),
         Some("monitor-capture") => monitor_capture(&args[1..]),
         Some("protocol-info") => {
             let [_, name] = args else {
                 return Err("Usage: protocol-info NAME".into());
             };
             let catalog = rscapy_packet::standard::catalog::Catalog::current()?;
-            println!(
-                "{}",
+            write_line(
                 catalog
                     .protocol_info(name)
                     .map_err(|e| e.to_string())?
-                    .describe()
-            );
-            Ok(())
+                    .describe(),
+            )
         }
         Some("protocol-list") => {
             let registry = unified::registry()?;
 
             for protocol in registry.list() {
-                println!("{} | {}", protocol.id.as_str(), protocol.name,);
+                write_line(format_args!("{} | {}", protocol.id.as_str(), protocol.name))?;
             }
 
-            println!("Registered protocols: {}", registry.len());
-
-            Ok(())
+            write_line(format_args!("Registered protocols: {}", registry.len()))
         }
 
         Some("inspect-unified") => {
@@ -44,8 +38,8 @@ pub fn execute(args: &[String]) -> Result<(), String> {
 
             let (packet, report) = unified::inspect(protocol, &bytes)?;
 
-            println!("{}", display::summary(&report));
-            println!("{}", display::tree(&report));
+            write_line(display::summary(&report))?;
+            write_line(display::tree(&report))?;
 
             for layer in &packet.layers {
                 if layer.protocol.as_str() == "dns" {
@@ -54,15 +48,13 @@ pub fn execute(args: &[String]) -> Result<(), String> {
                     if let Some(data) = bytes.get(layer.offset..end) {
                         let message = dns::parse(data)?;
 
-                        println!("{}", dns::render(&message));
+                        write_line(dns::render(&message))?;
                     }
                 }
             }
 
-            println!("{}", display::diagnose(&report));
-            println!("{}", display::hexdump(&bytes, 4096));
-
-            Ok(())
+            write_line(display::diagnose(&report))?;
+            write_line(display::hexdump(&bytes, 4096))
         }
 
         Some("decode-options") => {
@@ -70,30 +62,21 @@ pub fn execute(args: &[String]) -> Result<(), String> {
 
             let bytes = workbench::parse_hex(&args[2..].join(" "))?;
 
-            print!("{}", options::render(protocol, &bytes)?);
-
-            Ok(())
+            write_stdout(options::render(protocol, &bytes)?)
         }
 
-        Some("unified-help") => {
-            println!("protocol-list");
-            println!(
-                "conf [KEY | help KEY | search TEXT | diff | profiles | switch PROFILE | set KEY VALUE | reset]"
-            );
-            println!("wireless-info (local observations only)");
-            println!(
-                "monitor-capture --authorized IFACE COUNT NEW.pcapng (existing monitor interface only)"
-            );
-
-            println!("protocol-info NAME");
-            println!("script-eval [--scapy-views] SCRIPT");
-            println!("--scapy-views  Open Dracula with Scapy-style script views");
-            println!("inspect-unified PROTOCOL HEX");
-            println!("decode-options tcp HEX");
-            println!("decode-options ipv4 HEX");
-
-            Ok(())
-        }
+        Some("unified-help") => write_help(&[
+            "protocol-list",
+            "conf [KEY | help KEY | search TEXT | diff | profiles | switch PROFILE | set KEY VALUE | reset]",
+            "wireless-info (local observations only)",
+            "monitor-capture --authorized IFACE COUNT NEW.pcapng (existing monitor interface only)",
+            "protocol-info NAME",
+            "script-eval [--scapy-views] SCRIPT",
+            "--scapy-views  Open Dracula with Scapy-style script views",
+            "inspect-unified PROTOCOL HEX",
+            "decode-options tcp HEX",
+            "decode-options ipv4 HEX",
+        ]),
 
         _ => Err("Unknown unified command".into()),
     }
@@ -108,12 +91,7 @@ pub fn inspect_ipv6_ext(args: &[String]) -> Result<(), String> {
 
     let chain = rscapy_packet::standard::ipv6_extensions::parse(&data)?;
 
-    print!(
-        "{}",
-        rscapy_packet::standard::ipv6_extensions::render(&chain)
-    );
-
-    Ok(())
+    write_stdout(rscapy_packet::standard::ipv6_extensions::render(&chain))
 }
 
 pub fn edit_packet(args: &[String]) -> Result<(), String> {
@@ -141,9 +119,7 @@ pub fn edit_packet(args: &[String]) -> Result<(), String> {
 
     let result = manipulation::replace_bytes(&original, offset, length, &replacement, 65535)?;
 
-    println!("{}", construction::hex(&result));
-
-    Ok(())
+    write_line(construction::hex(&result))
 }
 
 pub fn normalize_ip(args: &[String]) -> Result<(), String> {
@@ -161,9 +137,7 @@ pub fn normalize_ip(args: &[String]) -> Result<(), String> {
 
     let output = normalize::normalize(&data, UdpChecksum::Calculate)?;
 
-    println!("{}", construction::hex(&output));
-
-    Ok(())
+    write_line(construction::hex(&output))
 }
 
 pub fn set_packet_field(args: &[String]) -> Result<(), String> {
@@ -188,9 +162,7 @@ pub fn set_packet_field(args: &[String]) -> Result<(), String> {
 
     let result = manipulation::edit_unsigned_ip(&data, layer, &args[2], value)?;
 
-    println!("{}", construction::hex(&result));
-
-    Ok(())
+    write_line(construction::hex(&result))
 }
 
 pub fn compare_packets(args: &[String]) -> Result<(), String> {
@@ -206,9 +178,7 @@ pub fn compare_packets(args: &[String]) -> Result<(), String> {
 
     let result = lifecycle::compare(&before, &after, 256);
 
-    print!("{}", lifecycle::render_difference(&result));
-
-    Ok(())
+    write_stdout(lifecycle::render_difference(&result))
 }
 
 pub fn remove_layer(args: &[String]) -> Result<(), String> {
@@ -228,9 +198,7 @@ pub fn remove_layer(args: &[String]) -> Result<(), String> {
 
     packet.remove_layer_raw(&args[0], index)?;
 
-    println!("{}", construction::hex(packet.bytes()));
-
-    Ok(())
+    write_line(construction::hex(packet.bytes()))
 }
 
 pub fn insert_before_layer(args: &[String]) -> Result<(), String> {
@@ -252,9 +220,7 @@ pub fn insert_before_layer(args: &[String]) -> Result<(), String> {
 
     packet.insert_before_layer_raw(&args[0], index, &addition)?;
 
-    println!("{}", construction::hex(packet.bytes()));
-
-    Ok(())
+    write_line(construction::hex(packet.bytes()))
 }
 
 pub fn ipv6_extension_add(args: &[String]) -> Result<(), String> {
@@ -280,9 +246,7 @@ pub fn ipv6_extension_add(args: &[String]) -> Result<(), String> {
 
     let result = layer_engine::insert_empty_extension(&data, kind)?;
 
-    println!("{}", construction::hex(&result));
-
-    Ok(())
+    write_line(construction::hex(&result))
 }
 
 pub fn ipv6_extension_remove(args: &[String]) -> Result<(), String> {
@@ -300,9 +264,7 @@ pub fn ipv6_extension_remove(args: &[String]) -> Result<(), String> {
 
     let result = layer_engine::remove_extension(&data, index)?;
 
-    println!("{}", construction::hex(&result));
-
-    Ok(())
+    write_line(construction::hex(&result))
 }
 
 pub fn resolve_packet_dependencies(args: &[String]) -> Result<(), String> {
@@ -356,9 +318,7 @@ pub fn resolve_packet_dependencies(args: &[String]) -> Result<(), String> {
 
     let output = resolve_ipv4_udp(&bytes, explicit, ResolutionPolicy::PreserveExplicit)?;
 
-    println!("{}", construction::hex(&output.bytes));
-
-    Ok(())
+    write_line(construction::hex(&output.bytes))
 }
 
 pub fn interactive_workbench(args: &[String]) -> Result<(), String> {
@@ -389,12 +349,12 @@ pub fn workbench_command(args: &[String]) -> Result<(), String> {
 
     let result = workbench.execute(&args[2..].join(" "))?;
 
-    println!("{result}");
-
-    Ok(())
+    write_line(result)
 }
 
 pub fn native_script(args: &[String]) -> Result<(), String> {
+    use std::{cell::OnceCell, rc::Rc};
+
     let (source, scapy) = match args {
         [source] if source != "--scapy-views" => (source, false),
         [option, source] if option == "--scapy-views" => (source, true),
@@ -412,11 +372,23 @@ pub fn native_script(args: &[String]) -> Result<(), String> {
         rscapy_script::evaluator::ScriptEngine::with_config(config)
     };
 
-    let result = runtime.eval(source).map_err(|error| error.to_string())?;
+    // Rhai's output callbacks return (), so retain the first write error
+    // until evaluation returns. Stream messages without collecting script output.
+    let failure = Rc::new(OnceCell::new());
+    let sink = Rc::clone(&failure);
+    runtime.on_output(move |message| {
+        if sink.get().is_none()
+            && let Err(error) = write_line(message)
+        {
+            let _ = sink.set(error);
+        }
+    });
+    let result = runtime.eval(source)?;
+    if let Some(error) = failure.get() {
+        return Err(error.clone());
+    }
 
-    println!("{result}");
-
-    Ok(())
+    write_line(result)
 }
 
 fn preferences(args: &[String]) -> Result<(), String> {
@@ -463,8 +435,7 @@ fn preferences(args: &[String]) -> Result<(), String> {
         },
         _ => return Err("Invalid conf arguments; see unified-help".into()),
     };
-    println!("{output}");
-    Ok(())
+    write_line(output)
 }
 
 fn monitor_capture(args: &[String]) -> Result<(), String> {
@@ -506,13 +477,12 @@ fn monitor_capture(args: &[String]) -> Result<(), String> {
     } else {
         result.capture.write_pcap(path)?
     }
-    println!(
+    write_line(format_args!(
         "{:?}: {} records, DLT {}",
         result.end,
         result.capture.len(),
         result.capture.records()[0].link_type
-    );
-    Ok(())
+    ))
 }
 
 #[cfg(test)]

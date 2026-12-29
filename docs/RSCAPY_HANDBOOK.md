@@ -47,6 +47,10 @@ The fixture contains a 42-byte Ethernet/ARP record. This check needs no live cap
 
 Use the installed `rscapy` command below. Commands that reference fixtures assume the repository root as the working directory.
 
+In the development build, you can preview a report with `rscapy inspect-unified icmp 08001234abcd0007010203 | head -n 5`. When a downstream reader closes the pipe early, noninteractive commands finish quietly. Invalid input and other output errors still produce a nonzero exit status. In Bash, use `set -o pipefail` to detect failures before the final command in a pipeline.
+
+Closing a pipe does not cancel a running Rhai script or undo its side effects. `script-eval` streams `print` and `debug` messages and checks for write failures when evaluation returns. Rust applications can redirect these messages with `ScriptEngine::on_output`. The final expression value is returned separately by `eval`.
+
 | Command | Use it for |
 |---|---|
 | `rscapy` | Dracula workspace: editor, console, history, help, inspector and hex view |

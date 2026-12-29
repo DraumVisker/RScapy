@@ -1,3 +1,4 @@
+use crate::{write_help, write_line};
 use rscapy_packet::standard::{construction, workbench};
 
 use std::net::Ipv4Addr;
@@ -13,9 +14,7 @@ pub fn execute(args: &[String]) -> Result<(), String> {
 
             let packet = construction::dns_query(&args[1], qtype)?;
 
-            println!("{}", construction::hex(&packet));
-
-            Ok(())
+            write_line(construction::hex(&packet))
         }
 
         Some("build-ipv4-udp") => {
@@ -43,17 +42,13 @@ pub fn execute(args: &[String]) -> Result<(), String> {
 
             let packet = construction::ipv4_udp(source, destination, sport, dport, &payload)?;
 
-            println!("{}", construction::hex(&packet));
-
-            Ok(())
+            write_line(construction::hex(&packet))
         }
 
-        Some("builder-help") => {
-            println!("build-dns NAME QTYPE");
-            println!("build-ipv4-udp SRC DST SPORT DPORT HEX");
-
-            Ok(())
-        }
+        Some("builder-help") => write_help(&[
+            "build-dns NAME QTYPE",
+            "build-ipv4-udp SRC DST SPORT DPORT HEX",
+        ]),
 
         _ => Err("Unknown builder command".into()),
     }
