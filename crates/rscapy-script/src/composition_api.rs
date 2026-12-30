@@ -45,7 +45,7 @@ fn single(layer: LayerSpec) -> ScriptResult<LayerStack> {
     LayerStack::new(layer).map_err(error)
 }
 
-fn build(stack: &LayerStack) -> ScriptResult<NativePacket> {
+pub(crate) fn build(stack: &LayerStack) -> ScriptResult<NativePacket> {
     let packet = stack.build().map_err(error)?;
 
     NativePacket::from_bytes(&packet.protocol, packet.bytes).map_err(error)

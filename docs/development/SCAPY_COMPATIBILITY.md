@@ -69,6 +69,7 @@ cargo run --locked --quiet -p rscapy-script --example command_inventory
 cargo test --locked -p rscapy-sdk --no-default-features --test generic_sdk_tests
 cargo test --locked -p rscapy-script --test scapy_offline_tests --test scapy_views --test scapy_packet_views
 cargo test --locked -p rscapy-script --test offline_workflows --test scapy_collections --test implemented_contracts
+cargo test --locked -p rscapy-script --test offline_responses --test offline_lists --test analyzer_runtime --test public_help_tests
 cargo test --locked -p rscapy-session fragmentation
 cargo test --locked -p rscapy-pcap --test collection_tests
 ```
@@ -80,6 +81,7 @@ The Rust generator reports RScapy registry entries, not upstream declarations. F
 - Compose supported layers with defaults, positional arguments or checked maps such as `IP(#{ttl: 17, id: 7}) / UDP(9000) / Raw("Hi")`. `p.set("IP", "ttl", 20)` edits a supported field. Raw splices may require `normalize()` or `resolve()` on supported stacks. `remove_payload()` can leave explicit header lengths unchanged.
 - Replay supplied data with `sniff(#{offline: items, lfilter: |p| p.haslayer("UDP"), count: 1})`. Offline `AsyncSniffer` runs synchronously unless `interval_ms` selects a worker; packet callbacks then run on collection. `sniff_start` with an offline map holds a completed batch for one `sniff_collect` call. Invalid offline inputs do not fall back to an interface.
 - `answers(reply, request)` and `sr_memory` compare supplied candidates, including selected UDP flows, TCP acknowledgments and ICMPv4/ICMPv6 echo identifiers and sequences. This is not a TCP state machine. See the [native walkthrough](../RSCAPY_HANDBOOK.md#replay-and-fragment-in-memory).
+- **Development build:** The [offline exchange and replay forms](../RSCAPY_COMMANDS.md#offline-exchanges-and-replay) add single-use candidate matching, Ethernet/IPv4 ARP, repeated rounds, virtual replay times and bridge callbacks. The [Wireshark integration](../RSCAPY_COMMANDS.md#viewing-trusted-inputs-in-wireshark) requires an explicit grant. The 173 implemented entries cover the local contracts, including methods and properties. Live request/response, live bridging, traffic generation with an external replay tool and general Python compatibility remain outside this inventory.
 
 ## Implemented increments
 

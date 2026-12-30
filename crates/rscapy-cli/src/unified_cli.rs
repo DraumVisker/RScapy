@@ -71,7 +71,7 @@ pub fn execute(args: &[String]) -> Result<(), String> {
             "wireless-info (local observations only)",
             "monitor-capture --authorized IFACE COUNT NEW.pcapng (existing monitor interface only)",
             "protocol-info NAME",
-            "script-eval [--scapy-views] SCRIPT",
+            "script-eval [--scapy-views] [--wireshark-packets-once | --wireshark-file-once PATH] SCRIPT",
             "--scapy-views  Open Dracula with Scapy-style script views",
             "inspect-unified PROTOCOL HEX",
             "decode-options tcp HEX",
@@ -355,10 +355,29 @@ pub fn workbench_command(args: &[String]) -> Result<(), String> {
 pub fn native_script(args: &[String]) -> Result<(), String> {
     use std::{cell::OnceCell, rc::Rc};
 
-    let (source, scapy) = match args {
-        [source] if source != "--scapy-views" => (source, false),
-        [option, source] if option == "--scapy-views" => (source, true),
-        _ => return Err("Usage: script-eval [--scapy-views] SCRIPT".into()),
+    const USAGE: &str = "Usage: script-eval [--scapy-views] [--wireshark-packets-once | --wireshark-file-once PATH] SCRIPT";
+    enum Viewer<'a> {
+        Disabled,
+        Packets,
+        File(&'a str),
+    }
+    let (source, flags) = args.split_last().ok_or(USAGE)?;
+    if matches!(
+        source.as_str(),
+        "--scapy-views" | "--wireshark-packets-once" | "--wireshark-file-once"
+    ) {
+        return Err(USAGE.into());
+    }
+    let scapy = flags.first().is_some_and(|s| s == "--scapy-views");
+    let viewer = match &flags[usize::from(scapy)..] {
+        [] => Viewer::Disabled,
+        [option] if option == "--wireshark-packets-once" => Viewer::Packets,
+        [option, path]
+            if option == "--wireshark-file-once" && !path.is_empty() && !path.starts_with("--") =>
+        {
+            Viewer::File(path)
+        }
+        _ => return Err(USAGE.into()),
     };
 
     if source.len() > 262144 {
@@ -371,6 +390,11 @@ pub fn native_script(args: &[String]) -> Result<(), String> {
     } else {
         rscapy_script::evaluator::ScriptEngine::with_config(config)
     };
+    match viewer {
+        Viewer::File(path) => runtime.authorize_wireshark_once(path),
+        Viewer::Packets => runtime.authorize_wireshark_packets_once(),
+        Viewer::Disabled => (),
+    }
 
     // Rhai's output callbacks return (), so retain the first write error
     // until evaluation returns. Stream messages without collecting script output.

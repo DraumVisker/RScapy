@@ -1,6 +1,6 @@
 # RScapy Command Reference
 
-These examples target RScapy 1.2.0. Live networking remains experimental.
+These examples target RScapy 1.2.0 unless marked as development features. Live networking remains experimental.
 
 Use `rscapy shell` for the named byte buffers below. Rhai examples belong in the default `rscapy` workspace, not the shell. See the [handbook](RSCAPY_HANDBOOK.md#choose-an-interface), [current scripting inventory](development/COMMANDS.md) and [keyboard shortcuts](KEYBOARD_SHORTCUTS.md).
 
@@ -15,11 +15,62 @@ let replies = PacketList(b);
 sr(a, replies).answered == 1
 ```
 
-- `sr` (IP) and `srp` (Ethernet) match one request or a nonempty packet list against the same candidate list independently. `sr1` and `srp1` return the first match or `()`. `srloop` and `srploop` take one request and an array of 1–32 candidate lists. Matching covers selected UDP, TCP acknowledgment and ICMP echo exchanges, not arbitrary protocols.
-- `sendpfast(frames)` copies an Ethernet list through memory in order. `bridge_and_sniff(left, right)` alternates simulated forwarding starting on the left, then drains the remainder. Both return at most 32 packets. Neither uses interfaces, packet timing or external replay tools.
+- With a positional `PacketList` of candidates, `sr` (IP) and `srp` (Ethernet) return one `ResponseSet` per request. A batch produces an array in request order. Each request can match the same candidate independently. `sr1` and `srp1` return the first match or `()`. `srloop` and `srploop` take one request and an array of 1–32 candidate lists.
+- `sendpfast(frames)` copies an Ethernet list through memory in order. `bridge_and_sniff(left, right)` alternates simulated forwarding starting on the left, then drains the remainder. Both positional forms return a `PacketList` of at most 32 packets.
 - `fuzz(IP()/UDP(9000)/Raw("abc"), 42)` returns a reproducible packet without changing the stack. Omit the seed for a fresh sample. Only omitted defaults vary: IPv4 TTL/ID, IPv6 hop limit, UDP/TCP source port, TCP sequence/window, ICMP ID/sequence and DNS ID.
 - `load_layer("udp")` selects a registered layer. `load_contrib("demo", [ ["kind",4], ["code",12] ])` creates local rules for `packet_draft(#{kind:10,code:291}, rules)` or `packet_draft(bytes, rules)`. Assign the result to `rules` first. Use 1–32 unsigned fields of 1–32 bits each, most significant bit first, totaling whole bytes. Both loaders accept an optional final profile string (version 1, up to 8,192 bytes and 32 records). Neither imports executable plugins.
-- `wireshark(path)` requires a Linux embedding host to call `authorize_wireshark_once(path)` before submission. The exact-path grant expires after that submission, even on failure. F12 does not grant it. The unprivileged host validates a regular PCAP/PCAPNG file of at most 32 MiB and waits for `/usr/bin/wireshark` to close. This requires `/proc` and anonymous temporary file support in `/tmp`. Only open trusted captures.
+
+### Offline exchanges and replay
+
+**Development build.** The option maps below accept packets, layer stacks, `PacketList` values and `CaptureCollection` values. Supply the data explicitly. These commands never open an interface or start an external replay tool. Use `rdpcap` first to read a trusted capture.
+
+```rhai
+let q = IP("192.0.2.1","192.0.2.2")/UDP(12345,9000);
+let a = IP("192.0.2.2","192.0.2.1")/UDP(9000,12345);
+let batch = PacketList([build(q),build(q)]);
+let r = sr(batch, #{offline:a});
+let rounds = srloop(q, #{offline:[PacketList(),a]});
+[r.answered.len(), r.unanswered.len(), raw(sr1(q,#{offline:a})) == raw(a), rounds[1].answered.len()]
+```
+
+The result is `[1, 1, true, 1]`. The single reply answers the first request. The second request stays in `r.unanswered`.
+
+- `sr` and `srp` consume replies in source order. Each element of `answered` is `[request, reply]`. The other three results are packet lists: `unanswered` requests in input order, `unmatched` candidates, and `invalid` candidates that are truncated, malformed or unsupported by the matcher. A source that cannot be converted to packets fails the call. Invalid requests also fail.
+- By default each request gets at most one reply. With `multi:true`, the first matching request can receive additional replies once every matching request has an answer. `sr1` and `srp1` accept exactly one request and return the first valid match or `()`.
+- `srloop` and `srploop` return one result map per round. Supply an array of sources or repeat a single source with `count`, for example `srloop(q, #{offline:a,count:2})`. Each round starts fresh. The map form allows 1–32 rounds, at most 32 requests and 32 candidates in total, including repeats.
+- IP matching checks reversed addresses and selected UDP ports, TCP acknowledgments or ICMPv4/ICMPv6 echo identifiers and sequences. Ethernet exchanges require matching tag bytes. Ethernet/IPv4 ARP additionally checks request and reply opcodes, reversed protocol addresses and the requester's hardware address. Separate unrelated capture contexts before matching.
+
+```rhai
+let a = Ether()/IP("192.0.2.1","192.0.2.2")/UDP(12345,9000);
+let b = Ether()/IP("192.0.2.2","192.0.2.1")/UDP(9000,12345);
+let bridge = bridge_and_sniff(a,b,#{xfrm21:|p| {p.set(1,"ttl",15); p}});
+let exchange = srp(bridge.to_right,#{offline:bridge.to_left});
+let replay = sendpfast(bridge.captured,#{pps:3,count:2,parse_results:true});
+[exchange.answered.len(), bridge.captured[1].get(1,"ttl"), bridge.to_left[0].get(1,"ttl"), replay.duration_us]
+```
+
+The result is `[1, 64, 15, 1000000]`. The bridge retains the original TTL and forwards the edited copy. The four replay frames span one second of virtual time. Export them to a new file with `wrpcapng("replay.pcapng",replay.capture)`.
+
+| Option | Behavior |
+|---|---|
+| `bridge_and_sniff`: `lfilter`, `count` | Validate up to 32 total input frames, then alternate left and right. `lfilter` must return a boolean. Rejections increment `filtered` and skip forwarding and capture. `count` limits accepted frames (1–32). |
+| `xfrm12`, `xfrm21` | Transform a copy going to the right or left. Return an Ethernet packet to forward it, `true` for the original, or `false` or `()` to drop it. `to_right` and `to_left` hold forwarded frames. `dropped` counts transform drops. |
+| `store`, `prn`, `stop_filter` | Accepted originals, including transform drops, contribute to `count` and go into `captured` unless `store:false`. `prn` can print a result for each accepted original. A true `stop_filter` result stops after the current frame. |
+| `sendpfast`: `pps`, `mbps`, `realtime` | Choose one virtual clock: 1–1,000,000 packets/s, positive integer Mbit/s using cumulative frame bytes, or `realtime:true` for nondecreasing recorded times in a single pass. Microsecond offsets start at zero. Without a clock all offsets are zero. No wall-clock delays occur. |
+| `count`, `parse_results` | Repeat the whole input `count` times (default 1, at most 32 output frames, nonempty input). The result is a new single-interface `CaptureCollection`. `parse_results:true` returns `capture`, `count`, `bytes` and `duration_us` (last frame's offset). |
+
+### Viewing trusted inputs in Wireshark
+
+On Linux, `wireshark(path)` requires an exact-path grant. **Development builds** also accept `wireshark(packets)` with a separate in-memory grant and expose both grants in `script-eval`:
+
+```sh
+rscapy script-eval --wireshark-packets-once 'wireshark(Ether()/IP("192.0.2.1","192.0.2.2")/UDP(12345,9000)/Raw("Hi"))'
+rscapy script-eval --wireshark-file-once replay.pcapng 'wireshark("replay.pcapng")'
+```
+
+Run the second command from the directory containing the exported capture. Embedding hosts can call `authorize_wireshark_once(path)` or `authorize_wireshark_packets_once()` on `ScriptEngine` or `InteractiveRuntime` before the next submission. Each grant replaces the previous one. The first call consumes it, including on an input mismatch or error. Unused permission expires when the submission ends. F12 and network permissions are independent.
+
+Only grant access to trusted scripts and data. A packet grant covers any eligible in-memory input the script supplies, including data it reads itself. Use a nonempty collection of up to 32 packets with a single link type, a packet or a layer stack. File input must be a regular `.pcap` or `.pcapng` file of at most 32 MiB. The host checks a private snapshot with libpcap, passes it read-only to `/usr/bin/wireshark` with name resolution disabled and waits for the viewer to close. This requires a graphical session, an unprivileged process with no inherited, permitted, effective or ambient capabilities, `/proc` and anonymous temporary file support in `/tmp`.
 
 ## Workspace
 
@@ -254,7 +305,7 @@ Supported commands:
     rscapy script-eval [--scapy-views] SCRIPT
     rscapy --scapy-views
 
-In 1.2.0, put the flag before the quoted Rhai script or use it alone to open Dracula. It is not a `shell` command. Native defaults apply without the flag.
+In 1.2.0, put `--scapy-views` before the quoted Rhai script or use it alone to open Dracula. Native defaults apply without the flag. In development builds, place any [one-shot viewer option](#viewing-trusted-inputs-in-wireshark) after `--scapy-views` and before the script.
 
     rscapy script-eval --scapy-views 'hexstr(hex_bytes("4869"))'
     rscapy script-eval 'let p = (IP()/UDP(9000)).build(); p.summary("scapy")'
@@ -296,9 +347,6 @@ separate from the Ratatui workbench.
     print(hexdiff(pkt, other));
     print(haslayer(pkt, "ipv4"));
     print(layers(pkt));
-
-Network API entries marked planned are not
-available for execution.
 
 ## Native layer composition
 

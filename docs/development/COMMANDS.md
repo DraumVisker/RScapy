@@ -1,6 +1,6 @@
 # RScapy workspace command inventory
 
-173 registered entries: 164 implemented, 9 partial, 0 planned.
+173 registered entries: 173 implemented, 0 partial, 0 planned.
 
 Generated with `cargo run --locked -q -p rscapy-script --example command_inventory`. These are local registry declarations, not a count of upstream Scapy features. Runtime availability depends on the interface, platform and permissions. Planned entries are not callable. See [feature inventory](FEATURES.md).
 
@@ -75,6 +75,7 @@ Generated with `cargo run --locked -q -p rscapy-script --example command_invento
 | `api_status` | discovery | offline | `api_status(name)` |
 | `apply_draft` | manipulation | offline | `apply_draft(packet, draft [, rules])` |
 | `bind_layers` | protocol | offline | `bind_layers(parent, child, field, value) \| rules.bind_layers(parent, child, field, value)` |
+| `bridge_and_sniff` | capture | offline | `bridge_and_sniff(left, right) \| bridge_and_sniff(left, right, options)` |
 | `build` | construction | offline | `build(stack_or_draft)` |
 | `build_wire` | serialization | offline | `build_wire(draft [, mode [, rules]])` |
 | `bytes_hex` | serialization | offline | `bytes_hex(packet_or_blob_or_stack_or_text)` |
@@ -150,6 +151,7 @@ Generated with `cargo run --locked -q -p rscapy-script --example command_invento
 | `send_status` | network-io | offline | `send_status()` |
 | `sendp` | network-io | network-transmit | `sendp(packet, iface) \| sendp(packet, #{memory:true})` |
 | `sendp_async` | network-io | network-transmit | `sendp_async(packet, iface) \| sendp_async(packet, #{memory:true})` |
+| `sendpfast` | network-io | offline | `sendpfast(packets) \| sendpfast(frames, options)` |
 | `set` | manipulation | offline | `set(packet, [index_or_protocol,] field, value)` |
 | `set_payload` | manipulation | offline | `set_payload(draft, bytes_or_text)` |
 | `setfieldval` | manipulation | offline | `setfieldval(packet, [index_or_protocol,] field, value) \| setfieldval(draft, index, field, value)` |
@@ -163,13 +165,20 @@ Generated with `cargo run --locked -q -p rscapy-script --example command_invento
 | `sniff_status` | capture | offline | `sniff_status()` |
 | `split_layers` | protocol | offline | `split_layers(rules, parent, child, field, value)` |
 | `sprintf` | inspection | offline | `sprintf(packet, template)` |
+| `sr` | request-response | offline | `sr(request, candidates) \| sr(requests, #{offline: replies, multi: false})` |
+| `sr1` | request-response | offline | `sr1(request, candidates) \| sr1(request, #{offline: replies})` |
 | `sr1_memory` | request-response | offline | `sr1_memory(request, candidates)` |
 | `sr_memory` | request-response | offline | `sr_memory(request, candidates)` |
+| `srloop` | request-response | offline | `srloop(request, rounds) \| srloop(requests, #{offline: sources})` |
+| `srp` | request-response | offline | `srp(request, candidates) \| srp(requests, #{offline: replies, multi: false})` |
+| `srp1` | request-response | offline | `srp1(request, candidates) \| srp1(request, #{offline: replies})` |
+| `srploop` | request-response | offline | `srploop(request, rounds) \| srploop(requests, #{offline: sources})` |
 | `summary` | inspection | offline | `summary(packet [, "scapy"]) \| summary(stack_or_draft_or_list_or_capture_or_result)` |
 | `to_bytes` | serialization | offline | `to_bytes(packet)` |
 | `to_hex` | serialization | offline | `to_hex(packet)` |
 | `underlayer` | inspection | offline | `packet.underlayer(index)` |
 | `undo` | manipulation | offline | `undo(packet)` |
+| `wireshark` | utility | external-process | `wireshark(path) \| wireshark(packets)` |
 | `wrpcap` | capture | writes-files | `wrpcap(path, capture_or_packet_or_list_or_array)` |
 | `wrpcapng` | capture | writes-files | `wrpcapng(path, capture_or_packet_or_list_or_array)` |
 
@@ -177,15 +186,6 @@ Generated with `cargo run --locked -q -p rscapy-script --example command_invento
 
 | Entry | Category | Effect | Interface |
 |---|---|---|---|
-| `bridge_and_sniff` | capture | offline | `bridge_and_sniff(left, right)` |
-| `sendpfast` | network-io | offline | `sendpfast(packets)` |
-| `sr` | request-response | offline | `sr(request, candidates)` |
-| `sr1` | request-response | offline | `sr1(request, candidates)` |
-| `srloop` | request-response | offline | `srloop(request, rounds)` |
-| `srp` | request-response | offline | `srp(request, candidates)` |
-| `srp1` | request-response | offline | `srp1(request, candidates)` |
-| `srploop` | request-response | offline | `srploop(request, rounds)` |
-| `wireshark` | utility | external-process | `wireshark(path)` |
 
 ## planned
 

@@ -147,6 +147,11 @@ impl ScriptEngine {
         self.viewer.authorize_once(path);
     }
 
+    /// Allow one Wireshark view of in-memory packets during the next trusted evaluation.
+    pub fn authorize_wireshark_packets_once(&self) {
+        self.viewer.authorize_packets_once();
+    }
+
     pub fn eval(&mut self, code: &str) -> Result<Dynamic, String> {
         let _viewer = self.viewer.revoke_on_exit();
         if code.len() > 1024 * 1024 {

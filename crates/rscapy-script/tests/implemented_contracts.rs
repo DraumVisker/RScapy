@@ -93,6 +93,10 @@ const SHARED: &[(&str, &str)] = &[
 // The result depends on local providers / installed commands, not a fixture.
 const LOCAL: &[(&str, &str)] = &[
     (
+        "wireshark",
+        r#"let denied=0; for source in [p,items,cap,input] { try { wireshark(source); } catch(e) { if e.to_string().contains("one-shot host authorization") {denied+=1;} } } denied==4"#,
+    ),
+    (
         "get_if_addr",
         r#"let denied=false; try { get_if_addr("../lo"); } catch (e) { denied=e.to_string().contains("Invalid concrete interface name"); } denied"#,
     ),
@@ -245,6 +249,38 @@ const NATIVE: &[(&str, &str)] = &[
 
 // Bounded native operations; upstream support outside these contracts is not implied.
 const WORKFLOWS: &[(&str, &str)] = &[
+    (
+        "sr",
+        "let r=sr(cap,#{offline:reply}); raw(r.answered[0][1])==raw(reply) && r.unanswered[0].time==2.125",
+    ),
+    (
+        "sr1",
+        "raw(sr1(reply,#{offline:cap}))==wire && sr1(p,#{offline:items})==()",
+    ),
+    (
+        "srp",
+        r#"let q=Ether()/IP("192.0.2.1","192.0.2.2")/UDP(1,2); let a=Ether()/IP("192.0.2.2","192.0.2.1")/UDP(2,1); srp(q,#{offline:a}).answered.len()==1"#,
+    ),
+    (
+        "srp1",
+        r#"let q=Ether()/ARP("192.0.2.1"); let a=Ether()/ARP(#{op:2,psrc:"192.0.2.1",hwdst:"02:00:00:00:00:01"}); raw(srp1(q,#{offline:a}))==raw(a)"#,
+    ),
+    (
+        "srloop",
+        "let r=srloop(p,#{offline:[reply,items]}); r[0].answered.len()==1 && r[1].unanswered.len()==1",
+    ),
+    (
+        "srploop",
+        "let r=srploop(Ether()/IP()/UDP(),#{offline:PacketList(),count:2}); r.len()==2 && r[1].unanswered.len()==1",
+    ),
+    (
+        "sendpfast",
+        "let r=sendpfast(frame,#{pps:20,count:2}); raw(r[1])==raw(frame) && r[1].time_micros==50000",
+    ),
+    (
+        "bridge_and_sniff",
+        "let r=bridge_and_sniff(frame,frame,#{xfrm21:|x| false}); r.captured.len()==2 && r.to_left.is_empty() && raw(r.to_right[0])==raw(frame)",
+    ),
     (
         "ARP",
         r#"let b=raw(Ether()/ARP("192.0.2.9")); b.len()==42 && b[13]==6 && b[41]==9"#,

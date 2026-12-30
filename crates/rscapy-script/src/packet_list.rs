@@ -142,6 +142,30 @@ impl NativePacketList {
         self.packets.iter()
     }
 
+    /// Only in-memory sources are accepted here. A string must never select a
+    /// capture file or interface implicitly.
+    pub(crate) fn from_input(input: Dynamic) -> ScriptResult<Self> {
+        use rscapy_packet::standard::composition::extended::LayerStack;
+        use rscapy_pcap::collection::CaptureCollection;
+
+        if input.is::<Self>() {
+            return Ok(input.cast());
+        }
+        if input.is::<CaptureCollection>() {
+            return Self::from_capture(&input.cast()).map_err(error);
+        }
+        let packet = if input.is::<LayerStack>() {
+            crate::composition_api::build(&input.cast())?
+        } else {
+            input
+                .try_cast::<NativePacket>()
+                .ok_or("Expected a packet, layer stack, PacketList or CaptureCollection")?
+        };
+        let mut list = Self::default();
+        list.push(packet).map_err(error)?;
+        Ok(list)
+    }
+
     pub fn from_capture(
         capture: &rscapy_pcap::collection::CaptureCollection,
     ) -> Result<Self, String> {
@@ -212,20 +236,20 @@ fn append(output: &mut String, text: &str) -> ScriptResult<()> {
     Ok(())
 }
 
-fn take<T: Clone + 'static>(options: &mut Map, key: &str) -> ScriptResult<Option<T>> {
+pub(crate) fn take<T: Clone + 'static>(options: &mut Map, key: &str) -> ScriptResult<Option<T>> {
     options
         .remove(key)
         .map(|value| {
             value
                 .try_cast::<T>()
-                .ok_or_else(|| error(format!("Invalid PacketList option: {key}")))
+                .ok_or_else(|| error(format!("Invalid type for option: {key}")))
         })
         .transpose()
 }
 
-fn check_options(options: Map) -> ScriptResult<()> {
+pub(crate) fn check_options(options: Map) -> ScriptResult<()> {
     if let Some(key) = options.keys().next() {
-        return Err(error(format!("Unknown PacketList option: {key}")));
+        return Err(error(format!("Unknown option: {key}")));
     }
     Ok(())
 }

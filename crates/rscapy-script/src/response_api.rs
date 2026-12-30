@@ -5,6 +5,8 @@ use rscapy_packet::standard::{boundary, ipv6_extensions};
 
 use crate::{native_packet::NativePacket, packet_list::NativePacketList};
 
+mod paired;
+
 type ScriptResult<T> = Result<T, Box<EvalAltResult>>;
 
 fn error(message: String) -> Box<EvalAltResult> {
@@ -55,6 +57,10 @@ struct Flow<'a> {
 }
 
 enum Transport {
+    Arp {
+        reply: bool,
+        requester: [u8; 6],
+    },
     Udp(u16, u16),
     Tcp {
         src: u16,
@@ -73,7 +79,9 @@ enum Transport {
 impl<'a> Flow<'a> {
     fn parse(packet: &'a NativePacket) -> Result<Self, String> {
         let data = packet.bytes();
-        let bounds = boundary::locate(packet.protocol(), data)?.ok_or("Expected IPv4 or IPv6")?;
+        let Some(bounds) = boundary::locate(packet.protocol(), data)? else {
+            return Self::arp(packet);
+        };
         if bounds.truncated || (bounds.network_offset == 0 && bounds.trailing_bytes != 0) {
             return Err("IP length mismatch".into());
         }
@@ -170,12 +178,60 @@ impl<'a> Flow<'a> {
         })
     }
 
+    fn arp(packet: &'a NativePacket) -> Result<Self, String> {
+        if packet.protocol() != "ethernet" {
+            return Err("Expected IPv4 or IPv6".into());
+        }
+        let data = packet.bytes();
+        let decoded = rscapy_packet::standard::unified::decode("ethernet", data)?;
+        let arp = decoded
+            .layers
+            .last()
+            .filter(|layer| layer.protocol.as_str() == "arp" && layer.length == 28)
+            .ok_or("Expected Ethernet/IPv4 ARP")?;
+        let header = data
+            .get(arp.offset..)
+            .and_then(|bytes| bytes.get(..28))
+            .ok_or("Truncated ARP")?;
+        let tags = data.get(12..arp.offset).ok_or("Invalid ARP offset")?;
+        // RFC 826: Ethernet hardware, IPv4 protocol and their exact address widths.
+        if !tags.ends_with(&[8, 6]) || header[..6] != [0, 1, 8, 0, 6, 4] {
+            return Err("Unsupported ARP address format".into());
+        }
+        let (reply, requester) = match &header[6..8] {
+            [0, 1] => (false, &header[8..14]),
+            [0, 2] => (true, &header[18..24]),
+            _ => return Err("Expected ARP request or reply".into()),
+        };
+        Ok(Self {
+            tags,
+            src: &header[14..18],
+            dst: &header[24..28],
+            transport: Transport::Arp {
+                reply,
+                requester: requester
+                    .try_into()
+                    .map_err(|_| "Invalid ARP hardware address")?,
+            },
+        })
+    }
+
     fn accepts(&self, candidate: &Self) -> bool {
         if self.src != candidate.dst || self.dst != candidate.src || self.tags != candidate.tags {
             return false;
         }
         use Transport::*;
         match (&self.transport, &candidate.transport) {
+            (
+                Arp {
+                    reply: false,
+                    requester: a,
+                },
+                Arp {
+                    reply: true,
+                    requester: b,
+                },
+            ) => a == b,
             (Udp(a, b), Udp(c, d)) => a == d && b == c,
             (
                 Echo {
@@ -257,6 +313,11 @@ fn exchange(
     candidates: &NativePacketList,
     ethernet: bool,
 ) -> ScriptResult<ResponseSet> {
+    validate_request(request, ethernet)?;
+    match_candidates(request, candidates).map_err(error)
+}
+
+fn validate_request(request: &NativePacket, ethernet: bool) -> ScriptResult<()> {
     let kind = WireKind::from_protocol(request.protocol()).map_err(error)?;
     if (kind == WireKind::Ethernet) != ethernet {
         return Err(if ethernet {
@@ -267,10 +328,11 @@ fn exchange(
         .into());
     }
     crate::network_api::memory_transmit(request).map_err(error)?;
-    match_candidates(request, candidates).map_err(error)
+    Ok(())
 }
 
 fn register_exchanges(engine: &mut Engine, all: &str, first: &str, rounds: &str, ethernet: bool) {
+    paired::register(engine, all, first, rounds, ethernet);
     engine.register_fn(
         all,
         move |p: &mut NativePacket, replies: NativePacketList| exchange(p, &replies, ethernet),

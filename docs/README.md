@@ -392,7 +392,10 @@ These entries support a subset of inputs, operations, interfaces, or platforms.
 | Packet lists | `PacketList`, `PacketList.conversations`, `PacketList.getlayer`, `PacketList.hexdump`, `PacketList.nsummary`, `PacketList.show` |
 | Capture files | `CaptureCollection.get`, `CaptureCollection.replace`, `PcapReader`, `PcapWriter`, `rdpcap`, `wrpcap`, `wrpcapng` |
 | Interfaces and I/O | `AsyncSniffer`, `get_if_addr`, `get_if_hwaddr`, `send`, `sendp`, `send_async`, `sendp_async`, `send_status`, `sniff`, `sniff_collect`, `sniff_start` |
-| Offline responses | `answers`, `sr1_memory`, `sr_memory` |
+| Offline responses | `answers`, `sr1_memory`, `sr_memory`, `sr`, `sr1`, `srp`, `srp1`, `srloop`, `srploop` |
+| Offline Ethernet and viewing | `sendpfast`, `bridge_and_sniff`, `wireshark` (Linux, explicit host permission) |
+
+The [development command guide](RSCAPY_COMMANDS.md#offline-exchanges-and-replay) shows how to pair requests with supplied replies and build a replay timeline. These commands operate on supplied data. Live request/response, interface bridging and wire-speed replay are outside their scope.
 
 Only callable functionality is intended for public help and completion. The tables above are a reference overview; consult the installed build for exact signatures and current availability. Internal registry totals may include non-callable development entries. A registered protocol decoder does not imply a corresponding scripting constructor.
 

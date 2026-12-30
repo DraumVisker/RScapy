@@ -216,6 +216,23 @@ fn pcapng_preserves_interface_ids_on_prefix_edit_and_reexport() {
     let copy = dir.path().join("copy");
     capture.clone().write_pcapng(&copy).unwrap();
     assert_eq!(exported_ids(&copy), [1, 0, 1, 0]);
+    let mut buffer = Vec::new();
+    capture
+        .write_pcapng_to(&mut buffer, &Default::default())
+        .unwrap();
+    assert_eq!(buffer, std::fs::read(&copy).unwrap());
+    assert!(
+        capture
+            .write_pcapng_to(&mut [0u8; 20][..], &Default::default())
+            .is_err()
+    );
+    let mut untouched = Vec::new();
+    assert!(
+        CaptureCollection::default()
+            .write_pcapng_to(&mut untouched, &Default::default())
+            .is_err()
+    );
+    assert!(untouched.is_empty());
     let loaded = CaptureCollection::read(&copy).unwrap();
     assert_eq!(loaded.get(1).unwrap().data, [7; 64]);
     assert_eq!(loaded.get(2).unwrap().microseconds, 123);

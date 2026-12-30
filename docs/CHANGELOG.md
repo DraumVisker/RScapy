@@ -6,6 +6,9 @@ All notable changes to RScapy are documented here.
 
 ## Unreleased
 
+- Pair supplied requests and replies with `sr` and `srp`, select the first reply with `sr1` and `srp1`, and process bounded rounds with `srloop` and `srploop`. Ethernet matching now includes IPv4 ARP. Existing positional forms remain available.
+- Export a virtual Ethernet replay timeline with `sendpfast` and inspect original, transformed and dropped frames with `bridge_and_sniff`. Both workflows run in memory.
+- Add one-shot Linux Wireshark viewing for in-memory packets and captures. The CLI accepts separate grants for packets and exact file paths. `CaptureCollection::write_pcapng_to` also supports caller-owned writers.
 - Handle closed output pipes in noninteractive CLI commands. Reports piped to tools such as `head` finish quietly, while other write errors return a failure status.
 - Preserve per-packet interface IDs in single-link PCAPNG collection exports. Classic collection export now rejects nonzero IDs. The separate `convert_to_pcap` converter writes nanosecond timestamps.
 - Honor edits to either DHCPv4 `message_type` or option 53, preserve the original option layout for message-type edits, and reject ambiguous or malformed values.

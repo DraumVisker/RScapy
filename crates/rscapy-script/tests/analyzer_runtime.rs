@@ -5,6 +5,40 @@ const CALL: &str = r#"wireshark("/")"#;
 const DENIED: &str = "one-shot host authorization";
 
 #[test]
+fn packet_grants_are_distinct_and_expire_with_the_submission() {
+    let mut engine = ScriptEngine::new();
+    let mut runtime = InteractiveRuntime::new();
+    let empty = "wireshark(PacketList())";
+    for source in [
+        "42",
+        "let =",
+        "throw 1;",
+        CALL,
+        &" ".repeat(1024 * 1024 + 1),
+    ] {
+        engine.authorize_wireshark_packets_once();
+        runtime.authorize_wireshark_packets_once();
+        assert_eq!(engine.eval(source).is_ok(), source == "42");
+        assert_eq!(runtime.submit(source).success, source == "42");
+        assert!(engine.eval(empty).unwrap_err().contains(DENIED));
+        assert!(runtime.submit(empty).output.contains(DENIED));
+    }
+    engine.authorize_wireshark_packets_once();
+    assert!(engine.eval(empty).unwrap_err().contains("empty capture"));
+    runtime.authorize_wireshark_packets_once();
+    assert!(!runtime.network_armed());
+    let result =
+        runtime.submit(r#"try {wireshark(PacketList());} catch(e) {} wireshark(PacketList())"#);
+    assert!(
+        !result.success && result.output.contains(DENIED),
+        "{}",
+        result.output
+    );
+    runtime.arm_network();
+    assert!(runtime.submit(empty).output.contains(DENIED));
+}
+
+#[test]
 fn grants_expire_on_every_submission_exit() {
     let mut standalone = ScriptEngine::new();
     let mut interactive = InteractiveRuntime::new();

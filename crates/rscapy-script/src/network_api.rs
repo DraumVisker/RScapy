@@ -20,6 +20,8 @@ use rscapy_io::{
 use crate::native_packet::NativePacket;
 use crate::packet_list::{MAX_PACKETS, NativePacketList};
 
+mod replay;
+
 type ScriptResult<T> = Result<T, Box<EvalAltResult>>;
 
 fn error(message: impl Into<String>) -> Box<EvalAltResult> {
@@ -69,7 +71,7 @@ impl LivePermission {
     }
 }
 
-fn check_capture(packet: &NativePacket) -> Result<(), String> {
+pub(crate) fn check_capture(packet: &NativePacket) -> Result<(), String> {
     if packet
         .metadata()
         .wirelen
@@ -165,6 +167,8 @@ fn bridge_and_sniff(
 pub fn register(engine: &mut Engine) {
     engine.register_fn("sendpfast", sendpfast);
     engine.register_fn("bridge_and_sniff", bridge_and_sniff);
+    engine.register_fn("sendpfast", replay::scheduled);
+    engine.register_fn("bridge_and_sniff", replay::bridge);
     engine.register_fn("get_if_list", || -> ScriptResult<Array> {
         Ok(interface::list()
             .map_err(error)?

@@ -18,6 +18,77 @@ fn run(args: &[&str], success: bool) -> String {
 }
 
 #[test]
+fn viewer_options_are_one_shot_and_separate_from_network_access() {
+    for args in [
+        vec!["script-eval", "--wireshark-packets-once"],
+        vec!["script-eval", "--wireshark-file-once", "42"],
+        vec![
+            "script-eval",
+            "--wireshark-packets-once",
+            "--wireshark-packets-once",
+            "42",
+        ],
+        vec![
+            "script-eval",
+            "--wireshark-packets-once",
+            "--wireshark-file-once",
+            "/",
+            "42",
+        ],
+    ] {
+        assert!(run(&args, false).contains("Usage: script-eval"));
+    }
+    let denied = "one-shot host authorization";
+    assert!(run(&["script-eval", "wireshark(PacketList())"], false).contains(denied));
+    assert!(
+        run(
+            &[
+                "script-eval",
+                "--wireshark-packets-once",
+                r#"wireshark("/")"#
+            ],
+            false
+        )
+        .contains(denied)
+    );
+    assert!(
+        run(
+            &[
+                "script-eval",
+                "--wireshark-file-once",
+                "/",
+                "wireshark(PacketList())"
+            ],
+            false
+        )
+        .contains(denied)
+    );
+    assert!(
+        run(
+            &[
+                "script-eval",
+                "--wireshark-packets-once",
+                "send(IP()/UDP())"
+            ],
+            false
+        )
+        .contains("disabled")
+    );
+    assert_eq!(
+        run(
+            &[
+                "script-eval",
+                "--scapy-views",
+                "--wireshark-packets-once",
+                r#"hexstr(hex_bytes("4869"))"#
+            ],
+            true
+        ),
+        "48 69  Hi\n"
+    );
+}
+
+#[test]
 fn closed_output_pipe_is_normal_for_offline_commands() {
     let cases: &[&[&str]] = &[
         &["--version"],

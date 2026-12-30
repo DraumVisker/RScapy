@@ -110,12 +110,10 @@ fn callable_subsets_are_discoverable() {
             registry.complete(name).iter().any(|item| item == name),
             "{name}"
         );
-        assert!(
-            api_inventory::user_help_topic(name)
-                .unwrap()
-                .contains("Status: partial"),
-            "{name}"
-        );
+        let topic = api_inventory::user_help_topic(name).unwrap();
+        assert!(topic.contains("Status: implemented"), "{name}");
+        assert!(topic.to_lowercase().contains("offline"), "{name}");
+        assert!(topic.contains(&entry.signature), "{name}");
     }
 }
 

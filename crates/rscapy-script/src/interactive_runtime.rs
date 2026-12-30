@@ -165,6 +165,11 @@ impl InteractiveRuntime {
         self.viewer.authorize_once(path);
     }
 
+    /// Allow one Wireshark view of in-memory packets during the next trusted submission.
+    pub fn authorize_wireshark_packets_once(&self) {
+        self.viewer.authorize_packets_once();
+    }
+
     pub fn arm_network(&self) {
         self.permission.arm();
     }

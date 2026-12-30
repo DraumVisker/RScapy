@@ -48,6 +48,7 @@ The [registry suite](../../crates/rscapy-packet/tests/protocol_foundation_tests.
 
 ## Scripting and terminal interfaces
 
+- **Development build:** [Offline exchanges and replay](../RSCAPY_COMMANDS.md#offline-exchanges-and-replay) accept explicit reply sources, produce paired results, and support virtual Ethernet timing and bridge callbacks. A separate [Wireshark grant](../RSCAPY_COMMANDS.md#viewing-trusted-inputs-in-wireshark) allows an unprivileged Linux host to display one checked capture.
 - **1.2.0 views:** `rscapy --scapy-views` (Dracula) and `rscapy script-eval --scapy-views SCRIPT` opt into [selected Rhai defaults](SCAPY_COMPATIBILITY.md#opt-in-script-views). Native views remain the default.
 - **1.2.0 native workflows:** Constructor option maps, checked named edits, stepped list slices, filtered layer projections and report callbacks. Explicit `offline` replay accepts supplied packets and collections. `answers`, `sr_memory` and `sr1_memory` cover selected UDP, TCP and ICMPv4/ICMPv6 echo exchanges in memory.
 - **1.2.0:** [Offline command extensions](SCAPY_COMPATIBILITY.md#offline-command-examples) include local selectors, bounded IPv4 processing, protocol layouts, hex import, Fletcher-16, byte mutations and PEM conversion. `lsc()` includes descriptions; use `help(name)` for the supported signatures.

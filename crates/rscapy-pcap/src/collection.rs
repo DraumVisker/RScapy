@@ -256,6 +256,26 @@ impl CaptureCollection {
         path: &Path,
         links: &CaptureLinkTypes,
     ) -> Result<(), String> {
+        let file = self.encode_pcapng(links, || stage(path))?;
+        publish(file, path)
+    }
+
+    /// Write one PCAPNG section to an existing sink, retaining interface IDs.
+    /// All records are validated before the first write. Unlike path exports,
+    /// a failed sink can contain a partial section.
+    pub fn write_pcapng_to(
+        &self,
+        output: impl Write,
+        links: &CaptureLinkTypes,
+    ) -> Result<(), String> {
+        self.encode_pcapng(links, || Ok(output)).map(|_| ())
+    }
+
+    fn encode_pcapng<W: Write>(
+        &self,
+        links: &CaptureLinkTypes,
+        open: impl FnOnce() -> Result<W, String>,
+    ) -> Result<W, String> {
         let first = self.records.first().ok_or("Cannot export empty capture")?;
         let link_type = links.file_id(first.link_type)?;
 
@@ -275,9 +295,7 @@ impl CaptureCollection {
                 "PCAPNG collection export supports at most {MAX_INTERFACES} interfaces"
             ));
         }
-        let file = stage(path)?;
-
-        let mut writer = PcapNgWriter::new(file).map_err(|error| error.to_string())?;
+        let mut writer = PcapNgWriter::new(open()?).map_err(|error| error.to_string())?;
 
         for _ in 0..=last_id {
             writer
@@ -296,9 +314,7 @@ impl CaptureCollection {
                 .map_err(|error| error.to_string())?;
         }
 
-        let file = writer.finish().map_err(|error| error.to_string())?;
-
-        publish(file, path)
+        writer.finish().map_err(|error| error.to_string())
     }
 }
 
