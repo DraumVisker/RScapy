@@ -177,8 +177,8 @@ fn replay(
             if cancel.load(Ordering::Acquire) {
                 // Only cancellation needs a new collection; normal completion reuses the input.
                 let mut capture = CaptureCollection::default();
-                for record in &input.records()[..completed] {
-                    capture.push(record.clone())?;
+                for index in 0..completed {
+                    capture.push_from(&input, index)?;
                 }
                 return Ok(LiveCaptureResult {
                     capture,
@@ -351,6 +351,40 @@ mod tests {
                 .unwrap();
         }
         input
+    }
+
+    #[test]
+    fn cancelled_prefix_retains_interface() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("input.pcapng");
+        let mut writer = crate::ngwriter::PcapNgWriter::new(Vec::new()).unwrap();
+        for _ in 0..2 {
+            writer.add_interface(1, 65535).unwrap();
+        }
+        writer.packet(1, 123, 60, &[42; 60]).unwrap();
+        writer.packet(0, 456, 60, &[7; 60]).unwrap();
+        std::fs::write(&path, writer.finish().unwrap()).unwrap();
+        let cancel = AtomicBool::new(false);
+        let mut waits = 0;
+        let result = replay(CaptureCollection::read(&path).unwrap(), 1, &cancel, |_| {
+            waits += 1;
+            if waits == 2 {
+                cancel.store(true, Ordering::Release);
+            }
+        })
+        .unwrap();
+        assert_eq!(result.end, CaptureEnd::Cancelled);
+        assert_eq!(result.capture.len(), 1);
+        assert_eq!(result.capture.records()[0].data, [42; 60]);
+        let expected = CaptureCollection::read_prefix(&path, 1).unwrap();
+        let encode = |capture: &CaptureCollection| {
+            let mut out = Vec::new();
+            capture
+                .write_pcapng_to(&mut out, &Default::default())
+                .unwrap();
+            out
+        };
+        assert_eq!(encode(&result.capture), encode(&expected));
     }
 
     #[test]

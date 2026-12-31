@@ -225,6 +225,38 @@ fn autosave_transitions_and_session_only_changes() {
 }
 
 #[test]
+fn manual_save_preserves_previous_backup() {
+    for autosave in [false, true] {
+        let tmp = tempdir().unwrap();
+        let dir = tmp.path().join("config");
+        let c = Config::at(dir.clone());
+        c.set("snaplen", "432").unwrap();
+        c.set("autosave", &autosave.to_string()).unwrap();
+        if !autosave {
+            c.save().unwrap();
+        }
+        let path = dir.join("config.toml");
+        let backup = dir.join("config.toml.bak");
+        let previous = fs::read(&path).unwrap();
+        c.set("snaplen", "4096").unwrap();
+        if !autosave {
+            c.save().unwrap();
+        }
+        assert!(!c.dirty());
+        c.save().unwrap();
+        assert_eq!(fs::read(&backup).unwrap(), previous);
+
+        let edited = format!("# local annotation\n{}", fs::read_to_string(&path).unwrap());
+        fs::write(&path, &edited).unwrap();
+        assert!(c.save().is_err());
+        c.load().unwrap();
+        c.save().unwrap();
+        assert_eq!(fs::read_to_string(&path).unwrap(), edited);
+        assert_eq!(fs::read(&backup).unwrap(), previous);
+    }
+}
+
+#[test]
 fn conflicts_leave_memory_and_backup_unchanged() {
     let tmp = tempdir().unwrap();
     let dir = tmp.path().join("config");

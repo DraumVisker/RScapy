@@ -47,6 +47,43 @@ fn collection() -> CaptureCollection {
 }
 
 #[test]
+fn copying_records_retains_sparse_interfaces() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("input.pcapng");
+    let encode = |ids: &[u32]| {
+        let mut writer = rscapy_pcap::ngwriter::PcapNgWriter::new(Vec::new()).unwrap();
+        for _ in 0..3 {
+            writer.add_interface(1, 65535).unwrap();
+        }
+        for &id in ids {
+            writer.packet(id, 123_456_789, 60, &[0; 60]).unwrap();
+        }
+        writer.finish().unwrap()
+    };
+    std::fs::write(&path, encode(&[2, 1])).unwrap();
+    let input = CaptureCollection::read(&path).unwrap();
+    let mut output = CaptureCollection::default();
+    assert!(output.push_from(&input, 2).is_err());
+    assert!(output.is_empty());
+    output.push(record()).unwrap();
+    output.push_from(&input, 1).unwrap();
+    output.push_from(&collection(), 0).unwrap();
+    output.push_from(&input, 0).unwrap();
+    output.push(record()).unwrap();
+    let mut bytes = Vec::new();
+    output
+        .write_pcapng_to(&mut bytes, &Default::default())
+        .unwrap();
+    assert_eq!(bytes, encode(&[0, 1, 0, 2, 0]));
+    for _ in output.len()..MAX_RECORDS {
+        output.push_from(&input, 1).unwrap();
+    }
+    assert!(output.push_from(&input, 0).is_err());
+    assert_eq!(output.len(), MAX_RECORDS);
+    assert_eq!(output.bytes(), MAX_RECORDS * 60);
+}
+
+#[test]
 fn explicit_prefix_does_not_weaken_full_capture_limits() {
     let directory = tempfile::tempdir().unwrap();
     let file = directory.path().join("many.pcapng");

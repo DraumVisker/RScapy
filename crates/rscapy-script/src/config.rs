@@ -375,7 +375,7 @@ impl Config {
             return Err("Cannot save: no absolute configuration home".into());
         }
         if let Some(dir) = &self.dir {
-            state.disk = store::save(dir, &state.disk, &format::encode(&saved))?;
+            state.disk = store::save(dir, &state.disk, &saved, &state.saved)?;
         }
         state.saved = saved;
         state.warning.clear();

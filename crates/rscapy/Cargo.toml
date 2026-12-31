@@ -34,6 +34,10 @@ rscapy-core = { path = "../rscapy-core", version = "=1.0.0" }
 [lints]
 workspace = true
 
+[[example]]
+name = "offline_replay"
+required-features = ["pcap"]
+
 [[bench]]
 name = "framework"
 harness = false

@@ -6,6 +6,8 @@ All notable changes to RScapy are documented here.
 
 ## Unreleased
 
+- Keep PCAPNG interface numbers when filtering, replaying or cancelling offline captures. The SDK's `CaptureCollection::push_from` copies a record with its interface number.
+- Preserve the previous configuration backup and primary file formatting on unchanged explicit saves.
 - Pair supplied requests and replies with `sr` and `srp`, select the first reply with `sr1` and `srp1`, and process bounded rounds with `srloop` and `srploop`. Ethernet matching now includes IPv4 ARP. Existing positional forms remain available.
 - Export a virtual Ethernet replay timeline with `sendpfast` and inspect original, transformed and dropped frames with `bridge_and_sniff`. Both workflows run in memory.
 - Add one-shot Linux Wireshark viewing for in-memory packets and captures. The CLI accepts separate grants for packets and exact file paths. `CaptureCollection::write_pcapng_to` also supports caller-owned writers.

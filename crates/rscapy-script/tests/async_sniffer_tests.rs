@@ -20,6 +20,60 @@ fn fixture(records: u64) -> (tempfile::TempDir, String) {
 }
 
 #[test]
+fn replay_preserves_interface_ids() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("input.pcapng");
+    let records = [(0, 100, 60), (1, 200, 60), (0, 300, 75)];
+    let encode = |records: &[(u32, u64, u32)]| {
+        let mut writer = PcapNgWriter::new(Vec::new()).unwrap();
+        for _ in 0..2 {
+            writer.add_interface(1, 65535).unwrap();
+        }
+        for &(id, time, wirelen) in records {
+            writer.packet(id, time, wirelen, &[0; 60]).unwrap();
+        }
+        writer.finish().unwrap()
+    };
+    std::fs::write(&path, encode(&records)).unwrap();
+    for (script, expected) in [
+        ("sniff(cap)", &records[..]),
+        (
+            "sniff(#{offline:path,lfilter:|p| p.time_micros>100,count:1})",
+            &records[1..2],
+        ),
+        (
+            "let s=AsyncSniffer(#{offline:cap,interval_ms:1,count:2}); s.start(); s.join(2000)",
+            &records[..2],
+        ),
+        (
+            "sniff_start(#{offline:cap}); sniff_collect(0)",
+            &records[..],
+        ),
+        ("sniff_start(cap,0); sniff_collect(2000)", &records[..]),
+    ] {
+        let capture = ScriptEngine::new()
+            .eval(&format!(
+                "let path={path:?}; let cap=rdpcap(path); {script}"
+            ))
+            .unwrap()
+            .cast::<rscapy_pcap::collection::CaptureCollection>();
+        let mut out = Vec::new();
+        capture
+            .write_pcapng_to(&mut out, &Default::default())
+            .unwrap();
+        assert_eq!(out, encode(expected), "{script}");
+        let classic = dir.path().join("lossy.pcap");
+        assert!(
+            capture
+                .write_pcap(&classic)
+                .unwrap_err()
+                .contains("interface IDs")
+        );
+        assert!(!classic.exists());
+    }
+}
+
+#[test]
 fn offline_callbacks_and_cached_results() {
     let (_dir, setup) = fixture(5);
     let mut runtime = InteractiveRuntime::new();

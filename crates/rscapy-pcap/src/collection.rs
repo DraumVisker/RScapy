@@ -15,8 +15,7 @@ pub const MAX_CAPTURE_BYTES: usize = MAX_RECORDS * 65535;
 pub struct CaptureCollection {
     records: Vec<CaptureRecord>,
     bytes: usize,
-    // Only the imported PCAPNG prefix has explicit IDs. Appended records and
-    // classic PCAP records belong to interface zero.
+    // Missing trailing entries (plain pushes and classic PCAP) mean interface zero.
     interface_ids: Vec<u32>,
 }
 
@@ -75,6 +74,19 @@ impl CaptureCollection {
         self.records.push(record);
         self.bytes = bytes;
 
+        Ok(())
+    }
+
+    /// Append a copy of one record, retaining its PCAPNG interface number.
+    /// Use this for selections from a single capture. Numbers from unrelated
+    /// captures may refer to different interfaces and are not remapped.
+    pub fn push_from(&mut self, source: &Self, index: usize) -> Result<(), String> {
+        let next = self.len();
+        self.push(source.get(index)?.clone())?;
+        if let Some(&id) = source.interface_ids.get(index) {
+            self.interface_ids.resize(next, 0);
+            self.interface_ids.push(id);
+        }
         Ok(())
     }
 

@@ -1,4 +1,7 @@
-use super::format::{self, LIMIT, Parsed};
+use super::{
+    Document,
+    format::{self, LIMIT, Parsed},
+};
 use std::{
     fs::{self, File, OpenOptions},
     io::{self, Read, Write},
@@ -180,7 +183,12 @@ fn replace(dir: &Path, name: &str, data: &[u8]) -> Result<(), String> {
     Ok(())
 }
 
-pub(super) fn save(dir: &Path, version: &Version, text: &str) -> Result<Version, String> {
+pub(super) fn save(
+    dir: &Path,
+    version: &Version,
+    document: &Document,
+    saved: &Document,
+) -> Result<Version, String> {
     directory(dir, true)?;
     let _guard = lock(dir)?;
     let primary = read(&dir.join("config.toml"))?;
@@ -188,6 +196,16 @@ pub(super) fn save(dir: &Path, version: &Version, text: &str) -> Result<Version,
     if primary != version.primary || backup != version.backup {
         return Err("Configuration changed on disk; load before saving".into());
     }
+    // Preserve user formatting and the last distinct backup on a clean save.
+    // A first save, migration or recovery still needs to write the primary.
+    if primary.is_some() && !version.repair && document == saved {
+        return Ok(Version {
+            primary,
+            backup,
+            ..Version::default()
+        });
+    }
+    let text = format::encode(document);
     let mut next_backup = backup;
     if let Some(bytes) = primary
         && !version.recovered
@@ -198,7 +216,7 @@ pub(super) fn save(dir: &Path, version: &Version, text: &str) -> Result<Version,
     }
     replace(dir, "config.toml", text.as_bytes())?;
     Ok(Version {
-        primary: Some(text.as_bytes().to_vec()),
+        primary: Some(text.into_bytes()),
         backup: next_backup,
         ..Version::default()
     })

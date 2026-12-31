@@ -187,7 +187,7 @@ impl Options {
         let mut accepted = 0;
         let needs_packet =
             self.lfilter.is_some() || self.prn.is_some() || self.stop_filter.is_some();
-        for (index, record) in input.records().iter().enumerate() {
+        for index in 0..input.len() {
             // Preserve even undecodable records when no script needs a packet.
             let packet = if needs_packet {
                 let packet = get_packet(input, index)?;
@@ -203,7 +203,7 @@ impl Options {
             accepted += 1;
             on_accept(accepted);
             if self.store {
-                output.push(record.clone())?;
+                output.push_from(input, index)?;
             }
             if let Some(packet) = packet {
                 if let Some(callback) = &self.prn {
@@ -304,8 +304,8 @@ impl Sniffer {
                     return self.finish(&ctx, input);
                 };
                 let mut batch = CaptureCollection::default();
-                for record in input.records().iter().take(limit) {
-                    batch.push(record.clone())?;
+                for index in 0..input.len().min(limit) {
+                    batch.push_from(input, index)?;
                 }
                 jobs.start_replay(batch, interval)?
             }

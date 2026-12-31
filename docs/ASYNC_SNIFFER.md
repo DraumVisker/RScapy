@@ -100,6 +100,14 @@ The worker waits the specified number of milliseconds **before each record**, in
 
 Packet callbacks receive decoded packets. Stored records retain their original bytes and capture metadata; editing a callback argument does not rewrite the capture. A decode error or packet callback error fails processing rather than returning a partial collection. The interactive runtime and standalone evaluator share a 100,000-operation budget across each submission and all its callbacks, including callbacks stored in earlier submissions. The budget resets on the next submission. Nested sniffer callbacks are not supported. Define callbacks with the constructor so they remain available to later submissions.
 
+For PCAPNG paths and `CaptureCollection` inputs, retained records keep their interface numbers through filtering, worker replay and cancellation. Export with `wrpcapng` when any retained interface number is nonzero. Classic PCAP cannot represent these numbers. Individual packets and packet lists do not carry the collection's interface mapping.
+
+The SDK provides `CaptureCollection::push_from(&source, index)` for the same selection operation. The `offline_replay` example selects complete frames from one bounded input and writes a new PCAPNG file:
+
+```sh
+cargo run -p rscapy-sdk --example offline_replay -- fixtures/pcap/analysis-arp.pcap selected.pcapng
+```
+
 ## Lifecycle and results
 
 | Rhai expression | Behavior |
